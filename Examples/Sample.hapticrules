@@ -1,0 +1,15 @@
+{
+  "format" : "io.github.theisegoria.hapticcomposer",
+  "name" : "Impact bench",
+  "values" : {
+    "damping" : 1,
+    "detent" : 6,
+    "gain" : 1,
+    "gamma" : 0.6,
+    "height" : 0.8,
+    "mass" : 0.5,
+    "pan" : -0.24,
+    "stiffness" : 1
+  },
+  "version" : 1
+}

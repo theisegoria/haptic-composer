@@ -1,0 +1,128 @@
+import Foundation
+import Testing
+import HapticRuntime
+@testable import StudioKit
+
+private func project(_ bench: Bench) throws -> Project {
+    var p = Project()
+    p.input = try JSONEncoder().encode(bench)
+    return p
+}
+
+@Test func seededMixAndMute() throws {
+    let a = try Bake(Project()), b = try Bake(Project())
+    #expect(a.samples == b.samples)
+    #expect(a.samples.contains { $0 > 0 })
+    #expect(a.samples.contains { $0 < 0 })
+    #expect(!a.samples.contains(-128))
+    #expect(a.peakVoices >= 2)
+    var p = Project()
+    p["gain"] = 0
+    let silence = try Bake(p)
+    #expect(silence.samples.allSatisfy { $0 == 0 })
+    var bench = Bench.demo
+    bench.busGains = Dictionary(uniqueKeysWithValues: Contact.allCases.map { ($0.rawValue, 0) })
+    let muted = try Bake(project(bench))
+    #expect(muted.samples.allSatisfy { $0 == 0 })
+}
+
+@Test func eventPhysicsAndPan() throws {
+    let a = Event(kind: .impact, time: 0, materialB: "rubber", dropM: 0.12)
+    let b = Event(kind: .impact, time: 0.08, materialB: "steel", dropM: 1.35)
+    var p = try project(Bench(schemaVersion: 1, events: [b,a]))
+    p["pan"] = -1
+    let mix = try Bake(p)
+    #expect(mix.recipes[0].hz < mix.recipes[1].hz)
+    #expect(mix.recipes[0].decay < mix.recipes[1].decay)
+    #expect(mix.recipes[0].level < mix.recipes[1].level)
+    #expect(mix.recipes[1].start == 240)
+    #expect(stride(from: 1, to: mix.samples.count, by: 2).allSatisfy { mix.samples[$0] == 0 })
+    #expect(mix.samples.contains { $0 != 0 })
+}
+
+@Test func admissionAndInvalidDescriptors() throws {
+    let hit = Event(kind: .impact, time: 0)
+    let mix = try Bake(project(Bench(schemaVersion: 1, events: Array(repeating: hit, count: 23))))
+    #expect(mix.peakVoices == 16)
+    #expect(mix.stolen == 7)
+    for bad in [Event(kind: .roll, time: -1), Event(kind: .slide, time: 0, materialA: "missing"),
+                Event(kind: .impact, time: 0, massKg: -1), Event(kind: .detent, time: 60)] {
+        let input = try project(Bench(schemaVersion: 1, events: [bad]))
+        #expect(throws: StudioError.self) { try Bake(input) }
+    }
+}
+
+@Test func nativeRenderingIsBlockIndependent() {
+    func render(block: Int) -> [Int8] {
+        var d = hc_director()
+        hc_init(&d, 45)
+        #expect(hc_fire(&d, 0, .nan, 0.03, 0.8, 0, 0.2, 60) == 0)
+        #expect(hc_fire(&d, 1, 125, 0.03, 0.8, 0, 0.2, 60) == 1)
+        var result = [Int8](repeating: 0, count: 1280)
+        result.withUnsafeMutableBufferPointer { p in
+            for i in stride(from: 0, to: 640, by: block) {
+                hc_render(&d, p.baseAddress! + 2*i, UInt32(min(block,640-i)))
+            }
+        }
+        return result
+    }
+    let report = render(block: 32)
+    #expect(report == render(block: 31))
+    #expect(report == render(block: 640))
+    #expect(report.suffix(80).allSatisfy { $0 == 0 })
+}
+
+@Test func libraryAndTriggerRoundTrip() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let source = root.appendingPathComponent("bench.json")
+    let output = root.appendingPathComponent("Library")
+    try JSONEncoder().encode(Bench.demo).write(to: source)
+    let p = Project()
+    let count = try Engine.library(p, events: source, output: output)
+    #expect(count == 1)
+    #expect(throws: StudioError.self) { try Engine.library(p, events: source, output: output) }
+    let index = try JSONSerialization.jsonObject(with: Data(contentsOf: output.appendingPathComponent("index.json"))) as? [String: Any]
+    let entries = try #require(index?["entries"] as? [[String: Any]])
+    #expect(entries.count == 2)
+    for entry in entries {
+        let file = try #require(entry["file"] as? String)
+        let document = try JSONSerialization.jsonObject(with: Data(contentsOf: output.appendingPathComponent(file))) as? [String: Any]
+        #expect(document?["schemaVersion"] as? Int == 1)
+    }
+    let drive = try Bake(p)
+    let wave = try Data(contentsOf: output.appendingPathComponent("contact-0001.wav"))
+    #expect(wave.count == drive.frames * 4 + 44)
+    #expect(drive.samples.indices.allSatisfy { Int8(bitPattern: wave[45+2*$0]) == drive.samples[$0] })
+    let strengths = Engine.resistance(p)
+    #expect(strengths.count == 10 && strengths[3] == 6 && strengths[7] == 6)
+}
+
+@Test func everyViewHandlesShortInput() throws {
+    let p = try project(Bench(schemaVersion: 1, events: [Event(kind: .detent, time: 0, duration: 0.005)]))
+    for mode in Engine.modes.indices {
+        let preview = try Engine.preview(p, mode: mode, time: 1)
+        #expect(!preview.mesh.vertices.isEmpty)
+        #expect(preview.curves.count == 2)
+    }
+}
+
+@Test func editorExportAndTiming() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let p = try project(Bench(schemaVersion: 1, events: [Event(kind: .slide, time: 0.25, duration: 0.81)]))
+    let session = try Engine.Session(p)
+    #expect(session.preview(mode: 1, time: 0.2).duration == 1.06)
+    for ext in ["tactilepattern", "tactiletrigger", "tactilelibrary", "s8"] {
+        let output = folder.appendingPathComponent("Test." + ext)
+        try Engine.export(p, as: ext, to: output)
+        #expect(FileManager.default.fileExists(atPath: output.path))
+        if ext == "tactilelibrary" {
+            #expect(FileManager.default.fileExists(atPath: output.appendingPathComponent("index.json").path))
+        } else if ext == "s8" {
+            #expect(try Data(contentsOf: output).count == 6360)
+        }
+    }
+}

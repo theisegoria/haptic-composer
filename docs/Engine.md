@@ -1,0 +1,89 @@
+# Contact bench and runtime
+
+Drop a metal ball on wood, let it roll, then change the surface to cork. The bench shows how the impact frequency, decay and actuator levels respond. Import [ContactBench.json](../Examples/ContactBench.json) in the app to try all five contact types. Scrub the timeline to inspect the left and right peak envelopes, a short-time spectrum or the ten dial zones.
+
+The bench works offline and sends nothing to a controller. All material properties and response defaults are starting points. A successful render establishes file compatibility. Controller feel and end-to-end latency still need hardware testing.
+
+Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Export** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The editor previews actuator data visually and never starts a device stream.
+
+## Build a pattern library
+
+Run these commands from the project root with Xcode 27 selected.
+
+```sh
+swift build
+cli="$(swift build --show-bin-path)/haptic-composer"
+mkdir -p build
+"$cli" demo --out build/Impact.hapticrules
+"$cli" export build/Impact.hapticrules --out build/Impact.tactilepattern
+"$cli" render build/Impact.hapticrules --out build/Impact.s8
+"$cli" trigger build/Impact.hapticrules --out build/Dial.tactiletrigger
+"$cli" bake --rules build/Impact.hapticrules --events Examples/ContactBench.json --library build/Contacts
+```
+
+The library destination must be new. The baker stages the complete folder before publishing it. Supply a directory of event JSON files to bake a batch. It reads visible JSON files at that level in filename order. The event files replace the project's embedded bench for that bake.
+
+| Command | Consumer | What it contains |
+| --- | --- | --- |
+| `export` | Tactile pattern editor | Standalone schema 1 pattern with timed effects per actuator. Impacts use clicks, detents use detents and sliding, rolling and fracture contacts use textures. Tactile chooses the final envelopes. |
+| `render` | A game or a test harness | Exact bench output as raw interleaved signed 8-bit left/right drive at 3,000 frames/s. No header or padding. |
+| `bake` | Tactile library browser | An `index.json`, a ten-zone dial document and one pattern per input with its sampled actuator clip. Keep each relative `.wav` alongside its pattern. Tactile uses its audio event container to carry the two actuator channels. Each 8-bit value occupies the high byte of a little-endian 16-bit sample. |
+| `trigger` | Tactile trigger editor | A schema 1 `multiplePositionFeedback` effect named `dial`. The response peaks at positions 3 and 7. |
+
+For the actual mixed envelopes and limiter response use `bake` or `render`. The compact editable pattern approximates the response with Tactile's parametric effects.
+
+## Event data
+
+A `.hapticrules` project saves numeric controls in `values` and stores any imported event JSON as Base64 in `input`. With no import, the project uses a procedural six-contact bench. The [event schema](events.schema.json) describes standalone input. The engine additionally checks material names, event durations and the 60-second timeline.
+
+```json
+{
+  "schemaVersion": 1,
+  "busGains": { "impact": 0.8 },
+  "events": [
+    { "kind": "impact", "time": 0, "materialA": "steel", "materialB": "wood", "massKg": 0.5, "dropM": 0.8 },
+    { "kind": "roll", "time": 0.15, "speedMps": 0.4, "duration": 0.35, "pan": 0.6 }
+  ]
+}
+```
+
+- Each event requires `kind` and `time` in seconds. Valid kinds are `impact`, `slide`, `roll`, `fracture` and `detent`. Entries are sorted by sample time. Input order breaks ties.
+- Stock materials are `steel`, `wood`, `stone`, `rubber` and `ceramic`. Define or override them in `materials` with normalized `stiffness` and `loss` and surface spacing `grainMM`. The default pair is steel and wood.
+- Event mass and drop height override the project values. The default surface speed is 0.55 m/s. Event pan adds to project pan and saturates at −1 and +1. Per-contact `gain` and per-kind `busGains` default to unity.
+- The bench accepts up to 4,096 events. Every contact must last at least 5 ms and finish by 60 seconds. The project carries its input with it, so reopening never depends on a sibling checkout.
+
+## Response model
+
+The contact frequency in Hz is `175 × sqrt(k × stiffnessScale / massKg)`, clamped to 35–450 Hz. Here `k` is the harmonic mean of both material stiffnesses. Drop velocity comes from `sqrt(2gh)`. Surface contacts substitute four times the tangential speed for the impulse estimate. The model compresses the resulting impulse `j` with `(j / (1 + j))^gamma`. These are perceptual mappings, with no claim of calibrated physical units at the actuator.
+
+The impact voice combines the carrier with a half-frequency component at 40% amplitude and an exponential decay. The surface voices drive a damped resonator with stochastic or periodic contacts. Fracture uses a decaying stochastic contact rate. Equal-power pan feeds two soft limiters with deterministic triangular dither. Silent input produces exact digital silence. The spectrum view uses up to 384 samples, a Hann window and bins through 500 Hz.
+
+## Embed the director
+
+Compile [hc.c](../Runtime/hc.c) as C99 and link the math library where required. [hc.h](../Runtime/hc.h) also works from C++. The host owns all memory. Keep one director per stream and advance it on one thread.
+
+```c
+#include "hc.h"
+
+void render_contact(int8_t drive[HC_REPORT_FRAMES * 2]) {
+    hc_director d;
+    hc_init(&d, 789);
+    hc_gain(&d, HC_IMPACT, 0.9f);
+    hc_fire(&d, HC_IMPACT, 180, 0.035f, 0.7f, -0.2f, 0.18f, 60);
+    hc_render(&d, drive, HC_REPORT_FRAMES);
+}
+```
+
+Retain the director between callbacks in a running game. Fire a voice at its exact sample offset by splitting the block there. `hc_fire` returns 0 for an invalid recipe, 1 for an available voice or 2 when the lowest remaining level-times-duration score is replaced. Sixteen voices share five gain buses. A full report spans 32 frames or 10.67 ms. The 64-frame stream prefill belongs to the Tactile device path. The director performs no HID operations or memory allocation.
+
+Run `swift test` for timing, pan, muting, overload, deterministic block boundaries, file layout and short previews. Validate output with Tactile's `tactile_pattern_load_file`, `tactile_pattern_render` and `tactile_trigger_from_document_file` before hardware review.
+
+## Optional Tactile integration check
+
+With a local macOS CTactile SDK, run [test_tactile.sh](../script/test_tactile.sh) and pass the directory containing its framework.
+
+```sh
+./script/test_tactile.sh "/path/to/CTactile.xcframework/macos-arm64_x86_64"
+```
+
+The standalone C adapter loads the editable pattern and the sampled clip through the SDK. It requires finite, nonzero output on both actuators and verifies the named right-side dial. The check preserves its generated files in the ignored build folder. It never connects to a controller. Normal builds have no SDK dependency.

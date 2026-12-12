@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Contact bench",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "events"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "materials": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "stiffness",
+          "loss",
+          "grainMM"
+        ],
+        "properties": {
+          "stiffness": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1
+          },
+          "loss": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "grainMM": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 100
+          }
+        }
+      }
+    },
+    "busGains": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "impact",
+          "roll",
+          "slide",
+          "fracture",
+          "detent"
+        ]
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 2
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "time"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "impact",
+              "roll",
+              "slide",
+              "fracture",
+              "detent"
+            ]
+          },
+          "time": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 60
+          },
+          "materialA": {
+            "type": "string",
+            "minLength": 1
+          },
+          "materialB": {
+            "type": "string",
+            "minLength": 1
+          },
+          "massKg": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 1000
+          },
+          "dropM": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "speedMps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 0.005,
+            "maximum": 60
+          },
+          "pan": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "gain": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+import Foundation
+
+extension Engine {
+    private static func encode(_ object: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+    }
+
+    static func pattern(_ bake: Bake, name: String, clip: String? = nil) throws -> Data {
+        var events: [[String: Any]] = []
+        if let clip {
+            let data: [String: Any] = ["path": clip, "gain": 1, "trimStart": 0,
+                                       "trimEnd": Double(bake.frames) / 3000, "side": "both"]
+            events.append(["id": "actuators", "time": 0, "type": "audio", "clip": data])
+        } else {
+            for (i, r) in bake.recipes.enumerated() {
+                for (side, x) in [("left", -1.0), ("right", 1.0)] {
+                    let gain = bake.gains[r.kind.rawValue] ?? 1
+                    let intensity = min(1, gain * r.level * sqrt(0.5 * (1 + x * r.pan)))
+                    let effect: [String: [String: Double]]
+                    switch r.kind {
+                    case .impact:
+                        effect = ["click": ["intensity": intensity, "frequency": r.hz]]
+                    case .detent:
+                        effect = ["detent": ["intensity": intensity, "frequency": r.hz]]
+                    case .slide, .roll, .fracture:
+                        effect = ["texture": ["intensity": intensity, "grainRate": r.grains, "duration": r.duration]]
+                    }
+                    events.append(["id": "\(i)-\(side)", "time": Double(r.start) / 3000,
+                                   "type": "effect", "effect": effect, "side": side])
+                }
+            }
+        }
+        let track: [String: Any] = ["id": "contacts", "name": "Contacts", "isMuted": false, "events": events]
+        return try encode(["schemaVersion": 1, "name": name, "tracks": [track]])
+    }
+
+    static func trigger(_ project: Project) throws -> Data {
+        let effect: [String: Any] = ["type": "multiplePositionFeedback", "strengths": resistance(project)]
+        let dial: [String: Any] = ["id": "dial", "name": "Two-stop dial", "side": "right", "effect": effect]
+        return try encode(["schemaVersion": 1, "format": "tactile.trigger",
+                           "name": "Dial resistance", "effects": [dial]])
+    }
+
+    static func actuatorClip(_ bake: Bake) -> Data {
+        // Tactile stores sampled actuator data in the WAV container. The 8-bit drive values
+        // are left-aligned in 16-bit samples, making signed values losslessly recoverable.
+        var data = Data()
+        func u16(_ n: Int) {
+            data.append(UInt8(truncatingIfNeeded: n))
+            data.append(UInt8(truncatingIfNeeded: n >> 8))
+        }
+        func u32(_ n: Int) { u16(n); u16(n >> 16) }
+        data.append(contentsOf: "RIFF".utf8)
+        u32(36 + 4 * bake.frames)
+        data.append(contentsOf: "WAVEfmt ".utf8)
+        u32(16); u16(1); u16(2); u32(3000); u32(12000); u16(4); u16(16)
+        data.append(contentsOf: "data".utf8)
+        u32(4 * bake.frames)
+        for x in bake.samples { u16(Int(x) << 8) }
+        return data
+    }
+
+    public static func export(_ project: Project, to url: URL) throws {
+        let result = try Bake(project)
+        try pattern(result, name: project.name).write(to: url, options: .atomic)
+    }
+
+    public static func export(_ project: Project, as format: String, to url: URL) throws {
+        guard url.pathExtension.lowercased() == format else { throw StudioError("Choose a .\(format) filename.") }
+        switch format {
+        case "tactilepattern": try export(project, to: url)
+        case "tactiletrigger": try trigger(project).write(to: url, options: .atomic)
+        case "s8":
+            let bake = try Bake(project)
+            try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: url, options: .atomic)
+        case "tactilelibrary":
+            let source = project.inputName.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
+            let item = (source ?? project.name, project.input)
+            try writeLibrary(project, count: 1, output: url) { _ in item }
+        default: throw StudioError("Unknown output format.")
+        }
+    }
+
+    static func library(_ project: Project, events: URL, output: URL) throws -> Int {
+        let fm = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fm.fileExists(atPath: events.path, isDirectory: &isDirectory) else {
+            throw StudioError("No event input at \(events.lastPathComponent).")
+        }
+        let files = isDirectory.boolValue
+            ? try fm.contentsOfDirectory(at: events, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+                .filter { $0.pathExtension.lowercased() == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+            : [events]
+        guard !files.isEmpty else { throw StudioError("No JSON event files in \(events.lastPathComponent).") }
+        try writeLibrary(project, count: files.count, output: output) { index in
+            let file = files[index]
+            return (file.deletingPathExtension().lastPathComponent, try Data(contentsOf: file))
+        }
+        return files.count
+    }
+
+    private static func writeLibrary(_ project: Project, count: Int, output: URL,
+                                     item: (Int) throws -> (String, Data?)) throws {
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: output.path) else { throw StudioError("Choose a new library folder.") }
+        let staging = output.deletingLastPathComponent().appendingPathComponent(".hc-\(UUID().uuidString)")
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: staging) }
+        var entries: [[String: Any]] = []
+        for index in 0..<count {
+            var p = project
+            let (name, input) = try item(index)
+            p.input = input
+            let bake = try Bake(p)
+            let id = String(format: "contact-%04d", index + 1)
+            let clip = id + ".wav"
+            let filename = id + ".tactilepattern"
+            try actuatorClip(bake).write(to: staging.appendingPathComponent(clip), options: .atomic)
+            try pattern(bake, name: name, clip: clip).write(to: staging.appendingPathComponent(filename), options: .atomic)
+            entries.append(["id": id, "kind": "pattern", "file": filename, "category": "contacts", "title": name,
+                            "tags": Array(Set(bake.recipes.map { $0.kind.rawValue })).sorted(),
+                            "summary": "\(bake.recipes.count) events, \(bake.frames) stereo frames at 3 kHz"])
+        }
+        try trigger(project).write(to: staging.appendingPathComponent("dial.tactiletrigger"), options: .atomic)
+        entries.append(["id": "dial", "kind": "trigger", "file": "dial.tactiletrigger",
+                        "category": "mechanisms", "title": "Two-stop dial", "tags": ["dial"],
+                        "summary": "Two resistance peaks across ten positions."])
+        try encode(["schemaVersion": 1, "format": "tactile.library", "name": project.name, "entries": entries])
+            .write(to: staging.appendingPathComponent("index.json"), options: .atomic)
+        try fm.moveItem(at: staging, to: output)
+    }
+
+    public static func run(_ arguments: [String]) throws -> String {
+        func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
+        if arguments.count == 7, arguments[0] == "bake", arguments[1] == "--rules",
+           arguments[3] == "--events", arguments[5] == "--library" {
+            let project = try Project.read(Data(contentsOf: url(2)))
+            let count = try library(project, events: url(4), output: url(6))
+            return "Baked \(count) patterns and one dial in \(arguments[6])."
+        }
+        if arguments.count == 4, arguments[2] == "--out", ["trigger", "render"].contains(arguments[0]) {
+            let p = try Project.read(Data(contentsOf: url(1)))
+            if arguments[0] == "render" {
+                let bake = try Bake(p)
+                try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: url(3), options: .atomic)
+                return "\(bake.frames) stereo frames, \(bake.peakVoices) peak voices, \(bake.stolen) steals."
+            }
+            try trigger(p).write(to: url(3), options: .atomic)
+            return "Wrote \(arguments[3])."
+        }
+        throw StudioError(help)
+    }
+}

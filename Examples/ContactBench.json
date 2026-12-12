@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "materials": {
+    "cork": { "stiffness": 0.19, "loss": 0.78, "grainMM": 5 }
+  },
+  "busGains": { "roll": 0.75, "slide": 0.55 },
+  "events": [
+    { "kind": "impact", "time": 0, "materialA": "steel", "materialB": "wood", "massKg": 0.45, "dropM": 0.7 },
+    { "kind": "impact", "time": 0.20, "materialB": "cork", "dropM": 0.16, "pan": -0.35 },
+    { "kind": "roll", "time": 0.29, "speedMps": 0.4, "duration": 0.52, "pan": 0.18 },
+    { "kind": "slide", "time": 0.6, "speedMps": 0.53, "materialB": "rubber", "duration": 0.35, "pan": 0.55 },
+    { "kind": "fracture", "time": 1, "materialA": "ceramic", "materialB": "stone", "gain": 0.82 },
+    { "kind": "detent", "time": 1.38, "pan": 0.68 }
+  ]
+}

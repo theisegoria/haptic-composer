@@ -65,6 +65,9 @@ extension Engine {
     }
 
     public static func export(_ project: Project, to url: URL) throws {
+        guard project.bench.states == nil else {
+            throw StudioError("Continuous states require a sampled library or a signed 8-bit drive export.")
+        }
         let result = try Bake(project)
         try pattern(result, name: project.name).write(to: url, options: .atomic)
     }
@@ -104,6 +107,8 @@ extension Engine {
             bench.rules = recipe.rules
             bench.width = recipe.width
             bench.zones = recipe.zones
+            bench.press = recipe.press
+            bench.states = recipe.states
             project.bench = bench
         }
         let single = project.bench.singleEvent
@@ -168,6 +173,13 @@ extension Engine {
 
     public static func run(_ arguments: [String]) throws -> String {
         func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
+        if arguments.count == 3, arguments[0] == "states", arguments[1] == "--out",
+           url(2).pathExtension == Studio.projectExtension {
+            var project = Project()
+            project.bench.states = StateMix()
+            try project.encoded().write(to: url(2), options: .withoutOverwriting)
+            return arguments[2]
+        }
         if arguments.first == "press", arguments.count >= 2, arguments.count.isMultiple(of: 2) {
             var project = try Project.read(Data(contentsOf: url(1)))
             let bench = project.bench

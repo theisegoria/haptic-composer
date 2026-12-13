@@ -41,6 +41,82 @@ void hc_init(hc_director *d, uint32_t seed) {
     memset(d, 0, sizeof(*d));
     d->random = seed;
     for (int i = 0; i < HC_BUSES; ++i) d->bus[i] = 1;
+    for (int i = 0; i < HC_STATES; ++i) d->states[i].random = seed ^ (0x9e3779b9u * (i+1u));
+    d->stateGain = 1;
+    hc_state_duck(d, 6, 150);
+}
+int hc_state_duck(hc_director *d, float db, float ms) {
+    if (!d || !(db >= 0 && db <= 30 && ms >= 0 && ms <= 1000)) return 0;
+    d->duckGain = powf(10, -db/20);
+    d->duckFrames = (uint32_t)lroundf(ms*3);
+    return 1;
+}
+int hc_director_post_state(hc_director *d, uint32_t kind, float rate,
+                           float strength, float jitter, float pan) {
+    if (!d || kind >= HC_STATES || !(pan >= -1 && pan <= 1) ||
+        !(strength >= 0 && strength <= 1) || !(jitter >= 0 && jitter <= .25f)) return 0;
+    if ((kind == HC_HEARTBEAT && !(rate >= 30 && rate <= 220)) ||
+        (kind == HC_BREATH && !(rate >= 4 && rate <= 60)) ||
+        (kind == HC_PROXIMITY && !(rate >= 0 && rate <= 1))) return 0;
+    if (d->queued == HC_QUEUE_CAPACITY) { ++d->stateDrops; return 0; }
+    unsigned tail = (d->readIndex+d->queued) % HC_QUEUE_CAPACITY;
+    d->queue[tail] = (hc_state_event){kind,rate,strength,jitter,pan};
+    ++d->queued;
+    return 1;
+}
+static void receive_states(hc_director *d) {
+    while (d->queued) {
+        hc_state_event event = d->queue[d->readIndex];
+        d->readIndex = (d->readIndex+1) % HC_QUEUE_CAPACITY;
+        --d->queued;
+        hc_state_voice *v = d->states+event.kind;
+        if (event.strength == 0) {
+            if (v->active && !v->releaseFrames) v->releaseFrames = 15;
+            continue;
+        }
+        if (!v->active) { v->ticks = v->period = 0; v->filtered = v->envelope = 0; }
+        v->params = event;
+        v->releaseFrames = 0;
+        v->active = 1;
+    }
+}
+static float transient(float seconds, float span, float frequency) {
+    if (seconds < 0 || seconds >= span) return 0;
+    float u = 1-seconds/span;
+    return u*u*sinf(6.28318530718f*seconds*frequency);
+}
+static float state_sample(hc_director *d, hc_state_voice *v) {
+    hc_state_event e = v->params;
+    /* Deliver on the first drive frame at or after the rounded reference
+       tick. Retain the fractional remainder to avoid long-run phase drift. */
+    if (v->ticks + 0.5 > v->period) {
+        v->ticks -= v->period;
+        if (e.kind == HC_HEARTBEAT) {
+            d->heartbeatTick = (uint64_t)llround((double)d->clockTicks-v->ticks);
+            ++d->heartbeatCount;
+            v->period = (2880000.0/e.rate)*(1 + e.jitter*(2*uniform(&v->random)-1));
+        } else if (e.kind == HC_BREATH) v->period = 2880000.0/e.rate;
+        else v->period = 48000.0/(0.5 + 5.5*e.rate);
+    }
+    float t = fmaxf(0,(float)(v->ticks/48000.0));
+    float value = 0;
+    if (e.kind == HC_HEARTBEAT) {
+        value = transient(t,.055f,48) + .62f*transient(t-(float)(.21*v->period/48000.0),.045f,55);
+    } else if (e.kind == HC_BREATH) {
+        float phase = (float)(v->ticks/v->period);
+        float swell = phase < .4f ? phase/.4f : (1-phase)/.6f;
+        v->filtered += .26f*((2*uniform(&v->random)-1)-v->filtered);
+        value = v->filtered*swell*swell;
+    } else {
+        value = e.rate * transient(t, .070f, 84);
+    }
+    v->ticks += 16;
+    if (v->releaseFrames) {
+        --v->releaseFrames;
+        v->envelope = e.strength * (float)v->releaseFrames / 15.f;
+        if (!v->releaseFrames) v->active = 0;
+    } else v->envelope = e.strength;
+    return value*v->envelope;
 }
 int hc_gain(hc_director *d, uint32_t bus, float level) {
     if (!d || bus >= HC_BUSES || !(level >= 0 && level <= 2)) return 0;
@@ -49,10 +125,11 @@ int hc_gain(hc_director *d, uint32_t bus, float level) {
 }
 int hc_fire(hc_director *d, uint32_t kind, float hz, float decay, float level,
             float pan, float duration, float grains) {
-    if (!d || kind >= HC_BUSES || !(hz >= 20 && hz <= 500) ||
+    if (!d || kind >= HC_STATE || !(hz >= 20 && hz <= 500) ||
         !(decay >= .001f && decay <= 5) || !(level >= 0 && level <= 1) ||
         !(pan >= -1 && pan <= 1) || !(duration >= .001f && duration <= 60) ||
         !(grains >= 1 && grains <= 600)) return 0;
+    if (kind == HC_IMPACT && level > 0 && d->bus[HC_IMPACT] > 0) d->duckLeft = d->duckFrames;
     int slot = 0, active = 0;
     float minimum = 1e9f;
     for (int i = 0; i < HC_VOICES; ++i) {
@@ -121,6 +198,7 @@ void hc_render(hc_director *d, int8_t *stereo, uint32_t frames) {
 }
 void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t frames) {
     if (!d || !stereo) return;
+    receive_states(d);
     while (frames--) {
         float left = 0, right = 0;
         for (int i = 0; i < HC_VOICES; ++i) {
@@ -130,6 +208,16 @@ void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t fram
             left += s * sqrtf(.5f*(1-v->pan));
             right += s * sqrtf(.5f*(1+v->pan));
         }
+        d->stateGain = d->bus[HC_STATE] * (d->duckLeft ? d->duckGain : 1);
+        if (d->duckLeft) --d->duckLeft;
+        for (int i=0; i<HC_STATES; ++i) {
+            hc_state_voice *v = d->states+i;
+            if (!v->active) continue;
+            float s = state_sample(d,v) * d->stateGain;
+            left += s * sqrtf(.5f*(1-v->params.pan));
+            right += s * sqrtf(.5f*(1+v->params.pan));
+        }
+        d->clockTicks += 16;
         if (scope) { *scope++ = tanhf(left); *scope++ = tanhf(right); }
         *stereo++ = quantize(d, left);
         *stereo++ = quantize(d, right);

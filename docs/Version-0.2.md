@@ -18,6 +18,8 @@ Extend the material and mechanism compiler in `Workbench.swift` and `Pattern.swi
 
 ### 0.2-P0-2 · Heartbeat, breathing and proximity
 
+**Implemented preview.** The [state mixer](States.md) offers three continuous voices, impact attenuation, a bounded single-owner queue, bench controls and finite sampled exports. This version uses a fixed monotone proximity mapping. Editable proximity curves, tag conditions, a unified queue for contact and state updates and physical calibration remain open.
+
 Add a bounded host event ring, overflow counters and ducking to `Runtime/hc.c` before exposing `hc_director_post_state`. Keep one persistent voice per state alongside the 16 contact slots. Save `states` and a separate `state` gain in `buses`. Use only host-provided parameters.
 
 - Heartbeat uses paired 40–60 Hz haptic pulses with a stronger first pulse, fractional gap, strength, BPM and seeded irregularity. Apply rate changes on the next beat. Breathing uses rate and depth to swell filtered actuator noise during inhalation and soften it on exhalation.
@@ -64,6 +66,6 @@ Run 1,000 sequences of 50 edits covering at least five real operation kinds. Req
 
 ## Migration and release evidence
 
-Write format specifications before changing writers. Generate small golden fixtures with the existing project and asset writers. Load them in new readers, check equivalent results with optional sections absent and reject malformed lengths and unsupported versions. `Project.read` in [Types.swift](../Sources/Kit/Types.swift) requires version 1 for a dial and version 2 for a material press. Document the old reader’s rejection of a v2 project in a migration test. Provide and reopen a v1-compatible copy for representable content. Warn before omitting unsupported features.
+Write format specifications before changing writers. Generate small golden fixtures with the existing project and asset writers. Load them in new readers, check equivalent results with optional sections absent and reject malformed lengths and unsupported versions. `Project.read` in [Types.swift](../Sources/Kit/Types.swift) uses version 2 for material presses and state mixes. Projects without either option remain at version 1. Document the old reader’s rejection of a v2 project in a migration test. Provide and reopen a v1-compatible copy for representable content. Warn before omitting unsupported features.
 
 Run the [release checks](Release.md), app and CLI fixtures, portable runtime tests and applicable hardware gates. Publish measured comparisons including failed targets, skipped gates and exact blockers. Keep the simpler reference as default when an approximation loses. List the pinned suite revision and observed feature status alongside the benchmark results. For comparisons needing an empirical limit, measure first and then allow 20% deterioration in the relevant direction. Keep hardware observations specific to the machine tested.

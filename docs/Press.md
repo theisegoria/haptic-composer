@@ -4,7 +4,7 @@ In **Mechanisms**, turn on **Material press**. Pick a material and set the effec
 
 ## Project and export formats
 
-A project with a material press uses the existing JSON document identifier and integer `version` 2. It adds `workbench.press` with the following fields. A project without a press still uses version 1. Turning the option off drops the press settings and restores the original manually edited dial. Undo recovers them. The embedded contact-event format is independent and remains at schema 1.
+A project with a material press uses the existing JSON document identifier and integer `version` 2. It adds `workbench.press` with the following fields. A project without a press or [continuous states](States.md) still uses version 1. Turning the option off drops the press settings and restores the original manually edited dial. Undo recovers them. The embedded contact-event format is independent and remains at schema 1.
 
 | Field | Meaning |
 | --- | --- |

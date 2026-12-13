@@ -6,7 +6,8 @@ extern "C" {
 #endif
 
 enum { HC_RATE = 3000, HC_REPORT_FRAMES = 32, HC_PREFILL_FRAMES = 64, HC_VOICES = 16 };
-enum { HC_IMPACT, HC_SLIDE, HC_ROLL, HC_FRACTURE, HC_DETENT, HC_BUSES };
+enum { HC_IMPACT, HC_SLIDE, HC_ROLL, HC_FRACTURE, HC_DETENT, HC_STATE, HC_BUSES };
+enum { HC_HEARTBEAT, HC_BREATH, HC_PROXIMITY, HC_STATES, HC_QUEUE_CAPACITY = 32 };
 
 /* All storage belongs to the caller. Drive a director from one thread. */
 typedef struct {
@@ -15,13 +16,33 @@ typedef struct {
     uint32_t random;
 } hc_voice;
 typedef struct {
+    uint32_t kind;
+    float rate, strength, jitter, pan;
+} hc_state_event;
+typedef struct {
+    hc_state_event params;
+    double ticks, period;
+    float envelope, filtered;
+    uint32_t random, active, releaseFrames;
+} hc_state_voice;
+typedef struct {
     hc_voice voices[HC_VOICES];
     float bus[HC_BUSES];
     uint32_t random, stolen, peakVoices;
+    hc_state_voice states[HC_STATES];
+    hc_state_event queue[HC_QUEUE_CAPACITY];
+    uint32_t readIndex, queued, stateDrops, duckFrames, duckLeft;
+    uint64_t clockTicks, heartbeatTick, heartbeatCount;
+    float duckGain, stateGain;
 } hc_director;
 
 void hc_init(hc_director *d, uint32_t seed);
 int hc_gain(hc_director *d, uint32_t bus, float level);
+/* Heart rate or breathing rate per minute. For proximity, rate means closeness
+   in 0...1. Post a zero strength to release. This queue is single-threaded. */
+int hc_director_post_state(hc_director *d, uint32_t kind, float rate,
+                           float strength, float jitter, float pan);
+int hc_state_duck(hc_director *d, float decibels, float milliseconds);
 /* Fire at the current sample. Return 0 for invalid input, 1 for admission, 2 for a steal. */
 int hc_fire(hc_director *d, uint32_t kind, float frequencyHz, float decaySeconds,
             float level, float pan, float durationSeconds, float grainsPerSecond);

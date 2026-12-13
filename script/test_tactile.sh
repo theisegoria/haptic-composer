@@ -18,3 +18,5 @@ xcrun clang -std=c99 -Wall -Wextra -Werror -F "$framework" -framework CTactile \
 "$cli" press "$work/Rules.hapticrules" --material wood --out "$work/Press.hapticrules" > "$work/zones.json"
 "$cli" trigger "$work/Press.hapticrules" --out "$work/Press.tactiletrigger"
 "$work/check" "$work/Editable.tactilepattern" "$work/Library/contact-0001.tactilepattern" "$work/Library/dial.tactiletrigger" "$work/Press.tactiletrigger"
+"$cli" bake --rules Examples/States.hapticrules --events Examples/ContactBench.json --library "$work/States"
+"$work/check" "$work/Editable.tactilepattern" "$work/States/contact-0001.tactilepattern" "$work/States/dial.tactiletrigger" "$work/Press.tactiletrigger"

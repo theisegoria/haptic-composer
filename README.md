@@ -14,6 +14,10 @@ Adjust a contact parameter and compare its waveform and spectrum before testing 
 
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
 
+## Continuous haptic states
+
+Open [States.hapticrules](Examples/States.hapticrules) and scrub the bench to inspect the mixed actuator stream. The [state guide](docs/States.md) describes how heartbeat, breathing and proximity interact with impacts and how to bake a sampled library. A physical controller is optional for development. No hardware calibration has been performed.
+
 ## Material resistance preview
 
 In Mechanisms, turn on **Material press** to inspect ten zones of contact force and resistance. The [press guide](docs/Press.md) covers the opt-in project upgrade, CLI report, static Tactile export and host-side break and hold behaviour. These settings have no hardware calibration yet.

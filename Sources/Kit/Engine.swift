@@ -153,9 +153,12 @@ struct Bake {
         try source.validate()
         let ordered = try source.events.map { try Recipe($0, source, project) }.sorted { $0.start < $1.start }
         recipes = ordered
-        let count = ordered.map { $0.start + Int((Float($0.duration) * 3000).rounded()) }.max() ?? 0
+        let contactEnd = ordered.map { $0.start + Int((Float($0.duration) * 3000).rounded()) }.max() ?? 0
+        let stateEnd = Int(((settings.states?.duration ?? 0) * 3000).rounded())
+        let count = max(contactEnd, stateEnd)
         var director = hc_director()
         hc_init(&director, 789)
+        try settings.states?.start(&director, master: project["gain"])
         gains = source.busGains ?? [:]
         for bus in Contact.allCases {
             _ = hc_gain(&director, bus.bus, Float(gains[bus.rawValue] ?? 1))
@@ -167,7 +170,10 @@ struct Bake {
             var cursor = 0
             func advance(to frame: Int) {
                 while cursor < frame {
-                    let n = min(frame - cursor, Int(HC_REPORT_FRAMES))
+                    let release = stateEnd - 15
+                    if cursor == release { settings.states?.stop(&director) }
+                    let next = cursor < release ? min(frame, release) : frame
+                    let n = min(next - cursor, Int(HC_REPORT_FRAMES))
                     hc_render_scope(&director, buffer.baseAddress! + 2 * cursor, scope.baseAddress! + 2 * cursor, UInt32(n))
                     cursor += n
                 }
@@ -208,6 +214,7 @@ public enum Engine {
       render <project.hapticrules> --out <stereo.s8>
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--out <new.hapticrules>]
+      states --out <new.hapticrules>
     Import a version 1 events JSON file or use the built-in material bench.
     """
     static func resistance(_ project: Project) -> [Int] {

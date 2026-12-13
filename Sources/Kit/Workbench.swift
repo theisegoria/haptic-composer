@@ -54,6 +54,7 @@ public struct Workbench: Codable, Sendable, Equatable {
     public var width = 1.0
     public var zones: [Double]?
     public var press: PressAction?
+    public var states: StateMix?
     public var singleEvent = false
     public init() {}
 
@@ -63,6 +64,7 @@ public struct Workbench: Codable, Sendable, Equatable {
 
     func validate() throws {
         if let press { _ = try press.compile(materials) }
+        try states?.validate()
         guard Set(materials.map(\.id)).count == materials.count,
               Set(rules.map(\.id)).count == rules.count,
               materials.contains(where: { $0.id == a }), materials.contains(where: { $0.id == b }),
@@ -118,7 +120,7 @@ public extension Project {
     var bench: Workbench {
         get { workbench ?? Workbench() }
         set {
-            version = newValue.press == nil ? 1 : 2
+            version = newValue.press == nil && newValue.states == nil ? 1 : 2
             workbench = newValue
         }
     }

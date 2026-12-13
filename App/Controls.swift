@@ -40,6 +40,7 @@ struct Controls: View {
                     p.values = Project().values
                     p.bench.width = 1
                     if space == .mechanisms { p.bench.press = nil; p.bench.zones = nil }
+                    if space == .bench { p.bench.states = nil }
                     project = p
                 }
                 if project.input != nil { Button("Use Sample") { project = Project() } }
@@ -118,6 +119,10 @@ struct Controls: View {
             LabeledContent("Bus", value: NSLocalizedString(project.bench.kind.capitalized,comment:"Bus"))
             LabeledContent("Voices", value: "16")
             parameter("gain","Master gain")
+            Toggle("Continuous states", isOn: Binding(get: { project.bench.states != nil }, set: { enabled in
+                project.bench.states = enabled ? StateMix() : nil
+            }))
+            if let mix = Binding($project.bench.states) { StateControls(mix: mix) }
             DisclosureGroup("Synthesis") {
                 parameter("stiffness","Stiffness scale")
                 parameter("damping","Damping scale")

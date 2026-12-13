@@ -45,7 +45,7 @@ public struct Project: Codable, Sendable, Equatable {
 
     public static func read(_ data: Data) throws -> Project {
         let project = try JSONDecoder().decode(Self.self, from: data)
-        let expectedVersion = project.workbench?.press == nil ? 1 : 2
+        let expectedVersion = project.workbench?.press == nil && project.workbench?.states == nil ? 1 : 2
         guard project.format == Studio.identifier, project.version == expectedVersion else {
             throw StudioError("This file is for another tool or project version.")
         }

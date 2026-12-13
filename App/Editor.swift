@@ -75,6 +75,7 @@ struct Editor: View {
                         .keyboardShortcut("e", modifiers: .command)
                     Divider()
                     Button("Editable Pattern…") { save("tactilepattern") }
+                        .disabled(document.project.bench.states != nil)
                     Button("Sampled Library…") { save("tactilelibrary") }
                     Button("Trigger Feedback…") { save("tactiletrigger") }
                     Button("Signed 8-bit Drive…") { save("s8") }

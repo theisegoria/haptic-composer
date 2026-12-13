@@ -137,3 +137,29 @@ import Testing
     #expect(bounded.report.elapsedMS == 12000)
     #expect(b.calls.count == 2 && b.calls[1] == nil)
 }
+
+@MainActor @Test func triggerTrialFirstSampleBreakThenRepressAlwaysResets() throws {
+    var press = PressAction(material:"wood")
+    press.yieldForceN = try press.compile(SurfacePreset.stock)[9].forceN / 2
+    for reason in [TriggerTrial.End.stopped,.disconnected,.timeout] {
+        let device = TestTrigger()
+        let session = try TriggerTrial(action:press,materials:SurfacePreset.stock,gain:0.5,port:device)
+        // Cross yield on the very first poll, before requesting a profile.
+        device.position = 1
+        session.tick(milliseconds:8)
+        session.tick(milliseconds:16)
+        device.position = 0
+        session.tick(milliseconds:24)
+        #expect(device.calls.isEmpty)
+        #expect(session.report.fractures == 1)
+        device.position = 0.2
+        session.tick(milliseconds:72)
+        #expect(session.report.feedbackRequests == 1)
+        if reason == .disconnected { device.connected = false; session.tick(milliseconds:80) }
+        else if reason == .timeout { session.tick(milliseconds:TriggerTrial.durationMS) }
+        else { session.finish() }
+        #expect(session.report.ended == reason)
+        #expect(device.calls == [session.report.normalizedStrengths,nil])
+        #expect(session.report.events.map(\.kind) == ["yield","feedbackRequested","resetRequested"])
+    }
+}

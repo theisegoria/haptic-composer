@@ -54,6 +54,9 @@ import HapticRuntime
     private let force: Double
     private var director = hc_director()
     private var host = hc_press_host()
+    // A crossing can produce an off event before the very first profile.
+    // Track the command actually sent to this port independently of event counts.
+    private var needsReset = false
     public private(set) var travel = 0.0
     public private(set) var report: Report
 
@@ -103,11 +106,13 @@ import HapticRuntime
         }
         guard result >= 0 else { finish(.invalidInput); return }
         if result & Int32(HC_PRESS_CURVE) != 0 {
+            needsReset = true
             port.feedback(report.normalizedStrengths)
             report.feedbackRequests += 1
             record("feedbackRequested")
         }
-        if result & Int32(HC_PRESS_OFF) != 0 {
+        if result & Int32(HC_PRESS_OFF) != 0, needsReset {
+            needsReset = false
             port.off()
             report.offRequests += 1
             record("offRequested")
@@ -127,7 +132,8 @@ import HapticRuntime
         report.ended = reason
         // An explicit stop bypasses the normal report interval. Attempt a
         // reset on the original port even if its transport has disappeared.
-        if report.feedbackRequests > report.offRequests {
+        if needsReset {
+            needsReset = false
             port.off()
             report.offRequests += 1
             record("resetRequested")

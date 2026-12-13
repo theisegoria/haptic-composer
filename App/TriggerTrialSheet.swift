@@ -86,6 +86,16 @@ struct TriggerTrialSheet: View {
                         }
                     }
                     if let summary {
+                        if summary.ended != nil {
+                            Text("Last test").font(.caption.bold())
+                            HStack {
+                                Text(verbatim:summary.product)
+                                Text(verbatim:summary.action.material)
+                                Text(summary.gain, format:.percent.precision(.fractionLength(0)))
+                                Spacer()
+                                Text(summary.started,format:.dateTime.hour().minute().second())
+                            }.font(.caption)
+                        }
                         HStack {
                             Text("Profile requests")
                             Text(verbatim:String(summary.feedbackRequests))
@@ -116,7 +126,7 @@ struct TriggerTrialSheet: View {
                         .keyboardShortcut(.cancelAction).buttonStyle(.borderedProminent)
                 } else {
                     Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-                    if summary?.ended != nil { Button("Save test report…",action:save) }
+                    if summary?.ended != nil { Button("Save last test…",action:save) }
                     Spacer()
                     Button("Start 12-second test",action:start)
                         .buttonStyle(.borderedProminent).disabled(choice == nil || !active)

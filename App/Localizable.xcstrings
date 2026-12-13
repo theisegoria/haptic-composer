@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Last test": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Last test"}},"ja":{"stringUnit":{"state":"needs_review","value":"前回のテスト"}}}},
     "Right trigger test": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Right trigger test"}},"ja":{"stringUnit":{"state":"needs_review","value":"右トリガーのテスト"}}}},
     "Release R2 before starting. Squeeze and release during the 12-second test. Stop at any time. Only resistance is sent.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Release R2 before starting. Squeeze and release during the 12-second test. Stop at any time. Only resistance is sent."}},"ja":{"stringUnit":{"state":"needs_review","value":"開始前に R2 を放してください。12 秒間のテスト中に押して放します。いつでも停止できます。送信するのは抵抗のみです。"}}}},
     "No compatible DualSense connected.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"No compatible DualSense connected."}},"ja":{"stringUnit":{"state":"needs_review","value":"対応する DualSense が接続されていません。"}}}},
@@ -18,7 +19,7 @@
     "Feedback mode is reported by the controller. It does not measure force or confirm how the effect feels.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Feedback mode is reported by the controller. It does not measure force or confirm how the effect feels."}},"ja":{"stringUnit":{"state":"needs_review","value":"コントローラがフィードバックモードを報告します。力の測定や触感の確認は行いません。"}}}},
     "Stop test": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Stop test"}},"ja":{"stringUnit":{"state":"needs_review","value":"テストを停止"}}}},
     "Done": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Done"}},"ja":{"stringUnit":{"state":"needs_review","value":"完了"}}}},
-    "Save test report…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Save test report…"}},"ja":{"stringUnit":{"state":"needs_review","value":"テストレポートを保存…"}}}},
+    "Save last test…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Save last test…"}},"ja":{"stringUnit":{"state":"needs_review","value":"前回のテストを保存…"}}}},
     "Start 12-second test": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Start 12-second test"}},"ja":{"stringUnit":{"state":"needs_review","value":"12 秒間のテストを開始"}}}},
     "Test stopped": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Test stopped"}},"ja":{"stringUnit":{"state":"needs_review","value":"テストを停止しました"}}}},
     "Test finished": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Test finished"}},"ja":{"stringUnit":{"state":"needs_review","value":"テストを終了しました"}}}},

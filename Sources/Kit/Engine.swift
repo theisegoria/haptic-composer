@@ -81,6 +81,8 @@ struct Recipe {
             }
             return value
         }
+        let bench = project.bench
+        let rule = bench.orderedRules.first { $0.kind == event.kind.rawValue && ($0.material == nil || $0.material == (event.materialB ?? "wood")) }
         let a = try material(event.materialA ?? "steel")
         let b = try material(event.materialB ?? "wood")
         let mass = event.massKg ?? project["mass"]
@@ -96,14 +98,17 @@ struct Recipe {
         start = Int((event.time * 3000).rounded())
         let stiffness = 2 * a.stiffness * b.stiffness / (a.stiffness + b.stiffness)
         let loss = (a.loss + b.loss) * 0.5
-        hz = min(450, max(35, 175 * sqrt(stiffness * project["stiffness"] / mass)))
+        hz = min(450, max(35, 175 * sqrt(stiffness * project["stiffness"] / mass) * (rule?.pitch ?? 1)))
         let transient = kind == .impact || kind == .fracture || kind == .detent
         let velocity = transient ? sqrt(2 * 9.80665 * height) : speed
-        let impulse = mass * velocity * (transient ? 1 : 4)
+        let impulse: Double
+        if bench.singleEvent {
+            impulse = transient ? bench.impact(mass: mass, height: height).impulse : bench.force * speed * 0.2
+        } else { impulse = mass * velocity * (transient ? 1 : 4) }
         let drive = pow(impulse / (1 + impulse), project["gamma"])
-        level = min(1, drive * gain * project["gain"])
-        pan = min(1, max(-1, (event.pan ?? 0) + project["pan"]))
-        decay = kind == .detent ? 0.006 : max(0.003, 0.05 * (1 - loss) / project["damping"])
+        level = min(1, drive * gain * project["gain"] * (rule?.gain ?? 1))
+        pan = min(1, max(-1, (event.pan ?? 0) * bench.width + project["pan"] * bench.width))
+        decay = kind == .detent ? 0.006 : max(0.003, 0.05 * (1 - loss) / project["damping"] / (rule?.damping ?? 1))
         switch kind {
         case .impact, .detent: duration = event.duration ?? decay * 5
         case .fracture: duration = event.duration ?? decay * 7
@@ -120,6 +125,7 @@ struct Recipe {
 
 struct Bake {
     let samples: [Int8]
+    let scope: [Float]
     let recipes: [Recipe]
     let peakVoices: Int
     let stolen: Int
@@ -130,7 +136,20 @@ struct Bake {
         for c in Engine.controls where !c.range.contains(project[c.key]) {
             throw StudioError("Out of range: \(c.title)")
         }
-        let source = try project.input.map { try JSONDecoder().decode(Bench.self, from: $0) } ?? Bench.demo
+        let settings = project.bench
+        try settings.validate()
+        var source: Bench
+        if settings.singleEvent {
+            source = Bench(schemaVersion: 1, events: [Event(kind: settings.kind == "impact" ? .impact : .slide,
+                time: 0, materialA: settings.a, materialB: settings.b, speedMps: settings.speed)])
+        } else {
+            source = try project.input.map { try JSONDecoder().decode(Bench.self, from: $0) } ?? Bench.demo
+        }
+        var library = source.materials ?? [:]
+        for material in settings.materials where library[material.id] == nil {
+            library[material.id] = Material(stiffness: material.stiffness, loss: material.loss, grainMM: material.grainMM)
+        }
+        source.materials = library
         try source.validate()
         let ordered = try source.events.map { try Recipe($0, source, project) }.sorted { $0.start < $1.start }
         recipes = ordered
@@ -142,12 +161,14 @@ struct Bake {
             _ = hc_gain(&director, bus.bus, Float(gains[bus.rawValue] ?? 1))
         }
         var output = Array(repeating: Int8(0), count: count * 2)
+        var trace = Array(repeating: Float(0), count: count * 2)
+        try trace.withUnsafeMutableBufferPointer { scope in
         try output.withUnsafeMutableBufferPointer { buffer in
             var cursor = 0
             func advance(to frame: Int) {
                 while cursor < frame {
                     let n = min(frame - cursor, Int(HC_REPORT_FRAMES))
-                    hc_render(&director, buffer.baseAddress! + 2 * cursor, UInt32(n))
+                    hc_render_scope(&director, buffer.baseAddress! + 2 * cursor, scope.baseAddress! + 2 * cursor, UInt32(n))
                     cursor += n
                 }
             }
@@ -160,6 +181,8 @@ struct Bake {
             }
             advance(to: count)
         }
+        }
+        scope = trace
         samples = output
         peakVoices = Int(director.peakVoices)
         stolen = Int(director.stolen)
@@ -187,7 +210,6 @@ public enum Engine {
     Import a version 1 events JSON file or use the built-in material bench.
     """
     static func resistance(_ project: Project) -> [Int] {
-        let n = Int(project["detent"].rounded())
-        return [1, 1, max(1, n/2), n, 1, 1, max(1, n/2), n, 1, 1]
+        project.wantedZones.map { Int(min(8,max(1,$0.rounded()))) }
     }
 }

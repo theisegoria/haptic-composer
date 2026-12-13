@@ -27,6 +27,8 @@ int hc_fire(hc_director *d, uint32_t kind, float frequencyHz, float decaySeconds
             float level, float pan, float durationSeconds, float grainsPerSecond);
 /* Interleaved left/right signed 8-bit samples. Writes exactly 2 * frames bytes. */
 void hc_render(hc_director *d, int8_t *stereo, uint32_t frames);
+/* Optional oscilloscope tap, two floats per frame after limiting, before dither. */
+void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t frames);
 #ifdef __cplusplus
 }
 #endif

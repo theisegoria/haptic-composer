@@ -2,9 +2,9 @@
 
 Drop a metal ball on wood, let it roll, then change the surface to cork. The bench shows how the impact frequency, decay and actuator levels respond. Import [ContactBench.json](../Examples/ContactBench.json) in the app to try all five contact types. Scrub the timeline to inspect the left and right peak envelopes, a short-time spectrum or the ten dial zones.
 
-The bench works offline and sends nothing to a controller. All material properties and response defaults are starting points. A successful render establishes file compatibility. Controller feel and end-to-end latency still need hardware testing.
+The standard build works offline. An [optional CTactile build](#optional-controller-playback) adds a separate action for physical testing. All material properties and response defaults are starting points. A successful render establishes file compatibility. Controller feel and end-to-end latency still need hardware testing.
 
-Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Export** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The editor previews actuator data visually and never starts a device stream.
+Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Export** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The standard Play control always runs the visual preview, including in controller-enabled builds.
 
 ## Build a pattern library
 
@@ -77,6 +77,24 @@ void render_contact(int8_t drive[HC_REPORT_FRAMES * 2]) {
 Retain the director between callbacks in a running game. Fire a voice at its exact sample offset by splitting the block there. `hc_fire` returns 0 for an invalid recipe, 1 for an available voice or 2 when the lowest remaining level-times-duration score is replaced. Sixteen voices share five gain buses. A full report spans 32 frames or 10.67 ms. The 64-frame stream prefill belongs to the Tactile device path. The director performs no HID operations or memory allocation.
 
 Run `swift test` for timing, pan, muting, overload, deterministic block boundaries, file layout and short previews. Validate output with Tactile's `tactile_pattern_load_file`, `tactile_pattern_render` and `tactile_trigger_from_document_file` before hardware review.
+
+## Optional controller playback
+
+The standard build has no controller dependency. To build the experimental controller variant, supply the macOS framework directory from a [Tactile](https://github.com/theisegoria/tactile) XCFramework with ABI 0.5. The build script copies that framework into an isolated, ignored build directory and enables `HC_ENABLE_CTACTILE` for the app. No SDK files are stored in this repository.
+
+```sh
+./script/build_with_tactile.sh "/path/to/CTactile.xcframework/macos-arm64_x86_64"
+```
+
+The script prints the path of an unsigned Debug build. It never opens the app. Apply your local signing configuration to the embedded framework and app before testing on a Mac that requires signing. The ordinary project and release builds remain offline.
+
+1. Connect a DualSense or DualSense Edge over Bluetooth. Open a project in the controller-enabled build. The inspector initially shows a ready state. Playback is experimental and has not been verified on a physical controller.
+2. Press **Play on DualSense** for one pass through the complete bench. This separate button checks CTactile's ABI and requests Input Monitoring if the SDK reports an undetermined status. If permission changes, reopen the app. Discovery uses shared access and selects the first connected, supported Bluetooth controller. USB audio, controller speakers and adaptive-trigger playback are outside this path.
+3. Press **Stop DualSense** to cancel. Editing the project, closing the inspector or leaving the document also cancels its stream. A single window at a time owns output. The panel reports completion, dropped packets and underrun counts, or the reason playback failed.
+
+The app checks the reported vendor, model, product, transport and HID haptic capability before starting the pump. A single producer feeds interleaved floating-point samples at 3,000 stereo frames/s. It validates the reported period against 32 frames per report, waits when more than 40 ms are queued and pads the last block with silence for the resampler. The first write may yield fewer output frames while the filter fills. Subsequent short writes, an invalid stream period, device loss or a drain timeout end the pass. On exit the app stops haptics, releases its retained handle and destroys the context. Driver counters describe software delivery only.
+
+The test suite exercises the queue with an in-memory sink, including filter startup, backpressure, final silence, timing rejection and stopped output. Use the SDK check below to verify file interoperability separately.
 
 ## Optional Tactile integration check
 

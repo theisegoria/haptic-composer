@@ -81,7 +81,7 @@ extension Engine {
         }
     }
 
-    static func library(_ project: Project, events: URL, output: URL) throws -> Int {
+    public static func library(_ project: Project, events: URL, output: URL) throws -> Int {
         let fm = FileManager.default
         var isDirectory: ObjCBool = false
         guard fm.fileExists(atPath: events.path, isDirectory: &isDirectory) else {
@@ -110,6 +110,7 @@ extension Engine {
         for index in 0..<count {
             var p = project
             let (name, input) = try item(index)
+            if input != nil { p.bench.singleEvent = false }
             p.input = input
             let bake = try Bake(p)
             let id = String(format: "contact-%04d", index + 1)

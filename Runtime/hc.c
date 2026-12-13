@@ -87,6 +87,9 @@ static int8_t quantize(hc_director *d, float value) {
     return (int8_t)lroundf(fminf(127, fmaxf(-127, limited*127 + dither)));
 }
 void hc_render(hc_director *d, int8_t *stereo, uint32_t frames) {
+    hc_render_scope(d, stereo, NULL, frames);
+}
+void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t frames) {
     if (!d || !stereo) return;
     while (frames--) {
         float left = 0, right = 0;
@@ -97,6 +100,7 @@ void hc_render(hc_director *d, int8_t *stereo, uint32_t frames) {
             left += s * sqrtf(.5f*(1-v->pan));
             right += s * sqrtf(.5f*(1+v->pan));
         }
+        if (scope) { *scope++ = tanhf(left); *scope++ = tanhf(right); }
         *stereo++ = quantize(d, left);
         *stereo++ = quantize(d, right);
     }

@@ -2,233 +2,219 @@ import SwiftUI
 import StudioKit
 import UniformTypeIdentifiers
 
-private struct Request: Equatable {
-    var project: Project
-    var mode: Int
-    var time: Double
+enum ComposerSpace: Int, CaseIterable, Identifiable {
+    case materials, rules, bench, mechanisms
+    var id: Int { rawValue }
+    var title: LocalizedStringKey {
+        switch self {
+        case .materials: "Materials"
+        case .rules: "Rules"
+        case .bench: "Bench"
+        case .mechanisms: "Mechanisms"
+        }
+    }
+    var icon: String { ["tablecells", "list.bullet", "bolt", "slider.vertical.3"][rawValue] }
 }
 
 struct Editor: View {
     let document: StudioDocument
     @Environment(\.undoManager) private var undo
-    @State private var mode = 0
-    @State private var preview: StudioKit.Preview?
-    @State private var revision = 0
+    @Environment(\.appearsActive) private var active
+    @SceneStorage("composerWorkspace") private var index = 2
+    @SceneStorage("composerInspector") private var inspector = true
+    @State private var material: String? = "steel"
+    @State private var rule: String? = "impact"
     @State private var time = 0.0
     @State private var session: Engine.Session?
     @State private var playing = false
-    @State private var camera = Camera()
-    @State private var dragStart: Camera?
-    @State private var inspector = true
-    @State private var importing = false
     @State private var failure: String?
-    @State private var rendererFailure: String?
     @State private var output: URL?
     @State private var exporting = false
+    @State private var batch = false
     @State private var busy = false
-    @AppStorage("metrics") private var showMetrics = true
-    @AppStorage("hints") private var hints = true
-
-    private var seek: Binding<Double> {
-        Binding(get: { time }, set: { value in
-            playing = false
-            time = min(1, max(0, value))
-        })
+    private var space: ComposerSpace { ComposerSpace(rawValue: index) ?? .bench }
+    private var project: Binding<Project> {
+        Binding(get: { document.project }, set: { document.change($0, undo: undo, name: "Edit \(index == 2 ? "Bench" : "Settings")") })
     }
-
-    private var request: Request { Request(project: document.project, mode: mode, time: time) }
+    private var seek: Binding<Double> {
+        Binding(get: { time }, set: { playing = false; time = min(1,max(0,$0)) })
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: Studio.symbol).foregroundStyle(Color.studio).font(.title2)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(document.project.name).font(.headline).lineLimit(1)
-                    Text(document.project.inputName ?? Workspace.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-                Picker("Display", selection: $mode) {
-                    ForEach(Engine.modes, id: \.self) { title in
-                        Text(title).tag(Engine.modes.firstIndex(of: title) ?? 0)
+        NavigationSplitView {
+            List(selection: Binding<ComposerSpace?>(get: { space }, set: { if let value = $0 { index = value.rawValue } })) {
+                Section("Workspaces") {
+                    ForEach(ComposerSpace.allCases) { item in
+                        Label(item.title, systemImage: item.icon).tag(item)
                     }
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
-            }.padding(.horizontal, 18).padding(.vertical, 12)
-            Divider()
-            stage
-            if let preview, !preview.curves.isEmpty {
-                Signals(data: preview.curves, labels: preview.labels, time: seek)
-                    .frame(height: 106).padding(.horizontal, 16).padding(.vertical, 10)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 138, ideal: Theme.Size.sidebar, max: 220)
+        } detail: {
+            VStack(spacing: 0) {
+                workspace.frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
+                statusBar
             }
-            statusBar
+            .inspector(isPresented: $inspector) {
+                Controls(project: project, space: space, material: material, rule: rule, session: session)
+                    .inspectorColumnWidth(min: 205, ideal: 235, max: 350)
+            }
         }
-        .inspector(isPresented: $inspector) {
-            Controls(document: document)
-                .inspectorColumnWidth(min: 245, ideal: 285, max: 380)
-        }
+        .navigationSubtitle(document.project.inputName ?? document.project.name)
         .toolbar {
-            if !Engine.inputExtensions.isEmpty {
-                Button("Import", systemImage: "square.and.arrow.down") { playing = false; importing = true }
-                    .help("Import " + Engine.inputExtensions.joined(separator: ", "))
-                    .keyboardShortcut("i", modifiers: [.command, .shift])
-            }
-            Button("Reset Camera", systemImage: "viewfinder") { camera = Camera() }
-                .keyboardShortcut("0", modifiers: .command)
-            Menu("Export", systemImage: "square.and.arrow.up") {
-                Button("Editable Pattern…") { save("tactilepattern") }
-                    .keyboardShortcut("e", modifiers: [.command, .shift])
-                Button("Sampled Library…") { save("tactilelibrary") }
-                Button("Dial Feedback…") { save("tactiletrigger") }
-                Button("Signed 8-bit Drive…") { save("s8") }
-            }
-            .disabled(exporting || failure != nil || preview == nil)
-            Button("Inspector", systemImage: "sidebar.right") { inspector.toggle() }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: Engine.inputExtensions.map { UTType(filenameExtension: $0) ?? .data }) { result in
-            do {
-                let url = try result.get()
-                Task { await load(url) }
-            } catch { failure = error.localizedDescription }
-        }
-        .task(id: request) { await refresh(request) }
-        .task(id: playing) { if playing { await play() } }
-        .onChange(of: document.project) {
-            playing = false
-            output = nil
-        }
-        .onDisappear { playing = false }
-        .tint(Color.studio)
-    }
-
-
-    private func play() async {
-        guard let preview, preview.duration > 0 else { playing = false; return }
-        if time >= 1 { time = 0 }
-        let length = preview.duration
-        let start = time * length
-        let clock = ContinuousClock()
-        let began = clock.now
-        while !Task.isCancelled {
-            do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
-            let elapsed = began.duration(to: clock.now).components
-            let wallTime = start + Double(elapsed.seconds) + Double(elapsed.attoseconds) * 1e-18
-            let seconds = wallTime
-            if seconds >= length {
-                time = 1
-                playing = false
-                break
-            }
-            if !busy { time = seconds / length }
-        }
-    }
-
-    private var stage: some View {
-        ZStack {
-            Color(white: 0.10)
-            if let preview {
-                Viewport(mesh: preview.mesh, revision: revision, camera: camera) { rendererFailure = $0 }
-                    .accessibilityLabel("\(document.project.name), \(Engine.modes[mode])")
-                    .gesture(DragGesture().onChanged { value in
-                        let start = dragStart ?? camera
-                        dragStart = start
-                        camera.yaw = start.yaw + value.translation.width * 0.008
-                        camera.pitch = max(-1.55, min(1.55, start.pitch + value.translation.height * 0.008))
-                    }.onEnded { _ in dragStart = nil })
-                    .onTapGesture(count: 2) { camera = Camera() }
-            }
-            if let issue = rendererFailure ?? failure {
-                ContentUnavailableView("Preview unavailable", systemImage: "exclamationmark.triangle", description: Text(issue))
-                    .preferredColorScheme(.dark)
-            } else if preview == nil { ProgressView().controlSize(.large) }
-        }
-        .overlay(alignment: .topLeading) {
-            if showMetrics, let preview, failure == nil {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(preview.metrics, id: \.0) { pair in
-                        HStack(spacing: 12) {
-                            Text(pair.0).foregroundStyle(.white.opacity(0.68))
-                            Text(pair.1).monospacedDigit().foregroundStyle(.white)
-                        }
-                    }
+            ToolbarItemGroup(placement: .primaryAction) {
+                if space == .materials {
+                    Button("Import Presets…", systemImage: "square.and.arrow.down") { chooseInput(presets: true) }
+                } else {
+                    Button("Import Events…", systemImage: "square.and.arrow.down") { chooseInput(presets: false) }
+                        .keyboardShortcut("i", modifiers: [.command,.shift])
                 }
-                .font(.caption).padding(12)
-                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10)).padding(14).allowsHitTesting(false)
+                Menu("Bake", systemImage: "square.and.arrow.up") {
+                    Button("Bake Library…") { playing = false; batch = true }
+                        .keyboardShortcut("e", modifiers: .command)
+                    Divider()
+                    Button("Editable Pattern…") { save("tactilepattern") }
+                    Button("Sampled Library…") { save("tactilelibrary") }
+                    Button("Dial Feedback…") { save("tactiletrigger") }
+                    Button("Signed 8-bit Drive…") { save("s8") }
+                }.disabled(exporting || busy || failure != nil)
+                Button("Inspector", systemImage: "sidebar.right") { inspector.toggle() }
+                primaryAction.primaryStudioAction().keyboardShortcut(.return, modifiers: .command)
             }
         }
-        .overlay(alignment: .bottomLeading) {
-            if hints, preview != nil, failure == nil {
-                Text("Drag to orbit  ·  Double-click to reset").font(.caption)
-                    .foregroundStyle(.white.opacity(0.65)).padding(14).allowsHitTesting(false)
+        .onReceive(NotificationCenter.default.publisher(for: .studioWorkspace)) { event in
+            if active, let i = event.object as? Int, ComposerSpace(rawValue: i) != nil { index = i }
+        }
+        .sheet(isPresented: $batch) { LibrarySheet(project: document.project) { output = $0 } }
+        .task(id: document.project) { await refresh(document.project) }
+        .task(id: playing) { if playing { await play() } }
+        .onChange(of: index) { playing = false }
+        .onDisappear { playing = false }
+        .tint(Theme.accent)
+    }
+
+    @ViewBuilder private var workspace: some View {
+        switch space {
+        case .materials: MaterialList(project: document.project, selected: $material)
+        case .rules: RuleList(project: document.project, selected: $rule)
+        case .bench:
+            if let failure {
+                ContentUnavailableView("Preview unavailable", systemImage: "exclamationmark.triangle", description: Text(failure))
+            } else if let session {
+                BenchView(project: project, session: session, time: seek)
+            } else { ProgressView("Preparing bench") }
+        case .mechanisms: DialEditor(project: project)
+        }
+    }
+
+    @ViewBuilder private var primaryAction: some View {
+        switch space {
+        case .materials:
+            Button("Add Material", systemImage: "plus") {
+                var p = document.project
+                let new = SurfacePreset(id: UUID().uuidString, name: "Material \(p.bench.materials.count + 1)")
+                p.bench.materials.append(new)
+                project.wrappedValue = p
+                material = new.id
             }
+        case .rules:
+            Button("Add Rule", systemImage: "plus") {
+                var p = document.project
+                let new = ContactRule(id: UUID().uuidString, kind: p.bench.kind, material: p.bench.b)
+                p.bench.rules.insert(new, at: 0)
+                project.wrappedValue = p
+                rule = new.id
+            }
+        case .bench:
+            Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
+                .accessibilityHint("Play the visual preview only.")
+                .disabled(session == nil || failure != nil)
+        case .mechanisms:
+            Button("Compile", systemImage: "square.and.arrow.up") { save("tactiletrigger") }
         }
     }
 
     private var statusBar: some View {
-        HStack(spacing: 12) {
-            if Workspace.animated {
+        HStack(spacing: 10) {
+            if space == .bench {
                 Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                     .labelStyle(.iconOnly).keyboardShortcut(.space, modifiers: [])
-                    .disabled(preview == nil || failure != nil)
-                Button("Return to Start", systemImage: "backward.end.fill") { seek.wrappedValue = 0 }
-                    .labelStyle(.iconOnly)
-                Slider(value: seek, in: 0...1) { Text("Playback") }.frame(maxWidth: 220)
-                let length = preview?.duration ?? 0
-                Text(String(format: "%.2f / %.2f s", time*length, length)).monospacedDigit()
-            }
+                Slider(value: seek, in: 0...1) { Text("Playhead") }.labelsHidden().frame(minWidth: 65, maxWidth: 200)
+                    .accessibilityValue(String(format: "%.1f ms", time * (session?.duration ?? 0) * 1000))
+                let duration = session?.duration ?? 0
+                Text(String(format: "%.2f / %.2f s", time*duration, duration)).monospacedDigit()
+                if playing { Text("On screen only").foregroundStyle(.secondary) }
+            } else { Text(space.title).foregroundStyle(.secondary) }
+            Spacer()
             if busy || exporting { ProgressView().controlSize(.small) }
-            if exporting { Text("Exporting…") }
-            else if let output {
+            if let output {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([output]) }
             }
-            Spacer()
-            Image(systemName: "magnifyingglass")
-            Slider(value: $camera.zoom, in: 0.35...3) { Text("Zoom") }.frame(width: 110)
-            Text(camera.zoom, format: .percent.precision(.fractionLength(0))).monospacedDigit().frame(width: 42)
-        }.font(.callout).controlSize(.small).padding(.horizontal, 16).frame(height: 42)
+        }.font(.callout).controlSize(.small).frame(height: 36).padding(.horizontal,14)
     }
 
-    private func refresh(_ input: Request) async {
+    private func play() async {
+        guard let session else { playing = false; return }
+        if time >= 1 { time = 0 }
+        let clock = ContinuousClock(), start = time
+        let began = clock.now
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+            let elapsed = began.duration(to: clock.now).components
+            time = min(1,start + (Double(elapsed.seconds) + Double(elapsed.attoseconds)*1e-18) / session.duration)
+            if time == 1 { playing = false; break }
+        }
+    }
+
+    private func refresh(_ p: Project) async {
         busy = true
+        playing = false
+        time = 0
+        output = nil
         do {
-            if !playing { try await Task.sleep(for: .milliseconds(65)) }
-            let cached = session?.project == input.project ? session : nil
-            let job = Task.detached(priority: .userInitiated) {
-                let current = try cached ?? Engine.Session(input.project)
-                try Task.checkCancellation()
-                return (current, current.preview(mode: input.mode, time: input.time))
-            }
-            let result = try await withTaskCancellationHandler { try await job.value } onCancel: { job.cancel() }
+            try await Task.sleep(for: .milliseconds(45))
+            let result = try await Task.detached(priority: .userInitiated) { try Engine.Session(p) }.value
             try Task.checkCancellation()
-            session = result.0
-            preview = result.1
-            revision += 1
+            session = result
             failure = nil
         } catch {
             guard !Task.isCancelled else { return }
             failure = error.localizedDescription
-            preview = nil
-            playing = false
         }
         busy = false
     }
 
-    private func load(_ url: URL) async {
-        do {
-            let data = try await Task.detached {
-                let scope = url.startAccessingSecurityScopedResource()
-                defer { if scope { url.stopAccessingSecurityScopedResource() } }
-                return try Data(contentsOf: url)
-            }.value
-            var next = document.project
-            next.input = data
-            next.inputName = url.lastPathComponent
-            next.name = url.deletingPathExtension().lastPathComponent
-            let imported = next
-            let checked = try await Task.detached { try Engine.Session(imported) }.value
-            session = checked
-            time = 0
-            document.change(imported, undo: undo, name: "Import")
-        } catch { NSAlert(error: error).runModal() }
+    private func chooseInput(presets: Bool) {
+        playing = false
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = presets ? "Choose a JSON array of material presets." : "Choose a bench events file."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let source = document.project
+        Task {
+            do {
+                let imported = try await Task.detached {
+                    let data = try Data(contentsOf: url)
+                    var p = source
+                    if presets {
+                        for row in try Workbench.presets(from: data) {
+                            p.bench.materials.removeAll { $0.id == row.id }
+                            p.bench.materials.append(row)
+                        }
+                    } else {
+                        p.input = data
+                        p.inputName = url.lastPathComponent
+                        p.bench.singleEvent = false
+                    }
+                    _ = try Engine.Session(p)
+                    return p
+                }.value
+                guard source == document.project else { throw StudioError("The project changed during import.") }
+                document.change(imported, undo: undo, name: "Import")
+                if !presets { index = ComposerSpace.bench.rawValue }
+            } catch { NSAlert(error: error).runModal() }
+        }
     }
 
     private func save(_ format: String) {

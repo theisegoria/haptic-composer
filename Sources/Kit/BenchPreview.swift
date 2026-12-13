@@ -31,6 +31,9 @@ extension Engine {
             self.curves = curves
         }
 
+        public var duration: Double { Double(bake.frames)/3000 }
+        public func plot(at time: Double) -> BenchPlot { BenchPlot(bake: bake, progress: time) }
+
         public func preview(mode: Int, time: Double) -> Preview {
             let columns = curves[0].count
             var mesh = Mesh()

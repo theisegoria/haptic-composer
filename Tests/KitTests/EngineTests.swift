@@ -126,3 +126,60 @@ private func project(_ bench: Bench) throws -> Project {
         }
     }
 }
+
+@Test func controllerBlocksUseTwoChannelsAndFlushFilterTail() throws {
+    let p = Project()
+    let reference = try Bake(p)
+    var stream = try ControllerStream(project: p)
+    #expect(ControllerStream.rate == 3000)
+    #expect(ControllerStream.channels == 2)
+    #expect(ControllerStream.reportFrames == 32)
+    #expect(stream.frameCount == reference.frames)
+    var output = [Float]()
+    var queuedFrames = 0
+    var drained = false
+    var didWait = false
+    for _ in 0..<((reference.frames/32 + 6) * 2) {
+        let step = try stream.advance(running: true, bufferedMS: Double(queuedFrames)/3,
+                                      periodUS: 10666.66667) { block in
+            #expect(block.count.isMultiple(of: 64))
+            #expect(block.count <= 256)
+            #expect(block.allSatisfy { (-1...1).contains($0) })
+            let accepted = block.count/2 - (output.isEmpty ? 14 : 0)
+            output.append(contentsOf: block)
+            queuedFrames += accepted
+            return accepted
+        }
+        switch step {
+        case .queued: continue
+        case .waiting:
+            didWait = true
+            queuedFrames = max(0, queuedFrames-32)
+        case .drained: drained = true
+        }
+        if drained { break }
+    }
+    #expect(drained && didWait)
+    #expect(output.count >= reference.samples.count + 128)
+    #expect(Array(output.prefix(reference.samples.count)) == reference.samples.map { Float($0)/127 })
+    #expect(output.dropFirst(reference.samples.count).allSatisfy { $0 == 0 })
+}
+
+@Test func controllerStreamRejectsUnsupportedOrStoppedOutput() throws {
+    var stream = try ControllerStream(project: Project())
+    for (running, buffered, period) in [(false, 0.0, 10666.67), (true, -1, 10666.67),
+                                        (true, 0, 10000), (true, .nan, 10666.67)] {
+        #expect(throws: StudioError.self) {
+            try stream.advance(running: running, bufferedMS: buffered, periodUS: period) { _ in
+                Issue.record("Unexpected write")
+                return 0
+            }
+        }
+    }
+    #expect(throws: StudioError.self) {
+        try stream.advance(running: true, bufferedMS: 0, periodUS: 10666.67) { _ in 0 }
+    }
+    var p = Project()
+    p["gain"] = 0
+    #expect(throws: StudioError.self) { try ControllerStream(project: p) }
+}

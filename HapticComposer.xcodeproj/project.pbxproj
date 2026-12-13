@@ -7,12 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01224B2E2FABE351A90FAE48 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F284537D2C28E012213A4B3B /* Theme.swift */; };
+		0B72AD1F23A50D13A493EA8C /* Bench.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDEFCBFF03590060383A4789 /* Bench.swift */; };
 		12ADA7AC016DCD00DEFE051C /* StudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */; };
+		1AC71BEA08C4F1B11F9C15A8 /* Runtime in Resources */ = {isa = PBXBuildFile; fileRef = D5CBCB5D08CB4B5553252A51 /* Runtime */; };
 		3069DC7C5AEEBFC6641C1453 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF5869E44467A818FCE3AAB /* Controls.swift */; };
 		428A55A4354C881024314E9D /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB9739B4C26D9D1BC009AE50 /* Editor.swift */; };
 		52C5034BB9637E14C42AE1CD /* Scene.metal in Sources */ = {isa = PBXBuildFile; fileRef = 048B7F80E4EC2B918A790F3B /* Scene.metal */; };
 		632BE82FC177D3615D88C217 /* StudioKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6BB161EC07C85ABBF4AFF88C /* StudioKit */; };
 		883761C56D588399472192DD /* HapticComposer.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2AF1A5E1D9F2C31F9A52B897 /* HapticComposer.icon */; };
+		9A4A3D86D6701270712852A4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EE307DF4EEC96E81726BF0FA /* Assets.xcassets */; };
 		CF2FED3BE08B5E954FA4420D /* Viewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E29E0536FA8F2CC076769FD /* Viewport.swift */; };
 		FE8762D289E93D4DB58F9902 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5877EA42824CA5F01DA4334 /* Workspace.swift */; };
 /* End PBXBuildFile section */
@@ -25,7 +29,11 @@
 		8E29E0536FA8F2CC076769FD /* Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport.swift; sourceTree = "<group>"; };
 		A03D5BB28921EAB91B02F50B /* Haptic Composer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "Haptic Composer"; path = .; sourceTree = SOURCE_ROOT; };
 		C5877EA42824CA5F01DA4334 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		D5CBCB5D08CB4B5553252A51 /* Runtime */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Runtime; sourceTree = SOURCE_ROOT; };
 		DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioApp.swift; sourceTree = "<group>"; };
+		DDEFCBFF03590060383A4789 /* Bench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bench.swift; sourceTree = "<group>"; };
+		EE307DF4EEC96E81726BF0FA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F284537D2C28E012213A4B3B /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		FB9739B4C26D9D1BC009AE50 /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -44,6 +52,7 @@
 		23AD3CFC7ECCF07CD7A3EDAF = {
 			isa = PBXGroup;
 			children = (
+				D5CBCB5D08CB4B5553252A51 /* Runtime */,
 				AAC6B039EB69E4360FD86386 /* App */,
 				9B96CB99E94D7A6A513142DE /* Packages */,
 				A5F66DF8ED1370319F8411E1 /* Resources */,
@@ -78,10 +87,13 @@
 		AAC6B039EB69E4360FD86386 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				EE307DF4EEC96E81726BF0FA /* Assets.xcassets */,
+				DDEFCBFF03590060383A4789 /* Bench.swift */,
 				3DF5869E44467A818FCE3AAB /* Controls.swift */,
 				FB9739B4C26D9D1BC009AE50 /* Editor.swift */,
 				048B7F80E4EC2B918A790F3B /* Scene.metal */,
 				DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */,
+				F284537D2C28E012213A4B3B /* Theme.swift */,
 				8E29E0536FA8F2CC076769FD /* Viewport.swift */,
 				C5877EA42824CA5F01DA4334 /* Workspace.swift */,
 			);
@@ -152,7 +164,9 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9A4A3D86D6701270712852A4 /* Assets.xcassets in Resources */,
 				883761C56D588399472192DD /* HapticComposer.icon in Resources */,
+				1AC71BEA08C4F1B11F9C15A8 /* Runtime in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -163,10 +177,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0B72AD1F23A50D13A493EA8C /* Bench.swift in Sources */,
 				3069DC7C5AEEBFC6641C1453 /* Controls.swift in Sources */,
 				428A55A4354C881024314E9D /* Editor.swift in Sources */,
 				52C5034BB9637E14C42AE1CD /* Scene.metal in Sources */,
 				12ADA7AC016DCD00DEFE051C /* StudioApp.swift in Sources */,
+				01224B2E2FABE351A90FAE48 /* Theme.swift in Sources */,
 				CF2FED3BE08B5E954FA4420D /* Viewport.swift in Sources */,
 				FE8762D289E93D4DB58F9902 /* Workspace.swift in Sources */,
 			);
@@ -179,6 +195,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = HapticComposer;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -322,6 +339,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = HapticComposer;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

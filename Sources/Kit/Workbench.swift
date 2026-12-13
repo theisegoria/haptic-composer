@@ -1,0 +1,174 @@
+import Foundation
+
+public struct SurfacePreset: Codable, Sendable, Identifiable, Equatable {
+    public let id: String
+    public var name: String
+    public var stiffness: Double
+    public var loss: Double
+    public var density: Double
+    public var grainMM: Double
+    public var modulusGPa: Double
+    public var poisson: Double
+    public var restitution: Double
+
+    public init(id: String, name: String, stiffness: Double = 0.5, loss: Double = 0.3,
+                density: Double = 800, grainMM: Double = 3, modulusGPa: Double = 10,
+                poisson: Double = 0.3, restitution: Double = 0.5) {
+        self.id = id; self.name = name; self.stiffness = stiffness; self.loss = loss
+        self.density = density; self.grainMM = grainMM; self.modulusGPa = modulusGPa
+        self.poisson = poisson; self.restitution = restitution
+    }
+
+    public var nominalHz: Double { 175 * sqrt(stiffness / 0.5) }
+    public var decayMS: Double { max(3, 50 * (1-loss)) }
+    public static let stock = [
+        SurfacePreset(id: "steel", name: "Metal plate", stiffness: 1, loss: 0.08, density: 7850, grainMM: 0.4, modulusGPa: 200, poisson: 0.29, restitution: 0.60),
+        SurfacePreset(id: "wood", name: "Hardwood", stiffness: 0.58, loss: 0.38, density: 720, grainMM: 3.2, modulusGPa: 12, poisson: 0.35),
+        SurfacePreset(id: "rubber", name: "Rubber", stiffness: 0.14, loss: 0.85, density: 1100, grainMM: 6, modulusGPa: 0.005, poisson: 0.49, restitution: 0.8),
+        SurfacePreset(id: "stone", name: "Stone", stiffness: 0.84, loss: 0.27, density: 2700, grainMM: 8, modulusGPa: 50, poisson: 0.25),
+        SurfacePreset(id: "ceramic", name: "Ceramic", stiffness: 0.95, loss: 0.12, density: 2400, grainMM: 1.5, modulusGPa: 70, poisson: 0.2, restitution: 0.65)
+    ]
+}
+
+public struct ContactRule: Codable, Sendable, Identifiable, Equatable {
+    public let id: String
+    public var kind: String
+    public var material: String?
+    public var gain: Double
+    public var pitch: Double
+    public var damping: Double
+    public init(id: String, kind: String, material: String? = nil) {
+        self.id = id; self.kind = kind; self.material = material
+        gain = 1; pitch = 1; damping = 1
+    }
+}
+
+public struct Workbench: Codable, Sendable, Equatable {
+    public var materials = SurfacePreset.stock
+    public var rules = Contact.allCases.map { ContactRule(id: $0.rawValue, kind: $0.rawValue) }
+    public var a = "steel"
+    public var b = "wood"
+    public var kind = "impact"
+    public var speed = 0.55
+    public var force = 5.0
+    public var width = 1.0
+    public var zones: [Double]?
+    public var singleEvent = false
+    public init() {}
+
+    public var orderedRules: [ContactRule] {
+        rules.filter { $0.material != nil } + rules.filter { $0.material == nil }
+    }
+
+    func validate() throws {
+        guard Set(materials.map(\.id)).count == materials.count,
+              Set(rules.map(\.id)).count == rules.count,
+              materials.contains(where: { $0.id == a }), materials.contains(where: { $0.id == b }),
+              ["impact", "slide"].contains(kind), (0...20).contains(speed),
+              (0...1000).contains(force), (0...1).contains(width) else { throw StudioError("Invalid bench settings.") }
+        if let zones, zones.count != 10 || !zones.allSatisfy({ (1...8).contains($0) }) {
+            throw StudioError("Expected ten dial positions with strengths from one to eight.")
+        }
+        for m in materials {
+            guard !m.id.isEmpty, !m.name.isEmpty, (0.01...1).contains(m.stiffness),
+                  (0...1).contains(m.loss), (1...30000).contains(m.density),
+                  (0.1...100).contains(m.grainMM), (0.001...1000).contains(m.modulusGPa),
+                  (0...0.499).contains(m.poisson), (0...1).contains(m.restitution) else {
+                throw StudioError("Check the material fields for \(m.name).")
+            }
+        }
+        for r in rules {
+            guard Contact(rawValue: r.kind) != nil, (0...2).contains(r.gain),
+                  (0.2...3).contains(r.pitch), (0.2...3).contains(r.damping) else {
+                throw StudioError("Check recipe \(r.kind).")
+            }
+        }
+    }
+
+    public static func presets(from data: Data) throws -> [SurfacePreset] {
+        let rows = try JSONDecoder().decode([SurfacePreset].self, from: data)
+        guard !rows.isEmpty, Set(rows.map(\.id)).count == rows.count else {
+            throw StudioError("Provide a nonempty JSON list with unique material IDs.")
+        }
+        var bench = Workbench()
+        for row in rows {
+            bench.materials.removeAll { $0.id == row.id }
+            bench.materials.append(row)
+        }
+        try bench.validate()
+        return rows
+    }
+
+    public func impact(mass: Double, height: Double) -> (impulse: Double, milliseconds: Double) {
+        guard let first = materials.first(where: { $0.id == a }),
+              let second = materials.first(where: { $0.id == b }), height > 0, mass > 0 else { return (0,0) }
+        let velocity = sqrt(2 * 9.80665 * height)
+        let impulse = (1 + min(first.restitution, second.restitution)) * mass * velocity
+        func compliance(_ m: SurfacePreset) -> Double { (1 - m.poisson*m.poisson) / (m.modulusGPa * 1e9) }
+        let elastic = 1 / (compliance(first) + compliance(second))
+        let radius = pow(3 * mass / (4 * Double.pi * first.density), 1.0/3.0)
+        let t = 2.87 * pow((mass/elastic) * (mass/elastic) / (radius * velocity), 0.2)
+        return (impulse, min(100,max(0.001,t*1000)))
+    }
+}
+
+public extension Project {
+    var bench: Workbench {
+        get { workbench ?? Workbench() }
+        set { workbench = newValue }
+    }
+
+    var wantedZones: [Double] {
+        if let zones = bench.zones, zones.count == 10 { return zones }
+        let n = max(1,min(8,self["detent"].rounded()))
+        return [1,1,max(1,floor(n/2)),n,1,1,max(1,floor(n/2)),n,1,1]
+    }
+}
+
+public struct BenchPlot: Sendable {
+    public let start: Double
+    public let seconds: Double
+    public let signal: [Float]
+    public let steps: [Float]
+    public let spectrum: [Float]
+    public let carrier: Double
+    public let decayMS: Double
+    public let peak: Double
+    public let peakMS: Double
+    public let simultaneous: Int
+
+    init(bake: Bake, progress: Double) {
+        let window = min(bake.frames, 120)
+        let frame = max(0,min(bake.frames-1,Int(progress*Double(bake.frames))))
+        let first = min(bake.frames-window,max(0, frame-window/4))
+        start = Double(first)/3000
+        seconds = Double(window)/3000
+        let recipe = bake.recipes.last { $0.start <= frame } ?? bake.recipes[0]
+        carrier = recipe.hz
+        decayMS = recipe.decay*1000
+        simultaneous = bake.peakVoices
+        let side = recipe.pan > 0 ? 1 : 0
+        let raw = (first..<(first+window)).map { bake.scope[$0*2+side] }
+        signal = raw
+        steps = (first..<(first+window)).map { Float(bake.samples[$0*2+side])/127 }
+        let top = raw.indices.max { abs(raw[$0]) < abs(raw[$1]) } ?? 0
+        peak = Double(abs(raw[top]))
+        peakMS = Double(first+top)/3
+        let count = min(384,bake.frames)
+        let base = min(bake.frames-count,max(0,frame-count/4))
+        let values = (0..<count).map { i -> Double in
+            let window = 0.5 - 0.5*cos(2 * .pi * Double(i)/Double(count-1))
+            return Double(bake.scope[(base+i)*2+side]) * window
+        }
+        spectrum = (0...96).map { bin in
+            let omega = 2 * Double.pi * Double(bin)/384
+            let coeff = 2*cos(omega)
+            var a = 0.0, b = 0.0
+            for value in values {
+                let next = value + coeff*a-b
+                b = a; a = next
+            }
+            return Float(sqrt(max(0, a*a + b*b - coeff*a*b))*4/Double(count))
+        }
+    }
+}

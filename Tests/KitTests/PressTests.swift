@@ -149,6 +149,35 @@ private let pressTravel = [0.0,2,7,16,29,49,75,106,141,180].map { $0/1e6 }
     #expect(hc_press_dispatch(&host,&d,242,0.5,pressTravel,strengths,100,30,1,50,nil,nil) == -1)
 }
 
+@Test func shortReleaseSurvivesThrottleRepressAndBusyTransport() {
+    for rejectFirstOff in [false,true] {
+        var host = hc_press_host(), d = hc_director()
+        hc_init(&d,95)
+        let strengths = Array(repeating:UInt8(2),count:10)
+        func update(_ t: UInt64,_ travel: Double) -> Int32 {
+            let accept: hc_press_submit = { _,_,_ in 1 }
+            let busy: hc_press_submit = { _,now,curve in now == 51 && curve==nil ? 0:1 }
+            return hc_press_dispatch(&host,&d,t,travel,nil,strengths,100,0,0,50,
+                                     rejectFirstOff ? busy:accept,nil)
+        }
+        #expect(update(1,0.5)==HC_PRESS_CURVE)
+        #expect(update(10,0)==0 && host.state.pending_off==1)
+        #expect(update(20,0.5)==0)
+        #expect(update(50,0.5)==0)
+        if rejectFirstOff {
+            #expect(update(51,0.5)==HC_PRESS_BUSY)
+            #expect(update(100,0.5)==0 && host.state.pending_off==1)
+        }
+        let t: UInt64 = rejectFirstOff ? 101:51
+        #expect(update(t,0.5)==HC_PRESS_OFF && host.state.active==0)
+        #expect(update(t+49,0.5)==0)
+        #expect(update(t+50,0.5)==HC_PRESS_CURVE)
+        #expect(update(t+100,0)==HC_PRESS_OFF)
+        #expect(host.accepted==4 && host.state.pending_off==0)
+        #expect(host.rejected == (rejectFirstOff ? 1:0))
+    }
+}
+
 @Test func pressSweepRoundTripsProfilesAndRejectsAmbiguity() throws {
     let file = URL(fileURLWithPath:#filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples/Press.hapticrules")

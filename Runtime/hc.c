@@ -28,7 +28,12 @@ static int press_event(hc_press_state *s, uint64_t now, double position, double 
         !isfinite(yield_force) || yield_force < 0) return -1;
     for (int i = 0; i < 10; ++i) if (zones[i] < 1 || zones[i] > 8) return -1;
     s->last_update_ms = now;
-    if (position == 0) s->broken = 0;
+    if (position == 0) {
+        s->broken = 0;
+        /* Latch even a one-tick release before the rate limiter. A new
+           identical press cannot coalesce across this edge. */
+        if (s->active) s->pending_off = 1;
+    }
     if (break_on_yield && yield_force > 0 && !s->broken && !s->pending_off &&
         end_force * depth * sqrt(depth) > yield_force) {
         s->broken = 1;

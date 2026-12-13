@@ -1,5 +1,6 @@
 import SwiftUI
 import StudioKit
+import UniformTypeIdentifiers
 
 /// All output is written to the chosen folder. Device transport is deliberately
 /// outside this sheet, including in a build with the optional controller SDK.
@@ -135,6 +136,8 @@ struct CalibrationSheet: View {
                             Spacer()
                             Button("Skip") { answer(run,.skip) }
                         }
+                        Button("Record Answer from iPhone…",systemImage:"iphone") { importAnswer(run) }
+                            .help("Reads the answer file Haptic Preview wrote for this pair and checks it against the pair.")
                     } else {
                         Text("Prepare a pair to compare A first, then B. Responses are saved as you go.")
                             .fixedSize(horizontal:false,vertical:true)
@@ -202,6 +205,14 @@ struct CalibrationSheet: View {
     private func answer(_ run: CalibrationSession, _ choice: CalibrationSession.Choice) {
         let confirmation = choice == .skip ? false : feltBoth
         update { try run.record(trial:run.completed+1,choice:choice,feltBoth:confirmation) }
+    }
+
+    private func importAnswer(_ run: CalibrationSession) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = String(localized:"Choose the answer file Haptic Preview wrote for this pair.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        update { try run.record(answerFile:url) }
     }
 
     private func update(report: URL? = nil, _ work: @escaping @Sendable () throws -> CalibrationSession) {

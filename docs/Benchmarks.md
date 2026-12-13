@@ -22,6 +22,25 @@ Open `index.html` or `index.md` in the result directory. Both work offline. The 
 - An exact-byte metric compares the full SHA-256 against the last clean result. A numeric threshold violation is flagged immediately. Other numeric checks compare against the median of five prior clean results. The noise estimate is the larger of 1.4826 times the median absolute deviation and 1% of the absolute median. Worsening by more than three noise units flags a regression. The command writes the report before returning nonzero when `--fail-on-regression` is set and a regression is found.
 - Treat the trend as an investigation aid. In 100 seeded synthetic Gaussian histories of 50 runs each, seed 761, the rule flagged 17 of 4,500 steady samples at 1% relative variability. At 5% variability it flagged 318 of 4,500, above the proposed 1% false-positive goal. All deterministic shifts of four estimated noise units were flagged. With independent measurement noise, a shift of four true standard deviations was detected in 71% and 81% of trials respectively. Repeat noisy timings before drawing conclusions.
 
+## Device reviews from Haptic Preview
+
+Haptic Preview on iPhone exports quick ratings and recorded trigger pulls as a `.hapticreview` bundle. Store one as benchmark records with gate `device-review`:
+
+```sh
+"$cli" import-review Review.hapticreview
+```
+
+In the app, choose **File → Import Device Review…** and then the folder that keeps your history. Use `--out other.jsonl` to choose another history. The whole bundle is checked first: its format and version, the size and SHA-256 of every listed file, and the counts and clip hashes its manifest states. One failed check rejects the bundle and writes nothing. A bundle is stored once. Its capture ID is the run ID.
+
+| Metric | Value |
+|---|---|
+| `haptic.review.file.bytes[<path>]` | Size of each payload file with its verified SHA-256 |
+| `haptic.review.rating.felt`, `.strength`, `.match`, `.gain[<clip>, <mode>]` | One rating card. Strength and match run from 1 to 5. The gain is the trigger gain in trigger mode and the haptic gain otherwise |
+| `haptic.review.sweep.samples`, `.duration`, `.fingerTravel`, `.armTravel`, `.peakLag`, `.designedPeak`, `.gain[<clip>, <side>]` | One slow trigger pull. Peak lag is the largest amount by which the finger led the trigger arm |
+| `haptic.review.sideBySide.same`, `.bothWork[<row>, <clip>]` | One iPhone-against-Mac note |
+
+Rating, sweep and side-by-side records carry the clip's SHA-256. A built-in preset has no file and so no hash. A repeated rating of one clip and mode in the same bundle gets a number after the mode. The machine columns describe the review setup: the iPhone model identifier, the controller's product name, the iOS version and the Haptic Preview version. The identifier is derived from the first two names only. The records carry no Git revision, so they never serve as a baseline and never raise a regression. Their direction is nominal. They are one person's notes on one setup. They are not calibration results and they do not change a project. Note text and raw sweep samples stay in the bundle, so keep it if you need them.
+
 ## Source and scope
 
-The CLI uses the same `studio.bench` schema 1 implementation in each independent repository. [StudioBench.swift](../Sources/Kit/StudioBench.swift) has SHA-256 `fddb4877f7d7cd7446d031e3a077e7a9ce784a1a5cd282d9178d889eb74acab6`. [BenchMeasurements.swift](../Sources/Kit/BenchMeasurements.swift) contains the tool-specific fixture and metric list. Tests cover threshold direction, machine separation, clean-history selection, duplicates, missing and renamed metrics, deterministic reporting and malformed input. Longer validation suites remain separate from these quick runs.
+The CLI uses the same `studio.bench` schema 1 implementation in each independent repository. [StudioBench.swift](../Sources/Kit/StudioBench.swift) has SHA-256 `fddb4877f7d7cd7446d031e3a077e7a9ce784a1a5cd282d9178d889eb74acab6`. [BenchMeasurements.swift](../Sources/Kit/BenchMeasurements.swift) contains the tool-specific fixture and metric list. Device-review import lives in [DeviceReview.swift](../Sources/Kit/DeviceReview.swift). Tests cover threshold direction, machine separation, clean-history selection, duplicates, missing and renamed metrics, deterministic reporting and malformed input. Longer validation suites remain separate from these quick runs.

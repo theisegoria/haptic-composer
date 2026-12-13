@@ -1,0 +1,478 @@
+import CryptoKit
+import Foundation
+import Testing
+@testable import StudioKit
+
+// Haptic Preview (the iPhone host) writes answer files and `.hapticreview`
+// bundles. These tests build answer files in the shape its code encodes and
+// read a copy of its replay fixture. No controller or phone is involved.
+
+private func scratch() throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("host-"+UUID().uuidString)
+    try FileManager.default.createDirectory(at:url,withIntermediateDirectories:false)
+    return url
+}
+
+private func hex(_ data: Data) -> String { SHA256.hash(data:data).map { String(format:"%02x",$0) }.joined() }
+
+/// The pair digest as the phone computes it: each file name in sorted order
+/// followed by the file's SHA-256, concatenated and hashed again.
+private func phonePairHash(_ folder: URL) throws -> String {
+    var joined = ""
+    for name in try FileManager.default.contentsOfDirectory(atPath:folder.path).sorted() {
+        joined += name + hex(try Data(contentsOf:folder.appendingPathComponent(name)))
+    }
+    return hex(Data(joined.utf8))
+}
+
+/// An answer file with the phone's keys, sorted and pretty printed, with an RFC 3339 date.
+private func phoneAnswer(_ session: CalibrationSession, choice: String, feltBoth: Bool, at folder: URL,
+                         change: (inout [String:Any]) -> Void = { _ in }) throws -> URL {
+    let trigger = session.nextAxis == .materialForce
+    var fields: [String:Any] = [
+        "session":session.folder.lastPathComponent,"trial":session.completed+1,"choice":choice,"feltBoth":feltBoth,
+        "host":["app":"haptic-preview","mode":trigger ? "trigger" : "rendered"],
+        "pairSHA256":try phonePairHash(session.pairFolder),"fidelity":trigger ? "faithful" : "approximate",
+        "gain":0.25,"controllerModel":"Synthetic","answeredAt":ISO8601DateFormatter().string(from:Date())]
+    change(&fields)
+    let url = folder.appendingPathComponent("phone-\(UUID().uuidString).json")
+    try JSONSerialization.data(withJSONObject:fields,options:[.prettyPrinted,.sortedKeys,.withoutEscapingSlashes]).write(to:url)
+    return url
+}
+
+@Test func calibrationRecordsHostAnswerFilesAndKeepsApproximateOnesApart() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let rules = root.appendingPathComponent("Rules.hapticrules")
+    try Project().encoded().write(to:rules)
+    let folder = root.appendingPathComponent("Practice"), report = root.appendingPathComponent("Report")
+    _ = try Engine.run(["calibrate","start",rules.path,"--repetitions","2","--seed","73","--out",folder.path])
+    var faithful = 0, approximate = 0, skipped = 0
+    for n in 1...8 {
+        _ = try Engine.run(["calibrate","pair",folder.path])
+        let session = try CalibrationSession(opening:folder)
+        let names = try FileManager.default.contentsOfDirectory(atPath:session.pairFolder.path).sorted()
+        let file: URL
+        if session.nextAxis == .materialForce {
+            #expect(names == ["A.tactiletrigger","B.tactiletrigger"])
+            file = try phoneAnswer(session,choice:"A",feltBoth:true,at:root)
+            faithful += 1
+        } else if skipped == 0 {
+            // The phone's default: a sampled pair is skipped without being tried.
+            file = try phoneAnswer(session,choice:"skip",feltBoth:false,at:root) {
+                $0["skipReason"] = "The phone can only approximate sampled actuator clips."
+            }
+            skipped += 1
+        } else {
+            #expect(names == ["A.s8","B.s8"])
+            file = try phoneAnswer(session,choice:"B",feltBoth:true,at:root)
+            approximate += 1
+        }
+        let output = try Engine.run(["calibrate","answer",folder.path,"--from-file",file.path])
+        #expect(output.hasPrefix("Recorded trial \(n) from haptic-preview: "))
+        #expect(output.contains(session.nextAxis == .materialForce ? "faithful, gain 25%" : "approximate, gain 25%"))
+        // An answered trial cannot be answered again, from a file or by hand.
+        #expect(throws:StudioError.self) { try Engine.run(["calibrate","answer",folder.path,"--from-file",file.path]) }
+        let saved = try String(contentsOf:folder.appendingPathComponent(String(format:"answer-%02d.json",n)),encoding:.utf8)
+        #expect(saved.contains("\"host\"") && saved.contains("\"controllerModel\" : \"Synthetic\""))
+        // Rehearsal stores the choice as practice, without a confirmation of its own.
+        #expect(saved.contains("\"feltBoth\" : false,\n  \"host\""))
+    }
+    #expect(faithful == 2 && skipped == 1 && approximate == 5)
+    let final = try CalibrationSession(opening:folder)
+    #expect(final.isComplete && final.approximateAnswers == 5)
+    let rows = try final.results()
+    for row in rows {
+        if row.axis == .materialForce {
+            #expect(row.lowVotes+row.highVotes == 2 && row.approximate == nil && row.skipped == 0)
+        } else {
+            #expect(row.lowVotes == 0 && row.highVotes == 0 && row.tied == 0)
+            #expect((row.approximate ?? 0)+row.skipped == 2)
+        }
+        #expect(row.chosen == nil)
+    }
+    #expect(rows.compactMap(\.approximate).reduce(0,+) == 5 && rows.map(\.skipped).reduce(0,+) == 1)
+    let message = try Engine.run(["calibrate","finish",folder.path,"--out",report.path])
+    #expect(message.contains("5 approximate host answers are reported apart"))
+    let json = try String(contentsOf:report.appendingPathComponent("results.json"),encoding:.utf8)
+    #expect(json.contains("\"hosted\"") && json.contains("\"approximate\" : ") && json.contains("\"gain\" : 0.25"))
+    #expect(!json.contains("chosen") && !json.contains(root.path))
+}
+
+@Test func calibrationTypedAnswersStayFreeOfHostFields() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let folder = root.appendingPathComponent("Practice")
+    let plan = try CalibrationPlan(project:Project(),seed:73,repetitions:2)
+    var session = try CalibrationSession.create(plan,at:folder)
+    for n in 1...8 { session = try session.preparePair().record(trial:n,choice:n % 2 == 0 ? .a : .skip,feltBoth:false) }
+    let answer = try String(contentsOf:folder.appendingPathComponent("answer-02.json"),encoding:.utf8)
+    #expect(!answer.contains("host") && session.lastHostedAnswer == nil && session.approximateAnswers == 0)
+    try session.exportResults(to:root.appendingPathComponent("Report"))
+    let json = try String(contentsOf:root.appendingPathComponent("Report/results.json"),encoding:.utf8)
+    #expect(!json.contains("hosted") && !json.contains("approximate"))
+}
+
+@Test func calibrationRejectsHostAnswersThatDoNotMatchTheSession() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let folder = root.appendingPathComponent("Practice")
+    let plan = try CalibrationPlan(project:Project(),seed:73,repetitions:2)
+    let unprepared = try CalibrationSession.create(plan,at:folder)
+    let session = try unprepared.preparePair()
+    let trigger = session.nextAxis == .materialForce
+    let decisive = (choice:"A",feltBoth:true)
+    func rejected(_ change: @escaping (inout [String:Any]) -> Void) throws {
+        let file = try phoneAnswer(session,choice:decisive.choice,feltBoth:decisive.feltBoth,at:root,change:change)
+        #expect(throws:StudioError.self) { try session.record(answerFile:file) }
+        #expect(throws:StudioError.self) { try Engine.run(["calibrate","answer",folder.path,"--from-file",file.path]) }
+    }
+    // A pair hash that is not this session's digest of the current pair.
+    try rejected { $0["pairSHA256"] = String(repeating:"0",count:64) }
+    try rejected { $0["pairSHA256"] = hex(Data("another pair".utf8)) }
+    try rejected { $0["trial"] = 2 }
+    try rejected { $0["trial"] = 0 }
+    try rejected { $0["host"] = ["app":"another-host","mode":trigger ? "trigger" : "rendered"] }
+    try rejected { $0["host"] = ["app":"haptic-preview","mode":trigger ? "rendered" : "trigger"] }
+    try rejected { $0["fidelity"] = trigger ? "approximate" : "faithful" }
+    try rejected { $0["fidelity"] = "exact" }
+    try rejected { $0["feltBoth"] = false }
+    try rejected { $0["skipReason"] = "A reason on an answer that is not a skip." }
+    try rejected { $0["gain"] = 1.5 }
+    try rejected { $0["gain"] = -0.1 }
+    try rejected { $0["answeredAt"] = "2020-01-01T00:00:00Z" }
+    try rejected { $0["answeredAt"] = ISO8601DateFormatter().string(from:Date().addingTimeInterval(86400)) }
+    try rejected { $0["choice"] = "maybe" }
+    try rejected { $0.removeValue(forKey:"pairSHA256") }
+    try rejected { $0.removeValue(forKey:"gain") }
+    let confirmedSkip = try phoneAnswer(session,choice:"skip",feltBoth:true,at:root)
+    #expect(throws:StudioError.self) { try session.record(answerFile:confirmedSkip) }
+    let text = root.appendingPathComponent("notes.json")
+    try Data("not an answer".utf8).write(to:text)
+    #expect(throws:StudioError.self) { try session.record(answerFile:text) }
+    #expect(throws:(any Error).self) { try session.record(answerFile:root.appendingPathComponent("missing.json")) }
+    // No pair has been prepared for the session that was opened first.
+    let early = try phoneAnswer(session,choice:"A",feltBoth:true,at:root)
+    #expect(throws:StudioError.self) { try unprepared.record(answerFile:early) }
+    // Usage errors: a file together with a typed answer.
+    #expect(throws:StudioError.self) {
+        try Engine.run(["calibrate","answer",folder.path,"--from-file",early.path,"--trial","1","--choice","A"])
+    }
+    #expect(throws:StudioError.self) { try Engine.run(["calibrate","answer",folder.path,"--from-file",early.path,"--felt-both"]) }
+    #expect(!FileManager.default.fileExists(atPath:folder.appendingPathComponent("answer-01.json").path))
+
+    // The gain is held for the session: a later answer at another gain is refused.
+    let second = try session.record(answerFile:early).preparePair()
+    let louder = try phoneAnswer(second,choice:"B",feltBoth:true,at:root) { $0["gain"] = 0.5 }
+    #expect(throws:StudioError.self) { try second.record(answerFile:louder) }
+    let hostSkip = try phoneAnswer(second,choice:"skip",feltBoth:false,at:root) { $0["gain"] = 0.5 }
+    let third = try second.record(answerFile:hostSkip).preparePair()
+    #expect(third.completed == 2 && third.lastHostedAnswer?.gain == 0.5)
+
+    // A pair file changed on the Mac: the phone hashed what it was given, and the session refuses it.
+    let good = try phoneAnswer(third,choice:"A",feltBoth:true,at:root)
+    let a = try #require(try FileManager.default.contentsOfDirectory(at:third.pairFolder,includingPropertiesForKeys:nil)
+        .first { $0.lastPathComponent.hasPrefix("A.") })
+    let original = try Data(contentsOf:a)
+    var altered = original
+    altered[altered.count/2] ^= 0x01
+    try altered.write(to:a)
+    let stale = try phoneAnswer(third,choice:"A",feltBoth:true,at:root)
+    #expect(throws:StudioError.self) { try third.record(answerFile:stale) }
+    #expect(throws:StudioError.self) { try third.record(answerFile:good) }
+    #expect(throws:StudioError.self) { try Engine.run(["calibrate","answer",folder.path,"--from-file",good.path]) }
+    try original.write(to:a)
+    #expect(throws:StudioError.self) { try third.record(answerFile:stale) }
+    #expect(try third.record(answerFile:good).completed == 3)
+}
+
+@Test func calibrationOperatorSessionsTakeTheHostConfirmation() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let folder = root.appendingPathComponent("Operator")
+    // A validation fixture only: the answers below are synthetic and are deleted with the folder.
+    let plan = try CalibrationPlan(project:Project(),mode:.operatorReported,model:"Validation fixture",seed:73,repetitions:2)
+    var session = try CalibrationSession.create(plan,at:folder)
+    for _ in 1...8 {
+        session = try session.preparePair()
+        let unconfirmed = try phoneAnswer(session,choice:"tie",feltBoth:false,at:root)
+        #expect(throws:StudioError.self) { try session.record(answerFile:unconfirmed) }
+        session = try session.record(answerFile:phoneAnswer(session,choice:session.completed % 2 == 0 ? "A" : "B",feltBoth:true,at:root))
+        #expect(session.lastHostedAnswer?.feltBoth == true && session.lastHostedAnswer?.app == CalibrationSession.hostApp)
+    }
+    let reopened = try CalibrationSession(opening:folder)
+    #expect(reopened.isComplete && reopened.approximateAnswers == 6)
+    for row in try reopened.results() where row.axis != .materialForce {
+        // Approximate answers never select a setting, even in operator mode.
+        #expect(row.chosen == nil && row.approximate == 2 && row.lowVotes+row.highVotes == 0)
+    }
+    // A stored host record that contradicts its trial is refused on reopening.
+    let first = folder.appendingPathComponent("answer-01.json")
+    let text = try String(contentsOf:first,encoding:.utf8)
+    let swapped = text.contains("\"faithful\"") ? text.replacingOccurrences(of:"\"faithful\"",with:"\"approximate\"")
+                                               : text.replacingOccurrences(of:"\"approximate\"",with:"\"faithful\"")
+    try Data(swapped.utf8).write(to:first)
+    #expect(throws:StudioError.self) { try CalibrationSession(opening:folder) }
+}
+
+// MARK: Review bundles
+
+private let fixture = URL(fileURLWithPath:#filePath).deletingLastPathComponent()
+    .appendingPathComponent("Fixtures/replay.hapticreview")
+
+private func manifestObject(_ bundle: URL) throws -> [String:Any] {
+    let data = try Data(contentsOf:bundle.appendingPathComponent("manifest.json"))
+    return try #require(JSONSerialization.jsonObject(with:data) as? [String:Any])
+}
+
+private func write(_ manifest: [String:Any], to bundle: URL) throws {
+    try JSONSerialization.data(withJSONObject:manifest,options:[.prettyPrinted,.sortedKeys])
+        .write(to:bundle.appendingPathComponent("manifest.json"))
+}
+
+/// Replaces a payload file and brings its manifest entry up to date, so only the content is wrong.
+private func replace(_ path: String, in bundle: URL, with data: Data) throws {
+    try data.write(to:bundle.appendingPathComponent(path))
+    var manifest = try manifestObject(bundle)
+    var files = try #require(manifest["files"] as? [[String:Any]])
+    let index = try #require(files.firstIndex { $0["path"] as? String == path })
+    files[index]["bytes"] = data.count
+    files[index]["sha256"] = hex(data)
+    manifest["files"] = files
+    try write(manifest,to:bundle)
+}
+
+@Test func deviceReviewImportsThePhoneFixtureAsBenchRecords() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let before = try Data(contentsOf:fixture.appendingPathComponent("manifest.json"))
+    let manifest = try manifestObject(fixture)
+    let files = try #require(manifest["files"] as? [[String:Any]])
+    let capture = try #require(manifest["captureId"] as? String)
+    let id = try #require(UUID(uuidString:capture))
+    let history = root.appendingPathComponent(".bench/history.jsonl")
+    let result = try DeviceReview.importBundle(fixture,history:history)
+    #expect(result == DeviceReview.Imported(captureID:id,ratings:1,sweeps:1,comparisons:0,records:13,history:history))
+    let rows = try StudioBench.read(Data(contentsOf:history))
+    #expect(rows.count == 13)
+    #expect(rows.allSatisfy { $0.gate == "device-review" && $0.runID == id && $0.tool == Studio.cli
+        && $0.gitCommit == "unknown" && $0.dirty && $0.date == "2026-12-11T14:40:00.000Z" && $0.seed == 0 })
+    #expect(rows.allSatisfy { $0.machine.model == "iPhone0,0" && $0.machine.chip == "Synthetic"
+        && $0.machine.os == "iOS 27.0.0" && $0.machine.configuration == "Haptic Preview 0.1.0 (1)" })
+    #expect(Set(rows.map(\.machine.id)).count == 1)
+    func row(_ metric: String) throws -> StudioBench.Record { try #require(rows.first { $0.metric == metric }) }
+    // Every payload file is recorded with the size and SHA-256 that were verified.
+    for file in files {
+        let path = try #require(file["path"] as? String)
+        let data = try Data(contentsOf:fixture.appendingPathComponent(path))
+        let entry = try row("haptic.review.file.bytes[\(path)]")
+        #expect(entry.hash == hex(data) && entry.hash == file["sha256"] as? String)
+        #expect(entry.value == Double(data.count) && entry.better == "exact" && entry.unit == "bytes")
+    }
+    let clip = String(repeating:"0",count:64)
+    #expect(try row("haptic.review.rating.felt[example, native]").value == 1)
+    #expect(try row("haptic.review.rating.strength[example, native]").value == 3)
+    #expect(try row("haptic.review.rating.match[example, native]").value == 4)
+    // A native rating was played at the haptic gain, not the trigger gain.
+    #expect(try row("haptic.review.rating.gain[example, native]").value == 1)
+    #expect(rows.filter { $0.metric.contains(".rating.") }.allSatisfy { $0.hash == clip })
+    // The sweep was recorded against a preset, which has no file and so no hash.
+    let sweep = rows.filter { $0.metric.contains(".sweep.") }
+    #expect(sweep.count == 7 && sweep.allSatisfy { $0.hash == nil })
+    #expect(try row("haptic.review.sweep.samples[Weapon trigger, right]").value == 120)
+    #expect(abs(try row("haptic.review.sweep.duration[Weapon trigger, right]").value-1.19) < 1e-9)
+    #expect(try row("haptic.review.sweep.gain[Weapon trigger, right]").value == 0.25)
+    #expect(try row("haptic.review.sweep.designedPeak[Weapon trigger, right]").value == 1)
+    let finger = try row("haptic.review.sweep.fingerTravel[Weapon trigger, right]").value
+    let arm = try row("haptic.review.sweep.armTravel[Weapon trigger, right]").value
+    let lag = try row("haptic.review.sweep.peakLag[Weapon trigger, right]").value
+    #expect(finger > 0.9 && finger <= 1 && arm > 0 && arm <= 1 && lag > 0 && lag < 1)
+    // The records fit the shared report and can never raise a regression.
+    let board = try StudioBench.board(rows)
+    #expect(board.regressions == 0 && board.count == 13 && board.markdown.contains("device-review"))
+
+    // A bundle is stored once; a second import changes nothing.
+    let stored = try Data(contentsOf:history)
+    #expect(throws:StudioError.self) { try DeviceReview.importBundle(fixture,history:history) }
+    #expect(throws:StudioError.self) { try DeviceReview.run([fixture.path,"--out",history.path]) }
+    #expect(try Data(contentsOf:history) == stored)
+    // The command line writes the same records to another history.
+    let other = root.appendingPathComponent("other.jsonl")
+    let output = try DeviceReview.run([fixture.path,"--out",other.path])
+    #expect(output.contains("13 records") && output.contains("gate device-review"))
+    #expect(try Data(contentsOf:other) == stored)
+    #expect(throws:StudioError.self) { try DeviceReview.run([]) }
+    #expect(throws:StudioError.self) { try DeviceReview.run([fixture.path,"--project",other.path]) }
+    #expect(throws:StudioError.self) { try DeviceReview.run([fixture.path,"--out",root.appendingPathComponent("h.json").path]) }
+    #expect(try Data(contentsOf:fixture.appendingPathComponent("manifest.json")) == before)
+}
+
+@Test func deviceReviewRejectsTamperedBundles() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let history = root.appendingPathComponent("history.jsonl")
+    var number = 0
+    /// Copies the fixture, applies one change and expects the whole bundle to be refused with `words` in the message.
+    func rejected(_ words: String..., change: (URL) throws -> Void) throws {
+        number += 1
+        let copy = root.appendingPathComponent("case-\(number).hapticreview")
+        try FileManager.default.copyItem(at:fixture,to:copy)
+        try change(copy)
+        do {
+            _ = try DeviceReview.importBundle(copy,history:history)
+            Issue.record("Case \(number) was accepted.")
+        } catch let error as StudioError {
+            for word in words { #expect(error.message.contains(word),"Case \(number): \(error.message)") }
+        }
+        #expect(!FileManager.default.fileExists(atPath:history.path))
+    }
+    func edit(_ bundle: URL, _ change: (inout [String:Any]) throws -> Void) throws {
+        var manifest = try manifestObject(bundle)
+        try change(&manifest)
+        try write(manifest,to:bundle)
+    }
+    func ratings(_ bundle: URL, _ change: (inout [String:Any]) -> Void) throws {
+        let data = try Data(contentsOf:bundle.appendingPathComponent("ratings.json"))
+        var rows = try #require(JSONSerialization.jsonObject(with:data) as? [[String:Any]])
+        change(&rows[0])
+        try replace("ratings.json",in:bundle,with:JSONSerialization.data(withJSONObject:rows))
+    }
+    func sweep(_ bundle: URL, _ change: (inout [String:Any]) -> Void) throws {
+        let data = try Data(contentsOf:bundle.appendingPathComponent("sweeps/sweep-01.json"))
+        var item = try #require(JSONSerialization.jsonObject(with:data) as? [String:Any])
+        change(&item)
+        try replace("sweeps/sweep-01.json",in:bundle,with:JSONSerialization.data(withJSONObject:item))
+    }
+
+    // One changed byte with the size kept: the SHA-256 no longer matches.
+    try rejected("ratings.json","SHA-256") { bundle in
+        let url = bundle.appendingPathComponent("ratings.json")
+        var data = try Data(contentsOf:url)
+        let at = try #require(data.firstIndex(of:UInt8(ascii:"3")))
+        data[at] = UInt8(ascii:"5")
+        try data.write(to:url)
+    }
+    try rejected("sweeps/sweep-01.json","SHA-256") { bundle in
+        let url = bundle.appendingPathComponent("sweeps/sweep-01.json")
+        var data = try Data(contentsOf:url)
+        data[data.count-40] ^= 0x01
+        try data.write(to:url)
+    }
+    try rejected("bytes") { bundle in
+        let url = bundle.appendingPathComponent("sweeps/sweep-01.json")
+        try Data(contentsOf:url).dropLast(1).write(to:url)
+    }
+    try rejected("missing") { try FileManager.default.removeItem(at:$0.appendingPathComponent("ratings.json")) }
+    try rejected("manifest.json") { try FileManager.default.removeItem(at:$0.appendingPathComponent("manifest.json")) }
+    try rejected("manifest.json") { try Data("{".utf8).write(to:$0.appendingPathComponent("manifest.json")) }
+    // A newer version is refused with both versions named.
+    try rejected("version 2","version 1") { try edit($0) { $0["formatVersion"] = 2 } }
+    try rejected("manifest.json") { try edit($0) { $0["formatVersion"] = 0 } }
+    try rejected("io.github.theisegoria.facecapture",DeviceReview.format) {
+        try edit($0) { $0["format"] = "io.github.theisegoria.facecapture" }
+    }
+    try rejected("outside") { bundle in
+        try edit(bundle) { manifest in
+            var files = try #require(manifest["files"] as? [[String:Any]])
+            files[0]["path"] = "../ratings.json"
+            manifest["files"] = files
+        }
+    }
+    try rejected("twice") { bundle in
+        try edit(bundle) { manifest in
+            let files = try #require(manifest["files"] as? [[String:Any]])
+            manifest["files"] = files+[files[0]]
+        }
+    }
+    // A payload reached through a symbolic link is not part of the bundle.
+    try rejected("missing") { bundle in
+        let url = bundle.appendingPathComponent("ratings.json")
+        let outside = root.appendingPathComponent("outside-\(UUID().uuidString).json")
+        try FileManager.default.moveItem(at:url,to:outside)
+        try FileManager.default.createSymbolicLink(at:url,withDestinationURL:outside)
+    }
+    // The manifest's own statements must agree with the documents.
+    try rejected("counts") { bundle in
+        try edit(bundle) { manifest in
+            var studio = try #require(manifest["studio"] as? [String:Any])
+            studio["ratingCount"] = 2
+            manifest["studio"] = studio
+        }
+    }
+    try rejected("clip hashes") { bundle in
+        try edit(bundle) { manifest in
+            var studio = try #require(manifest["studio"] as? [String:Any])
+            studio["clipHashes"] = ["example":String(repeating:"1",count:64),"Weapon trigger":""]
+            manifest["studio"] = studio
+        }
+    }
+    try rejected("clip hashes") { try ratings($0) { $0["clipSHA256"] = String(repeating:"a",count:64) } }
+    // Well-formed files with values no phone would write, hashes brought up to date.
+    try rejected("rating","out of range") { try ratings($0) { $0["strength"] = 9 } }
+    try rejected("rating","out of range") { try ratings($0) { $0["mode"] = "speaker" } }
+    try rejected("rating","out of range") { try ratings($0) { $0["clipSHA256"] = "ABC" } }
+    try rejected("ratings.json","cannot be read") { try ratings($0) { $0.removeValue(forKey:"felt") } }
+    try rejected("sweep","out of range") { try sweep($0) { $0["side"] = "middle" } }
+    try rejected("sweep","out of range") { try sweep($0) { $0["triggerGain"] = 4 } }
+    try rejected("sweep","out of range") { try sweep($0) { $0["designedResistance"] = [0,1] } }
+    try rejected("sweep","out of range") { try sweep($0) { $0["samples"] = [[String:Any]]() } }
+    try rejected("sweep","out of range") { item in
+        try sweep(item) {
+            $0["samples"] = [["time":0.5,"armPosition":0.1,"value":0.1,"status":"x"],
+                             ["time":0.1,"armPosition":0.1,"value":0.1,"status":"x"]]
+        }
+    }
+    try rejected("bundle folder") { bundle in
+        try FileManager.default.removeItem(at:bundle)
+        try Data("flat".utf8).write(to:bundle)
+    }
+    // The untouched copy still imports, so the cases above failed for their own reasons.
+    let copy = root.appendingPathComponent("intact.hapticreview")
+    try FileManager.default.copyItem(at:fixture,to:copy)
+    #expect(try DeviceReview.importBundle(copy,history:history).records == 13)
+}
+
+@Test func deviceReviewNumbersRepeatedRatingsAndKeepsUnknownFilesHashed() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let copy = root.appendingPathComponent("twice.hapticreview")
+    try FileManager.default.copyItem(at:fixture,to:copy)
+    let data = try Data(contentsOf:copy.appendingPathComponent("ratings.json"))
+    var rows = try #require(JSONSerialization.jsonObject(with:data) as? [[String:Any]])
+    var later = rows[0]
+    later["id"] = UUID().uuidString
+    later["ratedAt"] = "2026-12-11T14:45:00Z"
+    later["strength"] = 5
+    later["mode"] = "trigger"
+    var again = later
+    again["id"] = UUID().uuidString
+    again["ratedAt"] = "2026-12-11T14:50:00Z"
+    again["strength"] = 2
+    rows += [later,again]
+    try replace("ratings.json",in:copy,with:JSONSerialization.data(withJSONObject:rows))
+    // A file with a role this importer does not know is still checked and recorded by hash.
+    let extra = Data("future payload".utf8)
+    try extra.write(to:copy.appendingPathComponent("extra.bin"))
+    var manifest = try manifestObject(copy)
+    var files = try #require(manifest["files"] as? [[String:Any]])
+    files.append(["path":"extra.bin","role":"future","bytes":extra.count,"sha256":hex(extra)])
+    manifest["files"] = files
+    var studio = try #require(manifest["studio"] as? [String:Any])
+    studio["ratingCount"] = 3
+    manifest["studio"] = studio
+    manifest["futureField"] = ["kept":"ignored"]
+    try write(manifest,to:copy)
+    let history = root.appendingPathComponent("history.jsonl")
+    #expect(try DeviceReview.importBundle(copy,history:history).records == 13+8+1)
+    let stored = try StudioBench.read(Data(contentsOf:history))
+    func value(_ metric: String) throws -> Double { try #require(stored.first { $0.metric == metric }).value }
+    #expect(try value("haptic.review.rating.strength[example, native]") == 3)
+    #expect(try value("haptic.review.rating.strength[example, trigger]") == 5)
+    #expect(try value("haptic.review.rating.strength[example, trigger, 2]") == 2)
+    // A trigger rating was played at the trigger gain.
+    #expect(try value("haptic.review.rating.gain[example, trigger]") == 0.25)
+    #expect(stored.first { $0.metric == "haptic.review.file.bytes[extra.bin]" }?.hash == hex(extra))
+    _ = try StudioBench.board(stored)
+    try extra.dropLast(1).write(to:copy.appendingPathComponent("extra.bin"))
+    #expect(throws:StudioError.self) { try DeviceReview.importBundle(copy,history:root.appendingPathComponent("b.jsonl")) }
+}

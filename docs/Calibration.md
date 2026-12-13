@@ -34,6 +34,23 @@ done
 
 For a separate operator session, add `--operator --model "<controller model>"` to `calibrate start`. Use `calibrate status` to find the current trial and `calibrate pair` to prepare its folder. Use that number with `calibrate answer`. Only after trying both alternatives, supply `--choice A`, `--choice B` or `--choice tie` with `--felt-both`. A skip uses `--choice skip` alone. There is no automatic playback command. An answered trial cannot be submitted again.
 
+## Answers from Haptic Preview
+
+Haptic Preview, the iPhone companion in the Tactile repository, can act as the controller host. Give it the two files of the current `pair-NN` folder. It plays them as A and B at one gain and writes a small answer file for that trial. Record the file on the Mac:
+
+```sh
+"$cli" calibrate answer "$session" --from-file answer-03.json
+```
+
+In the app, choose **Record Answer from iPhone…** on the trial. Composer remains the only writer of the session folder. The answer file is read, checked and then stored through the same path as a typed answer.
+
+- The file must name the current trial and carry the SHA-256 digest of the pair it was given for. Composer compares that with its own digest of the regenerated pair. A file for another trial, another pair or a changed pair is refused and nothing is saved.
+- A, B and no preference need the host's confirmation that both alternatives were tried. A skip takes none. In a rehearsal session the choice is stored as practice without a confirmation of its own, as for a typed answer.
+- The host states its gain, its controller model and how faithful its playback is. The gain must stay the same for every tried pair of a session. These fields are self-reported and are stored under `host` in `answer-NN.json`.
+- A trigger pair is **faithful**: the phone sets the same ten-zone effect. A sampled `.s8` pair is **approximate**: the phone can only follow the drive through Core Haptics. By default the phone skips those pairs. An approximate A, B or no-preference answer is accepted, counted under `approximate` for its comparison and left out of every vote, so it can never select a setting.
+
+`results.json` gains a `hosted` list (trial, comparison, host, fidelity, gain and controller model) when a host answered any trial. Sessions answered only by hand produce the same files as before. No session has been answered on a controller yet, and none of this was tried on an iPhone here.
+
 ## What changes
 
 The test isolates one parameter at a time. All constants below are uncalibrated design choices.

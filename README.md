@@ -16,7 +16,7 @@ Drag to orbit, use the zoom slider to inspect details, and double-click to reset
 
 ## Paired calibration
 
-Choose **Bake → Paired Calibration** to [prepare blinded A/B controller files](docs/Calibration.md) for material resistance, yield click, heartbeat carrier and pulse gap. Offline rehearsal is the default. The app and CLI can resume the same folder. An operator report requires a model and personal confirmation after trying both alternatives on a separate compatible host. Nothing in this workflow activates a controller or changes your rules.
+Choose **Bake → Paired Calibration** to [prepare blinded A/B controller files](docs/Calibration.md) for material resistance, yield click, heartbeat carrier and pulse gap. Offline rehearsal is the default. The app and CLI can resume the same folder. An operator report requires a model and personal confirmation after trying both alternatives on a separate compatible host. Nothing in this workflow activates a controller or changes your rules. The Haptic Preview iPhone companion can host the trials. Record its answer files with `calibrate answer --from-file` and its review bundles with `import-review`.
 
 ## Continuous haptic states
 

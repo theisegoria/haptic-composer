@@ -1,0 +1,17 @@
+[
+  {
+    "clipName" : "example",
+    "clipSHA256" : "0000000000000000000000000000000000000000000000000000000000000000",
+    "controllerModel" : "Synthetic",
+    "felt" : true,
+    "hapticGain" : 1,
+    "id" : "5A1D0C3E-0000-4000-8000-000000000002",
+    "match" : 4,
+    "mode" : "native",
+    "notes" : "Synthetic rating for replay.",
+    "player" : "basic",
+    "ratedAt" : "2026-12-11T14:40:00Z",
+    "strength" : 3,
+    "triggerGain" : 0.25
+  }
+]

@@ -13,6 +13,28 @@ public struct CalibrationSession: Sendable {
         let date: Date
         let choice: Choice
         let feltBoth: Bool
+        /// Present only when the answer came from a controller host's answer file.
+        let host: HostedAnswer?
+    }
+
+    /// What a controller host reported with its answer. Self-reported, like the rest of a session.
+    public struct HostedAnswer: Codable, Sendable, Equatable {
+        public enum Fidelity: String, Codable, Sendable {
+            /// The host reproduces the stimulus as designed (adaptive-trigger effects).
+            case faithful
+            /// The host plays a coarser signal than the one designed (sampled actuator clips).
+            case approximate
+        }
+        public let app, mode: String
+        public let fidelity: Fidelity
+        /// Trigger gain the host held for the session, 0 to 1.
+        public let gain: Double
+        public let controllerModel: String
+        /// The session label typed on the host.
+        public let session: String
+        public let answeredAt: Date
+        public let feltBoth: Bool
+        public let skipReason: String?
     }
 
     public struct Result: Codable, Sendable {
@@ -21,6 +43,17 @@ public struct CalibrationSession: Sendable {
         public let unit: String
         public let lowVotes, highVotes, tied, skipped: Int
         public let chosen: Double?
+        /// Answers a host gave on an approximate signal. They are counted here and in no vote.
+        public let approximate: Int?
+    }
+
+    private struct HostedTrial: Codable {
+        let trial: Int
+        let axis: CalibrationPlan.Axis
+        let app, mode: String
+        let fidelity: HostedAnswer.Fidelity
+        let gain: Double
+        let controllerModel: String
     }
 
     private struct Report: Codable {
@@ -35,6 +68,8 @@ public struct CalibrationSession: Sendable {
         let seed: UInt32
         let sessionID: UUID
         let results: [Result]
+        /// Trials answered through a controller host, when there are any.
+        let hosted: [HostedTrial]?
     }
 
     public let folder: URL
@@ -150,7 +185,9 @@ public struct CalibrationSession: Sendable {
             guard response.mode == plan.mode, response.planHash == hash, response.number == i+1,
                   response.pairHash == pairDigest, response.date >= (records.last?.date ?? plan.createdAt),
                   response.date.timeIntervalSinceNow <= 60,
-                  response.feltBoth == (plan.mode == .operatorReported && response.choice != .skip) else { throw invalid }
+                  response.feltBoth == (plan.mode == .operatorReported && response.choice != .skip),
+                  response.host.map({ $0.fidelity == Self.fidelity(axis) && (0...1).contains($0.gain) }) ?? true
+            else { throw invalid }
             records.append(response)
         }
         self.folder = folder
@@ -175,6 +212,10 @@ public struct CalibrationSession: Sendable {
     }
 
     public func record(trial: Int, choice: Choice, feltBoth: Bool) throws -> Self {
+        try record(trial:trial,choice:choice,feltBoth:feltBoth,host:nil)
+    }
+
+    private func record(trial: Int, choice: Choice, feltBoth: Bool, host: HostedAnswer?) throws -> Self {
         guard prepared, !isComplete, trial == completed+1 else {
             throw StudioError("Prepare the current numbered pair before answering.")
         }
@@ -185,7 +226,8 @@ public struct CalibrationSession: Sendable {
         let digest = try Self.verifyPair(pairFolder,Self.files(plan,plan.schedule[completed]))
         let now = Date()
         guard now >= (answers.last?.date ?? plan.createdAt) else { throw StudioError("Check the system date before recording.") }
-        let answer = Answer(number:trial,mode:plan.mode,planHash:planHash,pairHash:digest,date:now,choice:choice,feltBoth:feltBoth)
+        let answer = Answer(number:trial,mode:plan.mode,planHash:planHash,pairHash:digest,date:now,choice:choice,
+                            feltBoth:feltBoth,host:host)
         let file = folder.appendingPathComponent(Self.index("answer",trial)+".json")
         try Self.encode(answer).write(to:file,options:.withoutOverwriting)
         return try Self(opening:folder)
@@ -198,8 +240,13 @@ public struct CalibrationSession: Sendable {
         let schedule = plan.schedule
         return try CalibrationPlan.Axis.allCases.map { axis in
             var low = 0, high = 0, tied = 0, skipped = 0
-            var highFirst = 0, lowFirst = 0
+            var highFirst = 0, lowFirst = 0, approximate = 0
             for (pair,answer) in zip(schedule,answers) where pair.axis == axis {
+                // A preference felt on a coarser signal could pick the wrong setting, so it never votes.
+                if answer.host?.fidelity == .approximate, answer.choice != .skip {
+                    approximate += 1
+                    continue
+                }
                 switch answer.choice {
                 case .skip: skipped += 1
                 case .tie: tied += 1
@@ -213,18 +260,31 @@ public struct CalibrationSession: Sendable {
             if plan.mode == .operatorReported && highFirst > 0 && highFirst == lowFirst && low != high {
                 chosen = low > high ? a:b
             }
-            return Result(axis:axis,low:a,high:b,unit:axis.unit,lowVotes:low,highVotes:high,tied:tied,skipped:skipped,chosen:chosen)
+            return Result(axis:axis,low:a,high:b,unit:axis.unit,lowVotes:low,highVotes:high,tied:tied,skipped:skipped,chosen:chosen,
+                          approximate:approximate == 0 ? nil : approximate)
         }
+    }
+
+    /// Trials answered on an approximate host signal, which are reported apart from the votes.
+    public var approximateAnswers: Int {
+        answers.filter { $0.host?.fidelity == .approximate && $0.choice != .skip }.count
     }
 
     public func exportResults(to destination: URL) throws {
         try checkCursor()
         let rows = try results()
         guard let date = answers.last?.date else { throw StudioError("No completed comparisons.") }
+        let schedule = plan.schedule
+        let hosted = answers.compactMap { answer in
+            answer.host.map {
+                HostedTrial(trial:answer.number,axis:schedule[answer.number-1].axis,app:$0.app,mode:$0.mode,
+                            fidelity:$0.fidelity,gain:$0.gain,controllerModel:$0.controllerModel)
+            }
+        }
         let report = Report(schemaVersion:plan.schemaVersion,mode:plan.mode,controllerModel:plan.controllerModel,
             createdAt:plan.createdAt,completedAt:date,materialID:plan.material.id,radiusM:plan.radiusM,
             depthPerZoneM:plan.depthPerZoneM,bpm:plan.bpm,depthTableM:plan.depthTableM,repetitions:plan.repetitions,seed:plan.seed,
-            sessionID:plan.sessionID,results:rows)
+            sessionID:plan.sessionID,results:rows,hosted:hosted.isEmpty ? nil : hosted)
         var files = ["results.json":try Self.encode(report)]
         for result in rows {
             if let value = result.chosen {
@@ -232,5 +292,86 @@ public struct CalibrationSession: Sendable {
             }
         }
         try Self.write(files,to:destination)
+    }
+}
+
+// MARK: Answers from a controller host
+
+extension CalibrationSession {
+    /// The only host whose answer files are read: the Haptic Preview iPhone app.
+    public static let hostApp = "haptic-preview"
+
+    /// The answer file a host writes for one trial. Unknown fields are ignored.
+    private struct HostFile: Decodable {
+        struct Host: Decodable { let app, mode: String }
+        let session: String
+        let trial: Int
+        let choice: Choice
+        let feltBoth: Bool
+        let host: Host
+        let pairSHA256: String
+        let fidelity: HostedAnswer.Fidelity
+        let gain: Double
+        let controllerModel: String
+        let answeredAt: Date
+        let skipReason: String?
+    }
+
+    private static func fidelity(_ axis: CalibrationPlan.Axis) -> HostedAnswer.Fidelity {
+        axis == .materialForce ? .faithful : .approximate
+    }
+
+    /// The host's report stored with the newest answer, if a host gave it.
+    public var lastHostedAnswer: HostedAnswer? { answers.last?.host }
+
+    /// Records the answer a host wrote for the current trial. The pair the host
+    /// played must hash to this session's own digest of the current pair, and
+    /// the answer then goes through the same path as a typed one, so this
+    /// session stays the only writer of its folder.
+    ///
+    /// A rehearsal session stores the choice as practice without a
+    /// confirmation, as it does for a typed answer.
+    public func record(answerFile url: URL) throws -> Self {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let file: HostFile
+        do { file = try decoder.decode(HostFile.self,from:Self.read(url)) }
+        catch let error as StudioError { throw error }
+        catch { throw StudioError("This is not a Haptic Preview answer file.") }
+        guard file.host.app == Self.hostApp else {
+            throw StudioError("The answer file comes from an unknown host.")
+        }
+        guard prepared, !isComplete else { throw StudioError("Prepare the current numbered pair before answering.") }
+        guard file.trial == completed+1 else {
+            throw StudioError("The answer file is for trial \(file.trial). The session is at trial \(completed+1).")
+        }
+        let trial = plan.schedule[completed]
+        let expected = Self.fidelity(trial.axis)
+        guard file.fidelity == expected, file.host.mode == (expected == .faithful ? "trigger" : "rendered") else {
+            throw StudioError("The answer file describes a different kind of pair than this trial.")
+        }
+        guard file.gain.isFinite, (0...1).contains(file.gain) else {
+            throw StudioError("The answer file has no usable gain.")
+        }
+        guard file.feltBoth == (file.choice != .skip), file.skipReason == nil || file.choice == .skip else {
+            throw StudioError("A host answer needs confirmation of both alternatives unless it is a skip.")
+        }
+        if file.choice != .skip,
+           let earlier = answers.last(where: { $0.host != nil && $0.choice != .skip })?.host, earlier.gain != file.gain {
+            throw StudioError("The host gain changed during the session. Keep one gain for every pair.")
+        }
+        guard file.answeredAt >= plan.createdAt.addingTimeInterval(-300),
+              file.answeredAt.timeIntervalSinceNow <= 300 else {
+            throw StudioError("The answer file's time is outside this session.")
+        }
+        let digest = try Self.verifyPair(pairFolder,Self.files(plan,trial))
+        guard file.pairSHA256 == digest else {
+            throw StudioError("The answer was given for a different pair. Send the current A and B to the host again.")
+        }
+        let host = HostedAnswer(app:file.host.app,mode:file.host.mode,fidelity:file.fidelity,gain:file.gain,
+                                controllerModel:file.controllerModel,session:file.session,answeredAt:file.answeredAt,
+                                feltBoth:file.feltBoth,skipReason:file.skipReason)
+        return try record(trial:file.trial,choice:file.choice,
+                          feltBoth:plan.mode == .operatorReported && file.choice != .skip,host:host)
     }
 }

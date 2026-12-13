@@ -49,13 +49,23 @@ extension CalibrationSession {
         case "pair" where args.count == 3: return try run.preparePair().status
         case "status" where args.count == 3: return run.status
         case "answer":
+            if let file = options["--from-file"] {
+                guard flags.isEmpty, options.count == 1 else { throw usage }
+                let saved = try run.record(answerFile:url(file))
+                guard let host = saved.lastHostedAnswer else { throw usage }
+                let percent = Int((host.gain*100).rounded())
+                return "Recorded trial \(saved.completed) from \(host.app): \(host.fidelity.rawValue), gain \(percent)%.\n"
+                    + saved.status
+            }
             guard flags.isSubset(of:["--felt-both"]),options.count == 2, let raw = options["--choice"],
                   let choice = Choice(rawValue:raw), let trial = Int(options["--trial"] ?? "") else { throw usage }
             return try run.record(trial:trial,choice:choice,feltBoth:flags.contains("--felt-both")).status
         case "finish":
             guard flags.isEmpty, options.count == 1, let out = options["--out"] else { throw usage }
             try run.exportResults(to:url(out))
+            let apart = run.approximateAnswers
             return "Saved \(run.plan.mode.rawValue) report to \(out)/results.json. No project changes."
+                + (apart == 0 ? "" : "\n\(apart) approximate host answers are reported apart and select nothing.")
         default: throw usage
         }
     }

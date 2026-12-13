@@ -248,6 +248,7 @@ public enum Engine {
       calibrate status <session>
       calibrate pair <session>
       calibrate answer <session> --trial <number> --choice A|B|tie|skip [--felt-both]
+      calibrate answer <session> --from-file <answer.json from Haptic Preview>
       calibrate finish <session> --out <new report folder>
       Calibration defaults to rehearsal. Commands only create local files and never drive a controller.
     Import a version 1 events JSON file or use the built-in material bench.

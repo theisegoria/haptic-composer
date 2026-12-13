@@ -12,6 +12,6 @@ let package = Package(
         .target(name: "HapticRuntime", path: "Runtime", publicHeadersPath: "."),
         .target(name: "StudioKit", dependencies: ["HapticRuntime"], path: "Sources/Kit"),
         .executableTarget(name: "CommandLineTool", dependencies: ["StudioKit"], path: "Sources/CLI"),
-        .testTarget(name: "KitTests", dependencies: ["StudioKit"], path: "Tests/KitTests")
+        .testTarget(name: "KitTests", dependencies: ["StudioKit"], path: "Tests/KitTests", exclude: ["Fixtures"])
     ]
 )

@@ -1,0 +1,744 @@
+{
+  "clipName" : "Weapon trigger",
+  "clipSHA256" : "",
+  "controllerModel" : "Synthetic",
+  "designedResistance" : [
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0
+  ],
+  "effectType" : "weapon",
+  "id" : "5A1D0C3E-0000-4000-8000-000000000001",
+  "samples" : [
+    {
+      "armPosition" : 0,
+      "status" : "weaponReady",
+      "time" : 0,
+      "value" : 0
+    },
+    {
+      "armPosition" : 0.01,
+      "status" : "weaponReady",
+      "time" : 0.01,
+      "value" : 0.01
+    },
+    {
+      "armPosition" : 0.02,
+      "status" : "weaponReady",
+      "time" : 0.02,
+      "value" : 0.02
+    },
+    {
+      "armPosition" : 0.03,
+      "status" : "weaponReady",
+      "time" : 0.03,
+      "value" : 0.03
+    },
+    {
+      "armPosition" : 0.04,
+      "status" : "weaponReady",
+      "time" : 0.04,
+      "value" : 0.04
+    },
+    {
+      "armPosition" : 0.05,
+      "status" : "weaponReady",
+      "time" : 0.05,
+      "value" : 0.05
+    },
+    {
+      "armPosition" : 0.06,
+      "status" : "weaponReady",
+      "time" : 0.06,
+      "value" : 0.06
+    },
+    {
+      "armPosition" : 0.07,
+      "status" : "weaponReady",
+      "time" : 0.07,
+      "value" : 0.07
+    },
+    {
+      "armPosition" : 0.08,
+      "status" : "weaponReady",
+      "time" : 0.08,
+      "value" : 0.08
+    },
+    {
+      "armPosition" : 0.09,
+      "status" : "weaponReady",
+      "time" : 0.09,
+      "value" : 0.09
+    },
+    {
+      "armPosition" : 0.1,
+      "status" : "weaponReady",
+      "time" : 0.1,
+      "value" : 0.1
+    },
+    {
+      "armPosition" : 0.11,
+      "status" : "weaponReady",
+      "time" : 0.11,
+      "value" : 0.11
+    },
+    {
+      "armPosition" : 0.12,
+      "status" : "weaponReady",
+      "time" : 0.12,
+      "value" : 0.12
+    },
+    {
+      "armPosition" : 0.13,
+      "status" : "weaponReady",
+      "time" : 0.13,
+      "value" : 0.13
+    },
+    {
+      "armPosition" : 0.14,
+      "status" : "weaponReady",
+      "time" : 0.14,
+      "value" : 0.14
+    },
+    {
+      "armPosition" : 0.15,
+      "status" : "weaponReady",
+      "time" : 0.15,
+      "value" : 0.15
+    },
+    {
+      "armPosition" : 0.16,
+      "status" : "weaponReady",
+      "time" : 0.16,
+      "value" : 0.16
+    },
+    {
+      "armPosition" : 0.17,
+      "status" : "weaponReady",
+      "time" : 0.17,
+      "value" : 0.17
+    },
+    {
+      "armPosition" : 0.18,
+      "status" : "weaponReady",
+      "time" : 0.18,
+      "value" : 0.18
+    },
+    {
+      "armPosition" : 0.19,
+      "status" : "weaponReady",
+      "time" : 0.19,
+      "value" : 0.19
+    },
+    {
+      "armPosition" : 0.2,
+      "status" : "weaponReady",
+      "time" : 0.2,
+      "value" : 0.2
+    },
+    {
+      "armPosition" : 0.21,
+      "status" : "weaponReady",
+      "time" : 0.21,
+      "value" : 0.21
+    },
+    {
+      "armPosition" : 0.22,
+      "status" : "weaponReady",
+      "time" : 0.22,
+      "value" : 0.22
+    },
+    {
+      "armPosition" : 0.227,
+      "status" : "weaponFiring",
+      "time" : 0.23,
+      "value" : 0.23
+    },
+    {
+      "armPosition" : 0.233,
+      "status" : "weaponFiring",
+      "time" : 0.24,
+      "value" : 0.24
+    },
+    {
+      "armPosition" : 0.239,
+      "status" : "weaponFiring",
+      "time" : 0.25,
+      "value" : 0.25
+    },
+    {
+      "armPosition" : 0.245,
+      "status" : "weaponFiring",
+      "time" : 0.26,
+      "value" : 0.26
+    },
+    {
+      "armPosition" : 0.251,
+      "status" : "weaponFiring",
+      "time" : 0.27,
+      "value" : 0.27
+    },
+    {
+      "armPosition" : 0.257,
+      "status" : "weaponFiring",
+      "time" : 0.28,
+      "value" : 0.28
+    },
+    {
+      "armPosition" : 0.263,
+      "status" : "weaponFiring",
+      "time" : 0.29,
+      "value" : 0.29
+    },
+    {
+      "armPosition" : 0.269,
+      "status" : "weaponFiring",
+      "time" : 0.3,
+      "value" : 0.3
+    },
+    {
+      "armPosition" : 0.275,
+      "status" : "weaponFiring",
+      "time" : 0.31,
+      "value" : 0.31
+    },
+    {
+      "armPosition" : 0.281,
+      "status" : "weaponFiring",
+      "time" : 0.32,
+      "value" : 0.32
+    },
+    {
+      "armPosition" : 0.287,
+      "status" : "weaponFiring",
+      "time" : 0.33,
+      "value" : 0.33
+    },
+    {
+      "armPosition" : 0.293,
+      "status" : "weaponFiring",
+      "time" : 0.34,
+      "value" : 0.34
+    },
+    {
+      "armPosition" : 0.299,
+      "status" : "weaponFiring",
+      "time" : 0.35,
+      "value" : 0.35
+    },
+    {
+      "armPosition" : 0.305,
+      "status" : "weaponFiring",
+      "time" : 0.36,
+      "value" : 0.36
+    },
+    {
+      "armPosition" : 0.311,
+      "status" : "weaponFiring",
+      "time" : 0.37,
+      "value" : 0.37
+    },
+    {
+      "armPosition" : 0.317,
+      "status" : "weaponFiring",
+      "time" : 0.38,
+      "value" : 0.38
+    },
+    {
+      "armPosition" : 0.323,
+      "status" : "weaponFiring",
+      "time" : 0.39,
+      "value" : 0.39
+    },
+    {
+      "armPosition" : 0.329,
+      "status" : "weaponFiring",
+      "time" : 0.4,
+      "value" : 0.4
+    },
+    {
+      "armPosition" : 0.335,
+      "status" : "weaponFiring",
+      "time" : 0.41,
+      "value" : 0.41
+    },
+    {
+      "armPosition" : 0.341,
+      "status" : "weaponFiring",
+      "time" : 0.42,
+      "value" : 0.42
+    },
+    {
+      "armPosition" : 0.347,
+      "status" : "weaponFiring",
+      "time" : 0.43,
+      "value" : 0.43
+    },
+    {
+      "armPosition" : 0.353,
+      "status" : "weaponFiring",
+      "time" : 0.44,
+      "value" : 0.44
+    },
+    {
+      "armPosition" : 0.359,
+      "status" : "weaponFiring",
+      "time" : 0.45,
+      "value" : 0.45
+    },
+    {
+      "armPosition" : 0.365,
+      "status" : "weaponFiring",
+      "time" : 0.46,
+      "value" : 0.46
+    },
+    {
+      "armPosition" : 0.371,
+      "status" : "weaponFiring",
+      "time" : 0.47,
+      "value" : 0.47
+    },
+    {
+      "armPosition" : 0.377,
+      "status" : "weaponFiring",
+      "time" : 0.48,
+      "value" : 0.48
+    },
+    {
+      "armPosition" : 0.383,
+      "status" : "weaponFiring",
+      "time" : 0.49,
+      "value" : 0.49
+    },
+    {
+      "armPosition" : 0.389,
+      "status" : "weaponFiring",
+      "time" : 0.5,
+      "value" : 0.5
+    },
+    {
+      "armPosition" : 0.395,
+      "status" : "weaponFiring",
+      "time" : 0.51,
+      "value" : 0.51
+    },
+    {
+      "armPosition" : 0.401,
+      "status" : "weaponFiring",
+      "time" : 0.52,
+      "value" : 0.52
+    },
+    {
+      "armPosition" : 0.407,
+      "status" : "weaponFiring",
+      "time" : 0.53,
+      "value" : 0.53
+    },
+    {
+      "armPosition" : 0.413,
+      "status" : "weaponFiring",
+      "time" : 0.54,
+      "value" : 0.54
+    },
+    {
+      "armPosition" : 0.419,
+      "status" : "weaponFiring",
+      "time" : 0.55,
+      "value" : 0.55
+    },
+    {
+      "armPosition" : 0.425,
+      "status" : "weaponFiring",
+      "time" : 0.56,
+      "value" : 0.56
+    },
+    {
+      "armPosition" : 0.431,
+      "status" : "weaponFiring",
+      "time" : 0.57,
+      "value" : 0.57
+    },
+    {
+      "armPosition" : 0.437,
+      "status" : "weaponFiring",
+      "time" : 0.58,
+      "value" : 0.58
+    },
+    {
+      "armPosition" : 0.443,
+      "status" : "weaponFiring",
+      "time" : 0.59,
+      "value" : 0.59
+    },
+    {
+      "armPosition" : 0.449,
+      "status" : "weaponFiring",
+      "time" : 0.6,
+      "value" : 0.6
+    },
+    {
+      "armPosition" : 0.455,
+      "status" : "weaponFiring",
+      "time" : 0.61,
+      "value" : 0.61
+    },
+    {
+      "armPosition" : 0.461,
+      "status" : "weaponFiring",
+      "time" : 0.62,
+      "value" : 0.62
+    },
+    {
+      "armPosition" : 0.467,
+      "status" : "weaponFiring",
+      "time" : 0.63,
+      "value" : 0.63
+    },
+    {
+      "armPosition" : 0.473,
+      "status" : "weaponFiring",
+      "time" : 0.64,
+      "value" : 0.64
+    },
+    {
+      "armPosition" : 0.479,
+      "status" : "weaponFiring",
+      "time" : 0.65,
+      "value" : 0.65
+    },
+    {
+      "armPosition" : 0.485,
+      "status" : "weaponFiring",
+      "time" : 0.66,
+      "value" : 0.66
+    },
+    {
+      "armPosition" : 0.67,
+      "status" : "weaponFired",
+      "time" : 0.67,
+      "value" : 0.67
+    },
+    {
+      "armPosition" : 0.68,
+      "status" : "weaponFired",
+      "time" : 0.68,
+      "value" : 0.68
+    },
+    {
+      "armPosition" : 0.69,
+      "status" : "weaponFired",
+      "time" : 0.69,
+      "value" : 0.69
+    },
+    {
+      "armPosition" : 0.7,
+      "status" : "weaponFired",
+      "time" : 0.7,
+      "value" : 0.7
+    },
+    {
+      "armPosition" : 0.71,
+      "status" : "weaponFired",
+      "time" : 0.71,
+      "value" : 0.71
+    },
+    {
+      "armPosition" : 0.72,
+      "status" : "weaponFired",
+      "time" : 0.72,
+      "value" : 0.72
+    },
+    {
+      "armPosition" : 0.73,
+      "status" : "weaponFired",
+      "time" : 0.73,
+      "value" : 0.73
+    },
+    {
+      "armPosition" : 0.74,
+      "status" : "weaponFired",
+      "time" : 0.74,
+      "value" : 0.74
+    },
+    {
+      "armPosition" : 0.75,
+      "status" : "weaponFired",
+      "time" : 0.75,
+      "value" : 0.75
+    },
+    {
+      "armPosition" : 0.76,
+      "status" : "weaponFired",
+      "time" : 0.76,
+      "value" : 0.76
+    },
+    {
+      "armPosition" : 0.77,
+      "status" : "weaponFired",
+      "time" : 0.77,
+      "value" : 0.77
+    },
+    {
+      "armPosition" : 0.78,
+      "status" : "weaponFired",
+      "time" : 0.78,
+      "value" : 0.78
+    },
+    {
+      "armPosition" : 0.79,
+      "status" : "weaponFired",
+      "time" : 0.79,
+      "value" : 0.79
+    },
+    {
+      "armPosition" : 0.8,
+      "status" : "weaponFired",
+      "time" : 0.8,
+      "value" : 0.8
+    },
+    {
+      "armPosition" : 0.81,
+      "status" : "weaponFired",
+      "time" : 0.81,
+      "value" : 0.81
+    },
+    {
+      "armPosition" : 0.82,
+      "status" : "weaponFired",
+      "time" : 0.82,
+      "value" : 0.82
+    },
+    {
+      "armPosition" : 0.83,
+      "status" : "weaponFired",
+      "time" : 0.83,
+      "value" : 0.83
+    },
+    {
+      "armPosition" : 0.84,
+      "status" : "weaponFired",
+      "time" : 0.84,
+      "value" : 0.84
+    },
+    {
+      "armPosition" : 0.85,
+      "status" : "weaponFired",
+      "time" : 0.85,
+      "value" : 0.85
+    },
+    {
+      "armPosition" : 0.86,
+      "status" : "weaponFired",
+      "time" : 0.86,
+      "value" : 0.86
+    },
+    {
+      "armPosition" : 0.87,
+      "status" : "weaponFired",
+      "time" : 0.87,
+      "value" : 0.87
+    },
+    {
+      "armPosition" : 0.88,
+      "status" : "weaponFired",
+      "time" : 0.88,
+      "value" : 0.88
+    },
+    {
+      "armPosition" : 0.89,
+      "status" : "weaponFired",
+      "time" : 0.89,
+      "value" : 0.89
+    },
+    {
+      "armPosition" : 0.9,
+      "status" : "weaponFired",
+      "time" : 0.9,
+      "value" : 0.9
+    },
+    {
+      "armPosition" : 0.91,
+      "status" : "weaponFired",
+      "time" : 0.91,
+      "value" : 0.91
+    },
+    {
+      "armPosition" : 0.92,
+      "status" : "weaponFired",
+      "time" : 0.92,
+      "value" : 0.92
+    },
+    {
+      "armPosition" : 0.93,
+      "status" : "weaponFired",
+      "time" : 0.93,
+      "value" : 0.93
+    },
+    {
+      "armPosition" : 0.94,
+      "status" : "weaponFired",
+      "time" : 0.94,
+      "value" : 0.94
+    },
+    {
+      "armPosition" : 0.95,
+      "status" : "weaponFired",
+      "time" : 0.95,
+      "value" : 0.95
+    },
+    {
+      "armPosition" : 0.96,
+      "status" : "weaponFired",
+      "time" : 0.96,
+      "value" : 0.96
+    },
+    {
+      "armPosition" : 0.97,
+      "status" : "weaponFired",
+      "time" : 0.97,
+      "value" : 0.97
+    },
+    {
+      "armPosition" : 0.98,
+      "status" : "weaponFired",
+      "time" : 0.98,
+      "value" : 0.98
+    },
+    {
+      "armPosition" : 0.99,
+      "status" : "weaponFired",
+      "time" : 0.99,
+      "value" : 0.99
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.01,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.02,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.03,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.04,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.05,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.06,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.07,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.08,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.09,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.1,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.11,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.12,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.13,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.14,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.15,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.16,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.17,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.18,
+      "value" : 1
+    },
+    {
+      "armPosition" : 1,
+      "status" : "weaponFired",
+      "time" : 1.19,
+      "value" : 1
+    }
+  ],
+  "side" : "right",
+  "startedAt" : "2026-12-11T14:40:00Z",
+  "triggerGain" : 0.25
+}

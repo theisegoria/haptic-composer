@@ -52,6 +52,9 @@ struct StudioCommands: Commands {
             Button("Open Demo") { makeDocument(StudioDocument()) }
                 .keyboardShortcut("d", modifiers: [.option,.command])
         }
+        CommandGroup(after: .importExport) {
+            Button("Import Device Review…") { DeviceReviewImport.choose() }
+        }
         CommandGroup(after: .sidebar) {
             Menu("Workspace") {
                 Button("Materials") { NotificationCenter.default.post(name: .studioWorkspace, object: 0) }.keyboardShortcut("1", modifiers: .command)

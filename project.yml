@@ -102,7 +102,9 @@ targets:
   HapticComposerTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests/KitTests]
+    sources:
+      - path: Tests/KitTests
+        excludes: ["Fixtures"]
     dependencies:
       - target: HapticComposerKit
     settings:

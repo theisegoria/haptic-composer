@@ -70,3 +70,11 @@ Run `./script/check_press_host.sh` for the standalone C99 mock. It exercises 100
 ## Compare settings
 
 [Paired calibration](Calibration.md) compares two material force scales and two isolated detent levels. A host can call `hc_fire_yield_click` once on `HC_PRESS_CLICK`. It affects the haptic stream only. A host still needs its own verified implementation of adaptive-trigger switching and release.
+
+## Trigger trial signal report
+
+The optional saved JSON keeps the `haptic.trigger-trial.v1` event and setting fields. Additional timing fields are additive. Readers may ignore them. No record is written until the operator explicitly saves an ended test. No serial number, player ID or absolute controller clock is stored.
+
+- `inputSource` identifies direct samples or queued controller snapshots. `inputs` contains each change in normalised travel with the host's elapsed `ms`, source and, for a queued change, milliseconds from the first R2 timestamp and the platform's last-value latency in milliseconds. That latency is a lower bound. It excludes some controller and transport delay. Multiple edges can reach the host within one millisecond. A fallback sample has no device timestamp.
+- `pressedEdges` and `releasedEdges` count crossings of the 2% rest threshold. `queueHighWater` is the largest drained batch including other buttons. `maxServiceGapMS` measures the largest interval between calls to the trial. A full batch is treated as a possible lost input. The trial ends before using it. Input detail is bounded to 16,384 changes. `omittedInputs` counts additional changes. Summary counts continue.
+- `requests` records each software feedback or off request. Its optional `observedAfterMS` is the elapsed host time to the first matching **change** in mode while the request was current. A superseded or unobserved request has no such number. `modeChanges` records the initial off state and subsequent observed mode transitions, including late ones. `lastReadbackMS` may exceed `elapsedMS` during the bounded passive reset check. Controller readback can lag, and changes between observations can be missed. These values are not transport acknowledgements, physical actuation times or force measurements.

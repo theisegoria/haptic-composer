@@ -3,14 +3,18 @@ import GameController
 import StudioKit
 import UniformTypeIdentifiers
 
-@MainActor private final class DualSensePort: TriggerPort, Identifiable {
+@MainActor private final class DualSensePort: BufferedTriggerPort, Identifiable {
     let controller: GCController
     private let trigger: GCDualSenseAdaptiveTrigger
+    private let input: GCControllerLiveInput
+    private var installed = false
+    private var queueLimit = 0
 
     init?(_ controller: GCController) {
         guard let gamepad = controller.extendedGamepad as? GCDualSenseGamepad else { return nil }
         self.controller = controller
         trigger = gamepad.rightTrigger
+        input = controller.input
     }
 
     var product: String { controller.productCategory }
@@ -18,7 +22,48 @@ import UniformTypeIdentifiers
         GCController.controllers().contains { $0 === controller }
             && (controller.extendedGamepad as? GCDualSenseGamepad)?.rightTrigger === trigger
     }
-    var position: Double { Double(trigger.value) }
+    var position: Double {
+        guard let r2 = input.buttons[.rightTrigger] else { return .nan }
+        return Double(r2.pressedInput.value)
+    }
+
+    var ownsInput: Bool {
+        installed && controller.input === input && input.inputStateQueueDepth == queueLimit
+            && input.inputStateAvailableHandler != nil
+    }
+
+    func beginInput(capacity:Int,notify:@escaping @Sendable () -> Void) throws {
+        guard !installed, input.inputStateAvailableHandler == nil, input.inputStateQueueDepth == 1,
+              let r2 = input.buttons[.rightTrigger],r2.pressedInput.isAnalog else {
+            throw StudioError(String(localized:"The controller input queue is busy or analogue R2 is unavailable."))
+        }
+        // Leave existing handlers and non-default queue settings alone. Discard
+        // the one idle snapshot, so holding R2 before Start cannot arm output.
+        _ = input.nextInputState()
+        input.inputStateQueueDepth = capacity
+        guard input.inputStateQueueDepth == capacity else {
+            input.inputStateQueueDepth = 1
+            throw StudioError(String(localized:"Could not reserve the controller input queue."))
+        }
+        installed = true
+        queueLimit = capacity
+        input.inputStateAvailableHandler = { _ in notify() }
+    }
+
+    func nextInput() -> TriggerSignal? {
+        guard let snapshot = input.nextInputState() else { return nil }
+        guard let r2 = snapshot.buttons[.rightTrigger]?.pressedInput else {
+            return TriggerSignal(position:.nan,timestamp:0,age:0)
+        }
+        return TriggerSignal(position:Double(r2.value),timestamp:r2.lastValueTimestamp,age:r2.lastValueLatency)
+    }
+
+    func endInput() {
+        guard installed else { return }
+        installed = false
+        input.inputStateAvailableHandler = nil
+        if input.inputStateQueueDepth == queueLimit { input.inputStateQueueDepth = 1 }
+    }
     var feedbackObserved: Bool { trigger.mode == .feedback }
     var ready: Bool { trigger.mode == .off }
 
@@ -38,6 +83,7 @@ struct TriggerTrialSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appearsActive) private var active
     @State private var ports = [DualSensePort]()
+    @State private var checkedControllers = false
     @State private var selected: ObjectIdentifier?
     @State private var gain = 0.25
     @State private var session: TriggerTrial?
@@ -58,7 +104,10 @@ struct TriggerTrialSheet: View {
                 .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             Group {
                 HStack {
-                    if ports.isEmpty {
+                    if !checkedControllers {
+                        Text("Check connected controllers to begin.").foregroundStyle(.secondary)
+                        Spacer()
+                    } else if ports.isEmpty {
                         Text("No compatible DualSense connected.").foregroundStyle(.secondary)
                         Spacer()
                     } else {
@@ -69,7 +118,10 @@ struct TriggerTrialSheet: View {
                             }
                         }
                     }
-                    Button("Refresh",systemImage:"arrow.clockwise",action:refresh)
+                    Button(action:refresh) {
+                        if checkedControllers { Label("Refresh",systemImage:"arrow.clockwise") }
+                        else { Label("Check controllers",systemImage:"gamecontroller") }
+                    }
                 }
                 HStack {
                     Slider(value:$gain,in:0.1...1,step:0.05) { Text("Resistance gain") }
@@ -103,13 +155,9 @@ struct TriggerTrialSheet: View {
                             Text("Yield events")
                             Text(verbatim:String(summary.fractures))
                         }
-                        if summary.observedFeedback { Label("Feedback mode observed",systemImage:"checkmark.circle") }
-                        else { Text("Feedback mode not observed").foregroundStyle(.secondary) }
+                        TriggerSignalSummary(report:summary)
                         if let end = summary.ended {
                             Text(reason(end)).fontWeight(.medium)
-                            if summary.feedbackRequests > 0 {
-                                Text("Reset requested. Check that the trigger released.").foregroundStyle(.secondary)
-                            }
                         }
                     }
                     if running { ProgressView(value:progress).accessibilityLabel("Test duration") }
@@ -122,8 +170,13 @@ struct TriggerTrialSheet: View {
             Divider()
             HStack {
                 if running {
-                    Button("Stop test",systemImage:"stop.fill") { stop(.stopped) }
-                        .keyboardShortcut(.cancelAction).buttonStyle(.borderedProminent)
+                    if summary?.resetCheck == .waiting {
+                        ProgressView().controlSize(.small)
+                        Text("Checking for off mode…")
+                    } else {
+                        Button("Stop test",systemImage:"stop.fill") { stop(.stopped) }
+                            .keyboardShortcut(.cancelAction).buttonStyle(.borderedProminent)
+                    }
                 } else {
                     Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
                     if summary?.ended != nil { Button("Save last test…",action:save) }
@@ -134,7 +187,6 @@ struct TriggerTrialSheet: View {
             }
         }
         .padding(24).frame(width:480)
-        .onAppear(perform:refresh)
         .onDisappear { stop(.inactive) }
         .onChange(of:active) { if !active { stop(.inactive) } }
         .onChange(of:action) { stop(.settingsChanged) }
@@ -145,8 +197,12 @@ struct TriggerTrialSheet: View {
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.willResignActiveNotification)) { _ in stop(.inactive) }
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in stop(.inactive) }
         .onReceive(NotificationCenter.default.publisher(for:.GCControllerDidDisconnect)) { note in
-            if let device = note.object as? GCController, device === choice?.controller { stop(.disconnected) }
-            if !running { refresh() }
+            guard let device = note.object as? GCController else { return }
+            if device === choice?.controller {
+                stop(.disconnected)
+                selected = nil
+            }
+            ports.removeAll { $0.controller === device }
         }
     }
 
@@ -159,11 +215,15 @@ struct TriggerTrialSheet: View {
         case .interrupted: "Stopped after a gap in input sampling"
         case .invalidInput: "Stopped after invalid controller input"
         case .settingsChanged: "Stopped because the press settings changed"
+        case .queueFull: "Stopped because input changes may have been lost"
+        case .staleInput: "Stopped because trigger input was delayed"
+        case .ownershipLost: "Controller input is no longer available"
         }
     }
 
     private func refresh() {
         guard !running else { return }
+        checkedControllers = true
         ports = GCController.controllers().compactMap { DualSensePort($0) }
         selected = ports.count == 1 ? ports[0].id : nil
         failure = nil
@@ -176,8 +236,9 @@ struct TriggerTrialSheet: View {
             return
         }
         do {
-            let trial = try TriggerTrial(action:action,materials:materials,gain:gain,port:choice)
-            ControllerUse.testingTrigger = true
+            let trial = try ControllerUse.trials.start(action:action,materials:materials,gain:gain,port:choice) { [weak window] in
+                NSApp.isActive && window?.isKeyWindow == true
+            }
             activeWindow = ObjectIdentifier(window)
             session = trial
             position = 0
@@ -185,35 +246,34 @@ struct TriggerTrialSheet: View {
             saved = nil
             failure = nil
             summary = trial.report
-            let origin = DispatchTime.now().uptimeNanoseconds
+            // UI sampling is independent of queued input and the watchdog.
             worker = Task { @MainActor in
-                var last: UInt64 = 0
                 while !Task.isCancelled && session === trial {
-                    let now = (DispatchTime.now().uptimeNanoseconds-origin)/1_000_000
-                    guard active, NSApp.isActive else { stop(.inactive); return }
-                    trial.tick(milliseconds:now)
-                    if let end = trial.report.ended { stop(end); return }
-                    if now-last >= 40 {
-                        position = trial.travel
-                        progress = Double(now)/Double(TriggerTrial.durationMS)
-                        summary = trial.report
-                        last = now
-                    }
-                    do { try await Task.sleep(for:.milliseconds(8)) } catch { return }
+                    if !active { stop(.inactive); return }
+                    update(trial)
+                    if ControllerUse.trials.active !== trial { return }
+                    do { try await Task.sleep(for:.milliseconds(40)) } catch { return }
                 }
             }
         } catch { failure = error.localizedDescription }
     }
 
+    private func update(_ trial:TriggerTrial) {
+        guard session === trial else { return }
+        summary = trial.report
+        position = trial.travel
+        progress = min(1,Double(trial.report.elapsedMS)/Double(TriggerTrial.durationMS))
+        if ControllerUse.trials.active !== trial {
+            worker?.cancel()
+            worker = nil
+            activeWindow = nil
+        }
+    }
+
     private func stop(_ end: TriggerTrial.End) {
         guard let session, running else { return }
-        worker?.cancel()
-        worker = nil
-        activeWindow = nil
-        session.finish(end)
-        ControllerUse.testingTrigger = false
-        summary = session.report
-        position = session.travel
+        ControllerUse.trials.stop(session,reason:end)
+        update(session)
     }
 
     private func save() {
@@ -227,5 +287,39 @@ struct TriggerTrialSheet: View {
             failure = nil
             saved = url
         } catch { failure = error.localizedDescription }
+    }
+}
+
+private struct TriggerSignalSummary: View {
+    let report: TriggerTrial.Report
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:6) {
+            HStack {
+                Text("Press / release")
+                Text(verbatim:"\(report.pressedEdges) / \(report.releasedEdges)")
+                Spacer()
+                Text("Peak travel")
+                Text(report.peakTravel,format:.percent.precision(.fractionLength(0)))
+            }
+            HStack {
+                Text("Mode changes observed")
+                Text(verbatim:"\(report.observedRequests) / \(report.requests.count)")
+                Spacer()
+                if let delay = report.requests.last?.observedAfterMS {
+                    Text("Last change")
+                    Text(verbatim:"\(delay) ms")
+                } else if !report.requests.isEmpty {
+                    Text("Awaiting change").foregroundStyle(.secondary)
+                }
+            }
+            if report.resetCheck == .offTransition {
+                Label("Off mode observed",systemImage:"checkmark.circle")
+            } else if report.resetCheck == .unconfirmed || report.resetCheck == .disconnected {
+                Label("Off mode unconfirmed. Check that R2 released.",systemImage:"exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            }
+        }
+        .font(.callout).frame(maxWidth:.infinity,alignment:.leading)
     }
 }

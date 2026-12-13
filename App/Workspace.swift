@@ -1,3 +1,5 @@
+import StudioKit
+
 enum Workspace {
     static let subtitle = "Material response"
     static let section = "Event and mix"
@@ -7,7 +9,8 @@ enum Workspace {
 
 /// Coordinate the native trigger trial and the optional SDK player across windows.
 @MainActor enum ControllerUse {
-    static var testingTrigger = false
+    static let trials = TriggerTrialOwner()
+    static var testingTrigger: Bool { trials.active != nil }
     static var busy: Bool {
         #if HC_ENABLE_CTACTILE
         return testingTrigger || ControllerPlayback.shared.owner != nil
@@ -19,7 +22,6 @@ enum Workspace {
 
 #if HC_ENABLE_CTACTILE
 import CTactile
-import StudioKit
 import SwiftUI
 
 /// This panel is compiled only when the builder supplies the public SDK.

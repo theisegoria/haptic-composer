@@ -13,6 +13,7 @@
 		0FDCE348F2A7F7F968213A79 /* StudioHistoryUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841C68BF51131D417548131F /* StudioHistoryUI.swift */; };
 		112323B4F9AF4D9D64EA37C7 /* PressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2AC3480BA8ECB1275DBDAC /* PressTests.swift */; };
 		12ADA7AC016DCD00DEFE051C /* StudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */; };
+		1551CF97A7D0C8ADF3B2CECF /* BufferedTriggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9F48C075E379D0DBA9D639D /* BufferedTriggerTests.swift */; };
 		1955DA03434BFA7746B91D02 /* CalibrationPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A289F262DC78506D3005360 /* CalibrationPlan.swift */; };
 		1AC71BEA08C4F1B11F9C15A8 /* Runtime in Resources */ = {isa = PBXBuildFile; fileRef = D5CBCB5D08CB4B5553252A51 /* Runtime */; };
 		1C8CAB93386D766FE589D52C /* States.swift in Sources */ = {isa = PBXBuildFile; fileRef = A145CCCAF12753DCE0541982 /* States.swift */; };
@@ -46,6 +47,7 @@
 		9D4CA4A259FB3C5A69CB8BFC /* HistoryReference.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70D875EF8485AA308816EA14 /* HistoryReference.swift */; };
 		9FF16C2F85D85CEB7BB7F863 /* StudioDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B978B515C54DA94C8A4181 /* StudioDocument.swift */; };
 		A28D49F93E1A48CE82D6B8E0 /* ControllerStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED8611161C49AB24AE74174 /* ControllerStream.swift */; };
+		A9885FE4B0BADA096A7EBA87 /* TriggerTrialOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB5D1E4757C5DFC4CB7F66ED /* TriggerTrialOwner.swift */; };
 		AB698B1E0A45EDD2BA59D57A /* Press.swift in Sources */ = {isa = PBXBuildFile; fileRef = B35EAC52A44A8918B52273B2 /* Press.swift */; };
 		B3DEACDE8D2B4D9040375F3B /* StudioLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F795A254CFA3D5C4595CE8A /* StudioLink.swift */; };
 		B45FED38BDE0DBC8FC02EB89 /* GameLinkButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C842D3B3D632BF1D8FE5889 /* GameLinkButton.swift */; };
@@ -203,6 +205,7 @@
 		D5CBCB5D08CB4B5553252A51 /* Runtime */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Runtime; sourceTree = SOURCE_ROOT; };
 		D719B040BAED5C0EF0E41691 /* States.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = States.md; sourceTree = "<group>"; };
 		D8C7F5A22C4815353E1EAB74 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
+		D9F48C075E379D0DBA9D639D /* BufferedTriggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BufferedTriggerTests.swift; sourceTree = "<group>"; };
 		DB9899EDA1B4D196CD109994 /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
 		DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioApp.swift; sourceTree = "<group>"; };
 		DDEFCBFF03590060383A4789 /* Bench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bench.swift; sourceTree = "<group>"; };
@@ -210,6 +213,7 @@
 		E0CD7B67256E182507E46526 /* project.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = project.yml; sourceTree = "<group>"; };
 		E7B978B515C54DA94C8A4181 /* StudioDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioDocument.swift; sourceTree = "<group>"; };
 		E9F1E3FD860EBDB28C210DCF /* Release.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Release.md; sourceTree = "<group>"; };
+		EB5D1E4757C5DFC4CB7F66ED /* TriggerTrialOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TriggerTrialOwner.swift; sourceTree = "<group>"; };
 		ED586F9C8C5C06F844DA2083 /* release-files.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "release-files.txt"; sourceTree = "<group>"; };
 		EE307DF4EEC96E81726BF0FA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F01666690DBBDF98B5FBD221 /* CommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandTests.swift; sourceTree = "<group>"; };
@@ -317,6 +321,7 @@
 				8F795A254CFA3D5C4595CE8A /* StudioLink.swift */,
 				F04CE6129BCA65E67E3A0B5F /* StudioPalette.swift */,
 				506C34C21B186D33B42F52BF /* TriggerTrial.swift */,
+				EB5D1E4757C5DFC4CB7F66ED /* TriggerTrialOwner.swift */,
 				38DF0D76505A86C70322314B /* Types.swift */,
 				5ECE92F6B730177F011117A9 /* Workbench.swift */,
 			);
@@ -366,6 +371,7 @@
 			isa = PBXGroup;
 			children = (
 				713B6B3AC26AEB07542047D4 /* BenchTests.swift */,
+				D9F48C075E379D0DBA9D639D /* BufferedTriggerTests.swift */,
 				5A4E62DB2077AA411B438882 /* CalibrationTests.swift */,
 				F01666690DBBDF98B5FBD221 /* CommandTests.swift */,
 				DB9899EDA1B4D196CD109994 /* EngineTests.swift */,
@@ -658,6 +664,7 @@
 				B3DEACDE8D2B4D9040375F3B /* StudioLink.swift in Sources */,
 				F84DE3AE3982421EE12659E6 /* StudioPalette.swift in Sources */,
 				0259C864C2503FB5800C9CDA /* TriggerTrial.swift in Sources */,
+				A9885FE4B0BADA096A7EBA87 /* TriggerTrialOwner.swift in Sources */,
 				F749BDE8180F2B65A3440558 /* Types.swift in Sources */,
 				CADAD491622687D951722728 /* Workbench.swift in Sources */,
 				362F5576E8FF8796ECA220D6 /* hc.c in Sources */,
@@ -669,6 +676,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DB0E8C3AFA4E4C65CF1882A8 /* BenchTests.swift in Sources */,
+				1551CF97A7D0C8ADF3B2CECF /* BufferedTriggerTests.swift in Sources */,
 				C480315C5F34EA4F34A822EE /* CalibrationTests.swift in Sources */,
 				4AC0CF47282EE9950818562C /* CommandTests.swift in Sources */,
 				FD7B26E5CFD972964D309870 /* EngineTests.swift in Sources */,

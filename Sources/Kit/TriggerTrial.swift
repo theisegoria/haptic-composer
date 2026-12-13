@@ -21,11 +21,29 @@ import HapticRuntime
     public static let maximumGapMS: UInt64 = 250
     public enum End: String, Codable, Sendable {
         case stopped, timeout, inactive, disconnected, interrupted, invalidInput, settingsChanged
+        case queueFull, staleInput, ownershipLost
     }
     public struct Event: Encodable, Sendable {
         public let ms: UInt64
         public let travel: Double
         public let kind: String
+    }
+    public enum Mode: String, Codable, Sendable { case off, feedback, other }
+    public enum Source: String, Codable, Sendable { case direct, buffered, recovery }
+    public struct Input: Encodable, Sendable {
+        public let ms: UInt64
+        public let travel: Double
+        public let source: Source
+        public let inputElapsedMS, reportedAgeMS: Double?
+    }
+    public struct Request: Encodable, Sendable {
+        public let ms: UInt64
+        public let mode: Mode
+        public fileprivate(set) var observedAfterMS: UInt64?
+    }
+    public struct Readback: Encodable, Sendable {
+        public let ms: UInt64
+        public let mode: Mode
     }
     public struct Report: Encodable, Sendable {
         public let format = "haptic.trigger-trial.v1"
@@ -46,8 +64,27 @@ import HapticRuntime
         public fileprivate(set) var fractures = 0
         public fileprivate(set) var events: [Event] = []
         public fileprivate(set) var ended: End?
+        public fileprivate(set) var inputSource: Source = .direct
+        public fileprivate(set) var inputs = [Input]()
+        public fileprivate(set) var pressedEdges = 0
+        public fileprivate(set) var releasedEdges = 0
+        public fileprivate(set) var omittedInputs = 0
+        public fileprivate(set) var queueHighWater = 0
+        public fileprivate(set) var maxServiceGapMS: UInt64 = 0
+        public fileprivate(set) var modeChanges = [Readback(ms:0,mode:.off)]
+        public fileprivate(set) var requests = [Request]()
+        public fileprivate(set) var lastReadbackMS: UInt64 = 0
+        public fileprivate(set) var resetCheck: ResetCheck = .notNeeded
+        public var observedRequests: Int { requests.filter { $0.observedAfterMS != nil }.count }
+        public var currentMode: Mode { modeChanges.last?.mode ?? .off }
+        public var verifiedOffTransition: Bool {
+            requests.last?.mode == .off && requests.last?.observedAfterMS != nil && currentMode == .off
+        }
     }
 
+    public enum ResetCheck: String, Codable, Sendable {
+        case notNeeded, waiting, offTransition, unconfirmed, disconnected
+    }
     private let port: any TriggerPort
     private let depths: [Double]
     private let zones: [UInt8]
@@ -64,7 +101,7 @@ import HapticRuntime
         guard gain.isFinite, (0.1...1).contains(gain) else { throw StudioError("Use a gain between 10% and 100%.") }
         let table = try action.compile(materials)
         guard let material = materials.first(where:{ $0.id == action.material }) else { throw StudioError("Missing material.") }
-        guard port.connected, port.ready, (0...0.02).contains(port.position) else {
+        guard port.connected, port.ready, !port.feedbackObserved, (0...0.02).contains(port.position) else {
             throw StudioError("Release the right trigger and wait until its feedback is off.")
         }
         self.port = port
@@ -79,22 +116,37 @@ import HapticRuntime
     // Only the current trial can request output. No connection or automatic
     // restart is attempted if the same controller is later reconnected.
     public func tick(milliseconds now: UInt64) {
+        sample(milliseconds:now,position:port.position,source:.direct)
+    }
+
+    func useBufferedInput() { report.inputSource = .buffered }
+
+    func recordBatch(_ count:Int) { report.queueHighWater = max(count,report.queueHighWater) }
+
+    func sample(milliseconds now:UInt64,position:Double,source:Source,
+                inputElapsedMS:Double? = nil,reportedAgeMS:Double? = nil) {
         guard report.ended == nil else { return }
-        guard port.connected else { finish(.disconnected); return }
         guard now >= report.elapsedMS else { finish(.invalidInput); return }
-        let gap = now - report.elapsedMS
+        let gap = now-report.elapsedMS
         report.elapsedMS = now
+        report.maxServiceGapMS = max(report.maxServiceGapMS,gap)
+        guard port.connected else { finish(.disconnected); return }
         guard now < Self.durationMS else { finish(.timeout); return }
         guard gap <= Self.maximumGapMS else { finish(.interrupted); return }
-        let position = port.position
         guard position.isFinite, (0...1).contains(position) else { finish(.invalidInput); return }
+        let previous = travel
         travel = position <= 0.02 ? 0 : position
         report.samples += 1
         report.peakTravel = max(report.peakTravel,travel)
-        if port.feedbackObserved, !report.observedFeedback, report.feedbackRequests > 0 {
-            report.observedFeedback = true
-            record("feedbackObserved")
+        if previous != travel {
+            if previous == 0 { report.pressedEdges += 1 }
+            if travel == 0 { report.releasedEdges += 1 }
+            if report.inputs.count < 16_384 {
+                report.inputs.append(Input(ms:now,travel:travel,source:source,
+                                           inputElapsedMS:inputElapsedMS,reportedAgeMS:reportedAgeMS))
+            } else { report.omittedInputs += 1 }
         }
+        observeMode(at:now)
 
         let action = report.action
         // The callback accepts the report into this synchronous main-thread
@@ -107,14 +159,16 @@ import HapticRuntime
         guard result >= 0 else { finish(.invalidInput); return }
         if result & Int32(HC_PRESS_CURVE) != 0 {
             needsReset = true
-            port.feedback(report.normalizedStrengths)
+            report.requests.append(Request(ms:now,mode:.feedback))
             report.feedbackRequests += 1
+            port.feedback(report.normalizedStrengths)
             record("feedbackRequested")
         }
         if result & Int32(HC_PRESS_OFF) != 0, needsReset {
             needsReset = false
-            port.off()
+            report.requests.append(Request(ms:report.elapsedMS,mode:.off))
             report.offRequests += 1
+            port.off()
             record("offRequested")
         }
         if result & Int32(HC_PRESS_CRACK) != 0 {
@@ -127,16 +181,51 @@ import HapticRuntime
         report.events.append(Event(ms:report.elapsedMS,travel:travel,kind:kind))
     }
 
-    public func finish(_ reason: End = .stopped) {
+    // A mode can predate the most recent request. Only a fresh matching
+    // transition contributes a timing sample. Repeated polling is not an ack.
+    private func observeMode(at now:UInt64) {
+        guard now >= report.lastReadbackMS,port.connected else { return }
+        report.lastReadbackMS = now
+        let mode:Mode = port.feedbackObserved ? .feedback : (port.ready ? .off : .other)
+        guard mode != report.currentMode else { return }
+        report.modeChanges.append(Readback(ms:now,mode:mode))
+        if let index = report.requests.indices.last,report.requests[index].mode == mode,
+           report.requests[index].observedAfterMS == nil {
+            report.requests[index].observedAfterMS = now-report.requests[index].ms
+        }
+        if mode == .feedback, report.feedbackRequests > 0, !report.observedFeedback {
+            report.observedFeedback = true
+            report.events.append(Event(ms:now,travel:travel,kind:"feedbackObserved"))
+        }
+    }
+
+    func noteDisconnection() {
+        if report.feedbackRequests > 0 { report.resetCheck = .disconnected }
+    }
+
+    func observeReset(at now:UInt64,complete:Bool) {
+        guard report.ended != nil, report.feedbackRequests > 0 else { return }
+        guard port.connected else { report.resetCheck = .disconnected; return }
+        observeMode(at:now)
+        if complete { report.resetCheck = report.verifiedOffTransition ? .offTransition : .unconfirmed }
+        else { report.resetCheck = .waiting }
+    }
+
+    public func finish(_ reason: End = .stopped, milliseconds:UInt64? = nil) {
         guard report.ended == nil else { return }
+        report.elapsedMS = max(report.elapsedMS,milliseconds ?? report.elapsedMS)
         report.ended = reason
         // An explicit stop bypasses the normal report interval. Attempt a
         // reset on the original port even if its transport has disappeared.
-        if needsReset {
+        if needsReset || (report.feedbackRequests > 0 && port.connected && port.feedbackObserved) {
             needsReset = false
-            port.off()
+            report.requests.append(Request(ms:report.elapsedMS,mode:.off))
             report.offRequests += 1
+            port.off()
             record("resetRequested")
+        }
+        if report.feedbackRequests > 0 {
+            report.resetCheck = reason == .disconnected ? .disconnected : .unconfirmed
         }
     }
 

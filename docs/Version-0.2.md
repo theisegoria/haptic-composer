@@ -34,7 +34,7 @@ Once both runtime paths work, add **Press** in Mechanisms for material, indenter
 
 ### 0.2-P2-1 · Human calibration
 
-After controller playback is verified, run paired comparisons for calibration force, yield click, heartbeat carrier and pulse gap. Save the date, controller model and chosen settings locally. Mark a setting measured only after a person has tested it on that controller.
+**Preparation and recording are available.** [Paired calibration](Calibration.md) uses deterministic balanced order for all four comparisons. Rehearsal remains separate from operator reports with a date, controller model and explicit confirmation. The sheet and CLI emit static trigger curves and signed actuator data for a compatible host. Neither performs device I/O. Physical playback, actual comparisons by people and device measurements remain open.
 
 ## Shared suite work
 

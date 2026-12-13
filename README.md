@@ -14,6 +14,10 @@ Adjust a contact parameter and compare its waveform and spectrum before testing 
 
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
 
+## Paired calibration
+
+Choose **Bake → Paired Calibration** to [prepare blinded A/B controller files](docs/Calibration.md) for material resistance, yield click, heartbeat carrier and pulse gap. Offline rehearsal is the default. The app and CLI can resume the same folder. An operator report requires a model and personal confirmation after trying both alternatives on a separate compatible host. Nothing in this workflow activates a controller or changes your rules.
+
 ## Continuous haptic states
 
 Choose **Bake → Bake Profiles** for a [reproducible Tactile library](docs/Profiles.md) with one press curve per selected material and independent, finite heartbeat, breathing and proximity clips.

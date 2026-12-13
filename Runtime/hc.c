@@ -85,7 +85,7 @@ static float transient(float seconds, float span, float frequency) {
     float u = 1-seconds/span;
     return u*u*sinf(6.28318530718f*seconds*frequency);
 }
-static float state_sample(hc_director *d, hc_state_voice *v) {
+static float state_sample(hc_director *d, hc_state_voice *v, float primary_hz, double gap_fraction) {
     hc_state_event e = v->params;
     /* Deliver on the first drive frame at or after the rounded reference
        tick. Retain the fractional remainder to avoid long-run phase drift. */
@@ -101,7 +101,7 @@ static float state_sample(hc_director *d, hc_state_voice *v) {
     float t = fmaxf(0,(float)(v->ticks/48000.0));
     float value = 0;
     if (e.kind == HC_HEARTBEAT) {
-        value = transient(t,.055f,48) + .62f*transient(t-(float)(.21*v->period/48000.0),.045f,55);
+        value = transient(t,.055f,primary_hz) + .62f*transient(t-(float)(gap_fraction*v->period/48000.0),.045f,55);
     } else if (e.kind == HC_BREATH) {
         float phase = (float)(v->ticks/v->period);
         float swell = phase < .4f ? phase/.4f : (1-phase)/.6f;
@@ -197,7 +197,16 @@ void hc_render(hc_director *d, int8_t *stereo, uint32_t frames) {
     hc_render_scope(d, stereo, NULL, frames);
 }
 void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t frames) {
-    if (!d || !stereo) return;
+    (void)hc_render_pulses(d, stereo, scope, frames, 48, .21);
+}
+int hc_fire_yield_click(hc_director *d, float strength) {
+    if (!(strength > 0 && strength <= 1)) return 0;
+    return hc_fire(d, HC_DETENT, 175.f, .006f, strength, 0, .03f, 1);
+}
+int hc_render_pulses(hc_director *d, int8_t *stereo, float *scope, uint32_t frames,
+                     float primary_hz, double gap_fraction) {
+    if (!d || !stereo || !(primary_hz >= 40 && primary_hz <= 60)
+        || !(gap_fraction >= .15 && gap_fraction <= .35)) return 0;
     receive_states(d);
     while (frames--) {
         float left = 0, right = 0;
@@ -213,7 +222,7 @@ void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t fram
         for (int i=0; i<HC_STATES; ++i) {
             hc_state_voice *v = d->states+i;
             if (!v->active) continue;
-            float s = state_sample(d,v) * d->stateGain;
+            float s = state_sample(d,v,primary_hz,gap_fraction) * d->stateGain;
             left += s * sqrtf(.5f*(1-v->params.pan));
             right += s * sqrtf(.5f*(1+v->params.pan));
         }
@@ -222,4 +231,5 @@ void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t fram
         *stereo++ = quantize(d, left);
         *stereo++ = quantize(d, right);
     }
+    return 1;
 }

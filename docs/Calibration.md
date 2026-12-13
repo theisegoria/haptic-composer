@@ -1,0 +1,60 @@
+# Paired controller calibration
+
+**Offline rehearsal is the default.** The sheet and CLI prepare controller files, record responses and compare preferences. Neither starts a device, requests permission, reads health data or sends audio. This is true even with the optional CTactile adapter. No physical test or human observation is included.
+
+A separate compatible controller host is required to try the alternatives. The standard bench Play button is a visual preview. The optional Bluetooth bench player does not apply adaptive-trigger profiles. Check the host's device transport independently before collecting observations. Use one controller, the same host and unchanged gain for both alternatives. Skip a pair if either output cannot be verified or felt.
+
+## In the app
+
+1. Choose **Bake → Paired Calibration**. Select a material and an even number of pairs per comparison. Four pairs per comparison produces 16 trials. The order seed lets you repeat a schedule.
+2. Start in **Offline rehearsal** to check the workflow. For a real session choose **Operator report**, enter the controller model only and select **Create Session**. Choose an unused folder name. The rules document stays unchanged.
+3. Select **Prepare A and B** and **Show A and B in Finder**. Give the operator just the two files. Try A first, then B on a compatible host. Do not listen to actuator data through a sound device.
+4. After personally trying both alternatives on the specified controller, confirm this in the sheet. Choose A, B or **No preference**. **Skip** records no observation. Each answer is final and saved immediately. Use **Resume Session** to continue from a folder after closing the sheet.
+5. After the last pair choose **Export Results**. The report gives settings in their own units. A setting is selected only in operator mode when decisive votes cover both presentation orders equally and one setting wins more votes. Equal votes, skipped trials that leave the orders unbalanced, or no decisive responses give no selection. Rehearsal never selects settings.
+
+The model and confirmation are self-reported. These choices describe preferences on the stated setup. They establish neither device identity nor force delivered to a hand. The app does not change the current project or publish a session through Studio Link.
+
+## Command line
+
+The following commands exercise a rehearsal and skip every question. Each output path must be unused.
+
+```sh
+cli=.build/release/haptic-composer
+mkdir -p build
+work=$(mktemp -d "$PWD/build/calibration-demo.XXXXXXXX")
+session="$work/Practice"
+"$cli" calibrate start Examples/Press.hapticrules --material wood --seed 73 --repetitions 2 --out "$session"
+for trial in 1 2 3 4 5 6 7 8; do
+    "$cli" calibrate pair "$session"
+    "$cli" calibrate answer "$session" --trial "$trial" --choice skip
+done
+"$cli" calibrate status "$session"
+"$cli" calibrate finish "$session" --out "$work/Results"
+```
+
+For a separate operator session, add `--operator --model "<controller model>"` to `calibrate start`. Use `calibrate status` to find the current trial and `calibrate pair` to prepare its folder. Use that number with `calibrate answer`. Only after trying both alternatives, supply `--choice A`, `--choice B` or `--choice tie` with `--felt-both`. A skip uses `--choice skip` alone. There is no automatic playback command. An answered trial cannot be submitted again.
+
+## What changes
+
+The test isolates one parameter at a time. All constants below are uncalibrated design choices.
+
+| Comparison | Alternatives | Host input |
+|---|---|---|
+| Material resistance | 0.75 or 1.5 times the terminal force of the selected material and indenter | Ten-zone schema 1 right-side `.tactiletrigger` effect |
+| Yield click | 0.25 or 0.65 detent level at the same threshold crossing | 0.3 s of stereo `.s8`, including a 0.1 s lead-in |
+| Heartbeat carrier | 42 or 58 Hz for the primary pulse, fixed 0.21 beat gap | 4 s of stereo `.s8` |
+| Pulse gap | 0.16 or 0.28 of the current beat, fixed 48 Hz primary pulse | 4 s of stereo `.s8` |
+
+The force comparison uses the project's press radius and depth increment, or their defaults. A larger force scale requests less resistance at the same depth. The test rejects indistinguishable quantised curves. The click isolates the detent returned by a simulated `HC_PRESS_CLICK` crossing at half the zone-nine force. It excludes fracture, adaptive-trigger switching and release timing.
+
+Heartbeat trials use the project's BPM or 90, strength 0.6, state gain 0.7, secondary carrier 55 Hz and zero irregularity. A fraction of 0.21 at 90 BPM is 140 ms. The raw files are headerless left/right interleaved signed 8-bit drive values at 3,000 frames per second. Keep the two sides in order and route them only to haptic actuators. The portable runtime exposes `hc_fire_yield_click` and `hc_render_pulses` for hosts. The ordinary render functions retain their original defaults of 48 Hz and 0.21.
+
+## Session and result format
+
+A session folder contains `plan.json` schema 1 with the UTC start time, mode, optional self-reported model, session ID, seed, repetitions, material, indenter settings and BPM. Each shuffled block presents all four comparisons once. Each comparison independently shuffles equal numbers of low-first and high-first trials. Allowed repetitions are 2, 4, 6 or 8. The plan and answer files are local records. Keep them private while administering the comparison. Anyone inspecting the files or seed can infer the order.
+
+Each `pair-NN` folder contains only `A` and `B` with the same extension. Each `answer-NN.json` records its UTC time, mode, index, choice, confirmation and hashes of the plan and pair. Reopening checks the plan digest, regenerates every pair and rejects changed files, missing trials and inconsistent confirmations. Checksums detect accidental changes and provide no identity or authenticity guarantee. Keep a session folder intact when moving it.
+
+`results.json` records the mode, dates, model when supplied, context and per-axis vote counts. A chosen setting also writes its exact winning file alongside the report. Carrier and gap winners remain independent trials. They have not been evaluated together. Raw actuator clips and trigger effects are separate from the project. Rehearsal exports only a clearly marked report with no selected values or winning files.
+
+Use `swift test -j 3 --filter calibration` for offline checks of order balance, candidate differences, signed drive timing, session resumption, changed files and rejection of unconfirmed responses. No controller or optional SDK is required.

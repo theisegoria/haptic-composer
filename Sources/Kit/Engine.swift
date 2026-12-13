@@ -222,6 +222,13 @@ public enum Engine {
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--out <new.hapticrules>]
       states --out <new.hapticrules>
+      calibrate start <project.hapticrules> [--material <id>] [--seed <u32>] [--repetitions 2|4|6|8]
+           [--operator --model <controller>] --out <new session folder>
+      calibrate status <session>
+      calibrate pair <session>
+      calibrate answer <session> --trial <number> --choice A|B|tie|skip [--felt-both]
+      calibrate finish <session> --out <new report folder>
+      Calibration defaults to rehearsal. Commands only create local files and never drive a controller.
     Import a version 1 events JSON file or use the built-in material bench.
     """
     static func resistance(_ project: Project) -> [Int] {

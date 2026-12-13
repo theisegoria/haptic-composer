@@ -28,3 +28,7 @@ Heartbeat timing uses a 48 kHz reference clock. Each 3 kHz output step advances 
 The test suite compares 32, 64, 256 and 480 frame calls with three state channels and 16 simultaneous contacts. The four-second fixture produces identical drive bytes across block sizes. The reference clock test changes from 60 to 140 beats per minute and checks 18 scheduled starts, including the exact tick boundary. Its largest step between adjacent frames was eight signed drive codes. No perceptual threshold is claimed. Separate checks cover FIFO saturation, 150 ms attenuation and recovery, release at 15 frames, directed proximity, invalid inputs and identical repeated bakes.
 
 The optional CTactile validation script decoded 12,000 frames from the finite library example. It also checks the contact fixture and static material press. No physical device was used. The original contact-only preview retained its 4,235 frames byte for byte.
+
+## Compare heartbeat parameters
+
+[Paired calibration](Calibration.md) isolates primary carrier frequency and the secondary pulse gap. A C host can use `hc_render_pulses` with a 40–60 Hz primary carrier and a 0.15–0.35 beat fraction. Invalid parameters leave state and output untouched. Keep the settings constant across a clip. Existing `hc_render` and `hc_render_scope` callers retain 48 Hz and 0.21. No controller response has been measured.

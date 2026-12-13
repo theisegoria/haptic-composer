@@ -12,6 +12,7 @@
 		0FDCE348F2A7F7F968213A79 /* StudioHistoryUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841C68BF51131D417548131F /* StudioHistoryUI.swift */; };
 		112323B4F9AF4D9D64EA37C7 /* PressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2AC3480BA8ECB1275DBDAC /* PressTests.swift */; };
 		12ADA7AC016DCD00DEFE051C /* StudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */; };
+		1955DA03434BFA7746B91D02 /* CalibrationPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A289F262DC78506D3005360 /* CalibrationPlan.swift */; };
 		1AC71BEA08C4F1B11F9C15A8 /* Runtime in Resources */ = {isa = PBXBuildFile; fileRef = D5CBCB5D08CB4B5553252A51 /* Runtime */; };
 		1C8CAB93386D766FE589D52C /* States.swift in Sources */ = {isa = PBXBuildFile; fileRef = A145CCCAF12753DCE0541982 /* States.swift */; };
 		218A6DCCD155BEB551BC5E64 /* LinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BA08AE94453B76287EE8A6A /* LinkTests.swift */; };
@@ -27,10 +28,12 @@
 		52C5034BB9637E14C42AE1CD /* Scene.metal in Sources */ = {isa = PBXBuildFile; fileRef = 048B7F80E4EC2B918A790F3B /* Scene.metal */; };
 		53A5C36E93A258A427AA4C80 /* libHapticComposerKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */; };
 		55C1969C5920D0188D012F06 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF272C32F5737CBBF502F56 /* Studio.swift */; };
+		58A9DC82132E272EE2A46C61 /* CalibrationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 747F07DF65CE89AD0762AF3B /* CalibrationSheet.swift */; };
 		5A7CB2985A74282A6B5D99FF /* Profiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F9C2A17FED77016C819BE41 /* Profiles.swift */; };
 		5EF384ABAA3B2DA38DF8A099 /* haptic-composer in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 04646177809C9B35E682CCC8 /* haptic-composer */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5F971901B8079C7F090E532B /* HistoryCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76BF7EBD21B817D74A16A379 /* HistoryCommand.swift */; };
 		693A4888990144B4AEB267CD /* ProjectHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F54778E34D9B520F6A0E958 /* ProjectHistoryTests.swift */; };
+		6B2EB921F67EB7B5EBCA0678 /* CalibrationSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79588FF9B4FBD9263EEAE2DA /* CalibrationSession.swift */; };
 		6B620699103FBE404293AA5C /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1060E970CACD82B267FAD76 /* Engine.swift */; };
 		740E00FBA5C956D915A3AC67 /* libHapticComposerKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */; };
 		79BAD8B52C6690B2D89562C9 /* ProjectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 268F420310874604930D73AC /* ProjectTests.swift */; };
@@ -44,6 +47,8 @@
 		B3DEACDE8D2B4D9040375F3B /* StudioLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F795A254CFA3D5C4595CE8A /* StudioLink.swift */; };
 		B45FED38BDE0DBC8FC02EB89 /* GameLinkButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C842D3B3D632BF1D8FE5889 /* GameLinkButton.swift */; };
 		C0BE7FEC338EFC3DC7157A77 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49C7D75842EF6B115D230C9 /* main.swift */; };
+		C16C5F3D1D544880BCEEE55B /* CalibrationCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9DFE28A27B9D9E0DA9607F /* CalibrationCommand.swift */; };
+		C480315C5F34EA4F34A822EE /* CalibrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A4E62DB2077AA411B438882 /* CalibrationTests.swift */; };
 		C8B31E761DBC198CDC57F83D /* ThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C7F5A22C4815353E1EAB74 /* ThemeTests.swift */; };
 		CADAD491622687D951722728 /* Workbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ECE92F6B730177F011117A9 /* Workbench.swift */; };
 		CB316819183A1B00DC282C6B /* PressEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33C6C7705F41FBA512885CBD /* PressEditor.swift */; };
@@ -138,11 +143,14 @@
 		4E2826AB52BD0298583370AC /* release-payload.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "release-payload.sh"; sourceTree = "<group>"; };
 		4F54778E34D9B520F6A0E958 /* ProjectHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectHistoryTests.swift; sourceTree = "<group>"; };
 		4FC67B090799FCEA7FA9D3CB /* release-xcode.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "release-xcode.sh"; sourceTree = "<group>"; };
+		50934F6B2E9B07F111BE3F8E /* Calibration.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Calibration.md; sourceTree = "<group>"; };
 		5270F6280251EA84AC5DA3B6 /* BenchMeasurements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchMeasurements.swift; sourceTree = "<group>"; };
 		52F415EB98B25A54A5F8FEC2 /* CONTRIBUTING.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CONTRIBUTING.md; sourceTree = "<group>"; };
 		534D548A5C7C96E43CE5E42B /* Press.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Press.md; sourceTree = "<group>"; };
 		535CC14FA6962F124A2FD94C /* Press.hapticrules */ = {isa = PBXFileReference; path = Press.hapticrules; sourceTree = "<group>"; };
 		5A0C155265A4932F8DB36EDB /* test.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test.sh; sourceTree = "<group>"; };
+		5A289F262DC78506D3005360 /* CalibrationPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationPlan.swift; sourceTree = "<group>"; };
+		5A4E62DB2077AA411B438882 /* CalibrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationTests.swift; sourceTree = "<group>"; };
 		5C842D3B3D632BF1D8FE5889 /* GameLinkButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameLinkButton.swift; sourceTree = "<group>"; };
 		5D9A53871B6A3C6329257958 /* Pattern.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pattern.swift; sourceTree = "<group>"; };
 		5ECE92F6B730177F011117A9 /* Workbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workbench.swift; sourceTree = "<group>"; };
@@ -154,9 +162,11 @@
 		713B6B3AC26AEB07542047D4 /* BenchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchTests.swift; sourceTree = "<group>"; };
 		7237A9F93D586A07FDDCB81C /* Version-0.2.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "Version-0.2.md"; sourceTree = "<group>"; };
 		7249EA9F2BD8887DF07E441D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		747F07DF65CE89AD0762AF3B /* CalibrationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationSheet.swift; sourceTree = "<group>"; };
 		751F0C054EAF19C242E3A8CA /* Profiles.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Profiles.md; sourceTree = "<group>"; };
 		760BE2C1B3D89FC6E0E9CF30 /* Benchmarks.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Benchmarks.md; sourceTree = "<group>"; };
 		76BF7EBD21B817D74A16A379 /* HistoryCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCommand.swift; sourceTree = "<group>"; };
+		79588FF9B4FBD9263EEAE2DA /* CalibrationSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationSession.swift; sourceTree = "<group>"; };
 		7ED8611161C49AB24AE74174 /* ControllerStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerStream.swift; sourceTree = "<group>"; };
 		7F135C4EE5EA927C703E8C1E /* STUDIO_PROJECT.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = STUDIO_PROJECT.md; sourceTree = "<group>"; };
 		804D190680E20D199DB500DA /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
@@ -202,6 +212,7 @@
 		FB9739B4C26D9D1BC009AE50 /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
 		FBA86D4FF51B48D36413987F /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
 		FBE83C0F28DE2BCDE6C7C731 /* verify_xcode.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = verify_xcode.sh; sourceTree = "<group>"; };
+		FD9DFE28A27B9D9E0DA9607F /* CalibrationCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationCommand.swift; sourceTree = "<group>"; };
 		FDC2D6EE914B7C9FE7EC633D /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -279,6 +290,9 @@
 			children = (
 				5270F6280251EA84AC5DA3B6 /* BenchMeasurements.swift */,
 				08C548A56C82344A097D808C /* BenchPreview.swift */,
+				FD9DFE28A27B9D9E0DA9607F /* CalibrationCommand.swift */,
+				5A289F262DC78506D3005360 /* CalibrationPlan.swift */,
+				79588FF9B4FBD9263EEAE2DA /* CalibrationSession.swift */,
 				7ED8611161C49AB24AE74174 /* ControllerStream.swift */,
 				A1060E970CACD82B267FAD76 /* Engine.swift */,
 				76BF7EBD21B817D74A16A379 /* HistoryCommand.swift */,
@@ -322,6 +336,7 @@
 			isa = PBXGroup;
 			children = (
 				760BE2C1B3D89FC6E0E9CF30 /* Benchmarks.md */,
+				50934F6B2E9B07F111BE3F8E /* Calibration.md */,
 				CE30DCACB025C13210A3FB54 /* Engine.md */,
 				A5CF9CA69682463FEA90D099 /* events.schema.json */,
 				534D548A5C7C96E43CE5E42B /* Press.md */,
@@ -340,6 +355,7 @@
 			isa = PBXGroup;
 			children = (
 				713B6B3AC26AEB07542047D4 /* BenchTests.swift */,
+				5A4E62DB2077AA411B438882 /* CalibrationTests.swift */,
 				F01666690DBBDF98B5FBD221 /* CommandTests.swift */,
 				DB9899EDA1B4D196CD109994 /* EngineTests.swift */,
 				11E081EAC536CA8E7FB5B992 /* HistoryTests.swift */,
@@ -385,6 +401,7 @@
 			children = (
 				EE307DF4EEC96E81726BF0FA /* Assets.xcassets */,
 				DDEFCBFF03590060383A4789 /* Bench.swift */,
+				747F07DF65CE89AD0762AF3B /* CalibrationSheet.swift */,
 				3DF5869E44467A818FCE3AAB /* Controls.swift */,
 				FB9739B4C26D9D1BC009AE50 /* Editor.swift */,
 				5C842D3B3D632BF1D8FE5889 /* GameLinkButton.swift */,
@@ -609,6 +626,9 @@
 			files = (
 				95414E1EA37C5D8F646B2C89 /* BenchMeasurements.swift in Sources */,
 				3CF091F4DA07799163A7E4E3 /* BenchPreview.swift in Sources */,
+				C16C5F3D1D544880BCEEE55B /* CalibrationCommand.swift in Sources */,
+				1955DA03434BFA7746B91D02 /* CalibrationPlan.swift in Sources */,
+				6B2EB921F67EB7B5EBCA0678 /* CalibrationSession.swift in Sources */,
 				A28D49F93E1A48CE82D6B8E0 /* ControllerStream.swift in Sources */,
 				6B620699103FBE404293AA5C /* Engine.swift in Sources */,
 				5F971901B8079C7F090E532B /* HistoryCommand.swift in Sources */,
@@ -633,6 +653,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DB0E8C3AFA4E4C65CF1882A8 /* BenchTests.swift in Sources */,
+				C480315C5F34EA4F34A822EE /* CalibrationTests.swift in Sources */,
 				4AC0CF47282EE9950818562C /* CommandTests.swift in Sources */,
 				FD7B26E5CFD972964D309870 /* EngineTests.swift in Sources */,
 				EC976519EC2309117D514F9C /* HistoryTests.swift in Sources */,
@@ -660,6 +681,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0B72AD1F23A50D13A493EA8C /* Bench.swift in Sources */,
+				58A9DC82132E272EE2A46C61 /* CalibrationSheet.swift in Sources */,
 				3069DC7C5AEEBFC6641C1453 /* Controls.swift in Sources */,
 				428A55A4354C881024314E9D /* Editor.swift in Sources */,
 				B45FED38BDE0DBC8FC02EB89 /* GameLinkButton.swift in Sources */,

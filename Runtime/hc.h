@@ -50,6 +50,14 @@ int hc_fire(hc_director *d, uint32_t kind, float frequencyHz, float decaySeconds
 void hc_render(hc_director *d, int8_t *stereo, uint32_t frames);
 /* Optional oscilloscope tap, two floats per frame after limiting, before dither. */
 void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t frames);
+/* Optional heartbeat tuning, constant across a clip. The primary carrier is
+   40–60 Hz. The second pulse starts at 0.15–0.35 of the current beat period.
+   Invalid parameters return 0 without consuming events or touching output. */
+int hc_render_pulses(hc_director *d, int8_t *stereo, float *scope, uint32_t frames,
+                     float primary_hz, double gap_fraction);
+/* Host may call once for HC_PRESS_CLICK. Admits an isolated detent voice and
+   never accesses a controller. The strength range is (0,1]. */
+int hc_fire_yield_click(hc_director *d, float strength);
 
 /* One zeroed state per contact. The host owns transport and contact event routing. */
 enum { HC_PRESS_CURVE = 1, HC_PRESS_OFF = 2, HC_PRESS_CRACK = 4, HC_PRESS_CLICK = 8 };

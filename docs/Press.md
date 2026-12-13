@@ -27,3 +27,7 @@ With indentation d and radius R, the rigid sphere approximation uses F = 4 E √
 Initialise one zeroed `hc_press_state` per contact. Call `hc_press_update` with monotonic milliseconds, a normalised position, a ten-byte strength array, the zone-nine force and a yield policy. Pass zero force threshold to disable yielding. Poll until the off state is delivered. The host consumes returned flags and submits any controller reports through its own adapter. Identical reports are coalesced. A 50 ms minimum interval is an initial offline setting. Respect the device's actual limit if longer.
 
 A breaking press emits fracture and detent flags once, then requests off on the next eligible update. Release rearms it. A held press caps the force at yield without emitting a break. The C state machine uses caller-owned storage and does no device I/O. Real controller calibration and transport timing remain open.
+
+## Compare settings
+
+[Paired calibration](Calibration.md) compares two material force scales and two isolated detent levels. A host can call `hc_fire_yield_click` once on `HC_PRESS_CLICK`. It affects the haptic stream only. A host still needs its own verified implementation of adaptive-trigger switching and release.

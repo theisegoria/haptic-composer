@@ -188,6 +188,7 @@ extension Engine {
 
     public static func run(_ arguments: [String]) throws -> String {
         func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
+        if arguments.first == "calibrate" { return try CalibrationSession.command(arguments) }
         if arguments.first == "bake", arguments.count >= 4, arguments[3] == "--profiles" {
             return try profileCommand(arguments)
         }

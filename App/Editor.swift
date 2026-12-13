@@ -64,6 +64,7 @@ struct Editor: View {
         }
         .navigationSubtitle(document.project.inputName ?? (document.project.name == Studio.sample ? NSLocalizedString(Studio.sample,comment:"Demo name") : document.project.name))
         .toolbar {
+            ToolbarItem { GameLinkButton(document:document) }
             ToolbarItemGroup(placement: .primaryAction) {
                 if space == .materials {
                     Button("Import Presets…", systemImage: "square.and.arrow.down") { chooseInput(presets: true) }

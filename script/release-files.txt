@@ -3,12 +3,14 @@ Examples/ContactBench.json
 Examples/Press.hapticrules
 Examples/Sample.hapticrules
 Examples/States.hapticrules
+Examples/receiver.c
 LICENSE
 NOTICE
 README.md
 Resources/IconArtwork/Previews/Default-128.png
 Runtime/hc.c
 Runtime/hc.h
+Runtime/studiolink.h
 THIRD_PARTY_NOTICES.md
 docs/Benchmarks.md
 docs/Engine.md
@@ -16,6 +18,7 @@ docs/Press.md
 docs/Profiles.md
 docs/Release.md
 docs/Roadmap.md
+docs/STUDIOLINK.md
 docs/States.md
 docs/Version-0.2.md
 docs/events.schema.json

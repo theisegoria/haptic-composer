@@ -1,11 +1,11 @@
 import Foundation
 
 extension Engine {
-    private static func encode(_ object: [String: Any]) throws -> Data {
+    static func encode(_ object: [String: Any]) throws -> Data {
         try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 
-    static func pattern(_ bake: Bake, name: String, clip: String? = nil) throws -> Data {
+    static func pattern(_ bake: Bake, name: String, clip: String? = nil, state: Bool = false) throws -> Data {
         var events: [[String: Any]] = []
         if let clip {
             let data: [String: Any] = ["path": clip, "gain": 1, "trimStart": 0,
@@ -30,19 +30,20 @@ extension Engine {
                 }
             }
         }
-        let track: [String: Any] = ["id": "contacts", "name": "Contacts", "isMuted": false, "events": events]
+        let track: [String: Any] = ["id": state ? "states" : "contacts", "name": state ? "States" : "Contacts",
+                                    "isMuted": false, "events": events]
         return try encode(["schemaVersion": 1, "name": name, "tracks": [track]])
     }
 
-    static func trigger(_ project: Project) throws -> Data {
+    static func trigger(_ project: Project, title: String? = nil) throws -> Data {
         let press = project.bench.press
         let values = try press?.compile(project.bench.materials).map(\.strength) ?? resistance(project)
         let effect: [String: Any] = ["type": "multiplePositionFeedback", "strengths": values]
         let dial: [String: Any] = ["id": press == nil ? "dial" : "press",
-                                   "name": press == nil ? "Two-stop dial" : "Material press",
+                                   "name": title ?? (press == nil ? "Two-stop dial" : "Material press"),
                                    "side": "right", "effect": effect]
         return try encode(["schemaVersion": 1, "format": "tactile.trigger",
-                           "name": press == nil ? "Dial resistance" : "Material press", "effects": [dial]])
+                           "name": title ?? (press == nil ? "Dial resistance" : "Material press"), "effects": [dial]])
     }
 
     static func actuatorClip(_ bake: Bake) -> Data {
@@ -139,11 +140,13 @@ extension Engine {
 
     private static func writeLibrary(_ project: Project, count: Int, output: URL,
                                      item: (Int) throws -> (String, Data?)) throws {
-        let fm = FileManager.default
-        guard !fm.fileExists(atPath: output.path) else { throw StudioError("Choose a new library folder.") }
-        let staging = output.deletingLastPathComponent().appendingPathComponent(".hc-\(UUID().uuidString)")
-        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: staging) }
+        try stageLibrary(name: project.name, output: output) { staging in
+            try contactEntries(project, count: count, staging: staging, item: item)
+        }
+    }
+
+    private static func contactEntries(_ project: Project, count: Int, staging: URL,
+                                       item: (Int) throws -> (String, Data?)) throws -> [[String: Any]] {
         var entries: [[String: Any]] = []
         for index in 0..<count {
             var p = project
@@ -166,13 +169,28 @@ extension Engine {
         entries.append(["id": id, "kind": "trigger", "file": file,
                         "category": "mechanisms", "title": press ? "Material press" : "Two-stop dial", "tags": [id],
                         "summary": press ? "Static uncalibrated material resistance." : "Two resistance peaks across ten positions."])
-        try encode(["schemaVersion": 1, "format": "tactile.library", "name": project.name, "entries": entries])
+        return entries
+    }
+
+    static func stageLibrary(name: String, output: URL, write: (URL) throws -> [[String:Any]]) throws {
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: output.path) else { throw StudioError("Choose a new library folder.") }
+        let staging = output.deletingLastPathComponent().appendingPathComponent(".hc-\(UUID().uuidString)")
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: staging) }
+        let entries = try write(staging)
+        try Task.checkCancellation()
+        try encode(["schemaVersion": 1, "format": "tactile.library", "name": name, "entries": entries])
             .write(to: staging.appendingPathComponent("index.json"), options: .atomic)
+        try Task.checkCancellation()
         try fm.moveItem(at: staging, to: output)
     }
 
     public static func run(_ arguments: [String]) throws -> String {
         func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
+        if arguments.first == "bake", arguments.count >= 4, arguments[3] == "--profiles" {
+            return try profileCommand(arguments)
+        }
         if arguments.count == 3, arguments[0] == "states", arguments[1] == "--out",
            url(2).pathExtension == Studio.projectExtension {
             var project = Project()

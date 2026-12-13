@@ -31,6 +31,7 @@ struct Editor: View {
     @State private var output: URL?
     @State private var exporting = false
     @State private var batch = false
+    @State private var profiles = false
     @State private var busy = false
     private var space: ComposerSpace { ComposerSpace(rawValue: index) ?? .bench }
     private var project: Binding<Project> {
@@ -73,6 +74,7 @@ struct Editor: View {
                 Menu("Bake", systemImage: "square.and.arrow.up") {
                     Button("Bake Library…") { playing = false; batch = true }
                         .keyboardShortcut("e", modifiers: .command)
+                    Button("Bake Profiles…") { playing = false; profiles = true }
                     Divider()
                     Button("Editable Pattern…") { save("tactilepattern") }
                         .disabled(document.project.bench.states != nil)
@@ -88,6 +90,7 @@ struct Editor: View {
             if active, let i = event.object as? Int, ComposerSpace(rawValue: i) != nil { index = i }
         }
         .sheet(isPresented: $batch) { LibrarySheet(project: document.project) { output = $0 } }
+        .sheet(isPresented: $profiles) { ProfileSheet(project: document.project) { output = $0 } }
         .task(id: document.project) { await refresh(document.project) }
         .task(id: playing) { if playing { await play() } }
         .onChange(of: index) { playing = false }

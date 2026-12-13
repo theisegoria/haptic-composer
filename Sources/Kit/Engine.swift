@@ -132,14 +132,18 @@ struct Bake {
     let gains: [String: Double]
     var frames: Int { samples.count / 2 }
 
-    init(_ project: Project) throws {
+    init(_ project: Project, isolatedState: StateVoice? = nil) throws {
         for c in Engine.controls where !c.range.contains(project[c.key]) {
             throw StudioError("Out of range: \(c.title)")
         }
         let settings = project.bench
         try settings.validate()
         var source: Bench
-        if settings.singleEvent {
+        if isolatedState != nil {
+            guard settings.states != nil else { throw StudioError("Choose a state to sample.") }
+            // No contact input, implicit demo, impact ducking or one-shot voices.
+            source = Bench(schemaVersion: 1, events: [])
+        } else if settings.singleEvent {
             source = Bench(schemaVersion: 1, events: [Event(kind: settings.kind == "impact" ? .impact : .slide,
                 time: 0, materialA: settings.a, materialB: settings.b, speedMps: settings.speed)])
         } else {
@@ -150,7 +154,7 @@ struct Bake {
             library[material.id] = Material(stiffness: material.stiffness, loss: material.loss, grainMM: material.grainMM)
         }
         source.materials = library
-        try source.validate()
+        if isolatedState == nil { try source.validate() }
         let ordered = try source.events.map { try Recipe($0, source, project) }.sorted { $0.start < $1.start }
         recipes = ordered
         let contactEnd = ordered.map { $0.start + Int((Float($0.duration) * 3000).rounded()) }.max() ?? 0
@@ -158,7 +162,7 @@ struct Bake {
         let count = max(contactEnd, stateEnd)
         var director = hc_director()
         hc_init(&director, 789)
-        try settings.states?.start(&director, master: project["gain"])
+        try settings.states?.start(&director, master: project["gain"], only: isolatedState)
         gains = source.busGains ?? [:]
         for bus in Contact.allCases {
             _ = hc_gain(&director, bus.bus, Float(gains[bus.rawValue] ?? 1))
@@ -211,6 +215,9 @@ public enum Engine {
     public static let outputExtension = "tactilepattern"
     public static let help = """
       bake --rules <project.hapticrules> --events <file or folder> --library <new folder>
+      bake --rules <project.hapticrules> --profiles [--materials steel,wood] [--bpm 60,90,140]
+           [--breaths 12,18,30] [--proximity 25,50,100] [--seconds 4] --library <new folder>
+      Use none to omit a profile group. Proximity is an integer percent.
       render <project.hapticrules> --out <stereo.s8>
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--out <new.hapticrules>]

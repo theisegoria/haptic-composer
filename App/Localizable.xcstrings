@@ -1,6 +1,21 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Bake Profiles…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Bake Profiles…"}},"ja":{"stringUnit":{"state":"needs_review","value":"プロファイルを一括作成…"}}}},
+    "Bake Profiles": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Bake Profiles"}},"ja":{"stringUnit":{"state":"needs_review","value":"プロファイルを一括作成"}}}},
+    "Choose static trigger curves and independent state clips. Contact events are excluded.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose static trigger curves and independent state clips. Contact events are excluded."}},"ja":{"stringUnit":{"state":"needs_review","value":"静的なトリガーカーブと個別の状態クリップを選択します。接触イベントは含まれません。"}}}},
+    "Press materials": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Press materials"}},"ja":{"stringUnit":{"state":"needs_review","value":"押し込みの材質"}}}},
+    "Select All": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Select All"}},"ja":{"stringUnit":{"state":"needs_review","value":"すべて選択"}}}},
+    "Deselect All": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Deselect All"}},"ja":{"stringUnit":{"state":"needs_review","value":"すべて選択解除"}}}},
+    "Finite state clips": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Finite state clips"}},"ja":{"stringUnit":{"state":"needs_review","value":"固定長の状態クリップ"}}}},
+    "Separate whole numbers with commas. Clear a row to skip that voice.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Separate whole numbers with commas. Clear a row to skip that voice."}},"ja":{"stringUnit":{"state":"needs_review","value":"整数をコンマで区切ります。空欄にした行はスキップされます。"}}}},
+    "Heartbeat · bpm": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Heartbeat · bpm"}},"ja":{"stringUnit":{"state":"needs_review","value":"心拍数（回/分）"}}}},
+    "Breathing · per minute": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Breathing · per minute"}},"ja":{"stringUnit":{"state":"needs_review","value":"呼吸数（回/分）"}}}},
+    "Proximity · percent": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Proximity · percent"}},"ja":{"stringUnit":{"state":"needs_review","value":"近接度（%）"}}}},
+    "Uses current press and state settings, or their defaults. Clips do not loop.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Uses current press and state settings, or their defaults. Clips do not loop."}},"ja":{"stringUnit":{"state":"needs_review","value":"現在の押し込みと状態の設定、または初期値を使用します。クリップはループしません。"}}}},
+    "%lld triggers · %lld patterns": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%lld triggers · %lld patterns"}},"ja":{"stringUnit":{"state":"needs_review","value":"トリガー%lld件・パターン%lld件"}}}},
+    "Choose at least one profile.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose at least one profile."}},"ja":{"stringUnit":{"state":"needs_review","value":"プロファイルを1つ以上選択してください。"}}}},
+    "Remove duplicate profile values.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Remove duplicate profile values."}},"ja":{"stringUnit":{"state":"needs_review","value":"重複する値を削除してください。"}}}},
     "%lf %@": {
       "extractionState": "manual",
       "localizations": {

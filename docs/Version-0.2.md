@@ -28,6 +28,8 @@ Add a bounded host event ring, overflow counters and ducking to `Runtime/hc.c` b
 
 ### 0.2-P1-1 · Preview and bake
 
+**Source preview available.** The [profile batch](Profiles.md) exports isolated state clips at fixed parameters and static trigger curves per material. Equal requests reproduced all 24 sample files byte for byte. CTactile loaded each pattern and trigger offline. Physical calibration and dynamic yield playback remain open.
+
 Once both runtime paths work, add **Press** in Mechanisms for material, indenter, yield, force, compiled effect and residual. Add **States** in Bench for live scalars, waveforms and spectra. Extend `haptic-composer bake` with per-material `.tactiletrigger` profiles and fixed `.tactilepattern` samples including 60, 90 and 140 BPM. Use only validated format fields and label finite clips if looping is unavailable. Require byte-identical repeat bakes, file validation and working panels without the optional SDK. Report SDK checks and physical playback separately.
 
 ### 0.2-P2-1 · Human calibration

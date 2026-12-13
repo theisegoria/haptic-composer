@@ -16,6 +16,8 @@ Drag to orbit, use the zoom slider to inspect details, and double-click to reset
 
 ## Continuous haptic states
 
+Choose **Bake → Bake Profiles** for a [reproducible Tactile library](docs/Profiles.md) with one press curve per selected material and independent, finite heartbeat, breathing and proximity clips.
+
 Open [States.hapticrules](Examples/States.hapticrules) and scrub the bench to inspect the mixed actuator stream. The [state guide](docs/States.md) describes how heartbeat, breathing and proximity interact with impacts and how to bake a sampled library. A physical controller is optional for development. No hardware calibration has been performed.
 
 ## Material resistance preview

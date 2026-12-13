@@ -1,5 +1,7 @@
 import HapticRuntime
 
+enum StateVoice: String, Sendable { case heartbeat, breathing, proximity }
+
 /// A finite preview of a host-driven state mix. Levels are device control values.
 public struct StateMix: Codable, Sendable, Equatable {
     public var duration = 4.0
@@ -25,13 +27,16 @@ public struct StateMix: Codable, Sendable, Equatable {
               (0...1000).contains(duckMS) else { throw StudioError("Invalid state mix parameters.") }
     }
 
-    func start(_ director: inout hc_director, master: Double) throws {
+    func start(_ director: inout hc_director, master: Double, only: StateVoice? = nil) throws {
+        func strength(_ kind: StateVoice, _ value: Double) -> Float {
+            only == nil || only == kind ? Float(value) : 0
+        }
         guard hc_gain(&director, UInt32(HC_STATE), Float(gain * master)) == 1,
               hc_state_duck(&director, Float(duckDB), Float(duckMS)) == 1,
-              hc_director_post_state(&director, UInt32(HC_HEARTBEAT), Float(bpm), Float(heartbeat),
+              hc_director_post_state(&director, UInt32(HC_HEARTBEAT), Float(bpm), strength(.heartbeat,heartbeat),
                                      Float(irregularity), 0) == 1,
-              hc_director_post_state(&director, UInt32(HC_BREATH), Float(breaths), Float(depth), 0, 0) == 1,
-              hc_director_post_state(&director, UInt32(HC_PROXIMITY), Float(closeness), 1,
+              hc_director_post_state(&director, UInt32(HC_BREATH), Float(breaths), strength(.breathing,depth), 0, 0) == 1,
+              hc_director_post_state(&director, UInt32(HC_PROXIMITY), Float(closeness), strength(.proximity,1),
                                      0, Float(bearing)) == 1 else {
             throw StudioError("The state mix could not be queued.")
         }

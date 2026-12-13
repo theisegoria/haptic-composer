@@ -19,6 +19,7 @@
 		2940434EBB062EBAFFB5B4F5 /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4AAC6A16B1FA2CE80B44F98 /* StateTests.swift */; };
 		3069DC7C5AEEBFC6641C1453 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF5869E44467A818FCE3AAB /* Controls.swift */; };
 		329ABF89599B236EEC822AC3 /* Pattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D9A53871B6A3C6329257958 /* Pattern.swift */; };
+		352D70FE71A5B3136B03F7E0 /* PressSweep.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200EEC1F671273A1BFF3C2 /* PressSweep.swift */; };
 		362F5576E8FF8796ECA220D6 /* hc.c in Sources */ = {isa = PBXBuildFile; fileRef = 0C2B8324837ED4CA5E338554 /* hc.c */; };
 		3CF091F4DA07799163A7E4E3 /* BenchPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C548A56C82344A097D808C /* BenchPreview.swift */; };
 		428A55A4354C881024314E9D /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB9739B4C26D9D1BC009AE50 /* Editor.swift */; };
@@ -134,6 +135,7 @@
 		2AF1A5E1D9F2C31F9A52B897 /* HapticComposer.icon */ = {isa = PBXFileReference; path = HapticComposer.icon; sourceTree = "<group>"; };
 		2D87E660FC9BD0AA62DC4146 /* build_and_run.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = build_and_run.sh; sourceTree = "<group>"; };
 		33C6C7705F41FBA512885CBD /* PressEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PressEditor.swift; sourceTree = "<group>"; };
+		3467230EB297B3833DCADCDF /* check_press_host.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = check_press_host.sh; sourceTree = "<group>"; };
 		372EB3242241FC58C51969EB /* test_release_inputs.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test_release_inputs.sh; sourceTree = "<group>"; };
 		38DF0D76505A86C70322314B /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
 		3BA08AE94453B76287EE8A6A /* LinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkTests.swift; sourceTree = "<group>"; };
@@ -208,6 +210,7 @@
 		F04CE6129BCA65E67E3A0B5F /* StudioPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioPalette.swift; sourceTree = "<group>"; };
 		F284537D2C28E012213A4B3B /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		F6576A84ADA83CE49849CC71 /* HistoryTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryTimeline.swift; sourceTree = "<group>"; };
+		F8200EEC1F671273A1BFF3C2 /* PressSweep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PressSweep.swift; sourceTree = "<group>"; };
 		F941C10C9397F127707E2B15 /* STUDIOLINK.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = STUDIOLINK.md; sourceTree = "<group>"; };
 		FB9739B4C26D9D1BC009AE50 /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
 		FBA86D4FF51B48D36413987F /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
@@ -300,6 +303,7 @@
 				F6576A84ADA83CE49849CC71 /* HistoryTimeline.swift */,
 				5D9A53871B6A3C6329257958 /* Pattern.swift */,
 				B35EAC52A44A8918B52273B2 /* Press.swift */,
+				F8200EEC1F671273A1BFF3C2 /* PressSweep.swift */,
 				6F9C2A17FED77016C819BE41 /* Profiles.swift */,
 				A145CCCAF12753DCE0541982 /* States.swift */,
 				6AF272C32F5737CBBF502F56 /* Studio.swift */,
@@ -464,6 +468,7 @@
 				2D87E660FC9BD0AA62DC4146 /* build_and_run.sh */,
 				822FD1484D0EB463E18B7252 /* build_with_tactile.sh */,
 				885779C34A61F4E346EB4150 /* check_link.sh */,
+				3467230EB297B3833DCADCDF /* check_press_host.sh */,
 				ED586F9C8C5C06F844DA2083 /* release-files.txt */,
 				4E2826AB52BD0298583370AC /* release-payload.sh */,
 				4FC67B090799FCEA7FA9D3CB /* release-xcode.sh */,
@@ -636,6 +641,7 @@
 				FBE4F085B07BBD4755CDDF60 /* HistoryTimeline.swift in Sources */,
 				329ABF89599B236EEC822AC3 /* Pattern.swift in Sources */,
 				AB698B1E0A45EDD2BA59D57A /* Press.swift in Sources */,
+				352D70FE71A5B3136B03F7E0 /* PressSweep.swift in Sources */,
 				5A7CB2985A74282A6B5D99FF /* Profiles.swift in Sources */,
 				1C8CAB93386D766FE589D52C /* States.swift in Sources */,
 				55C1969C5920D0188D012F06 /* Studio.swift in Sources */,

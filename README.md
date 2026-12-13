@@ -26,7 +26,7 @@ Open [States.hapticrules](Examples/States.hapticrules) and scrub the bench to in
 
 ## Material resistance preview
 
-In Mechanisms, turn on **Material press** to inspect ten zones of contact force and resistance. The [press guide](docs/Press.md) covers the opt-in project upgrade, CLI report, static Tactile export and host-side break and hold behaviour. These settings have no hardware calibration yet.
+In Mechanisms, turn on **Material press** to inspect ten zones of contact force and resistance. Choose **Custom travel** for nonlinear depths and **Run offline sweep** to check the 1 kHz host response. The [press guide](docs/Press.md) covers the opt-in project upgrade, CLI report, static Tactile export and host-side break and hold behaviour. These settings have no hardware calibration yet.
 
 ## Xcode
 

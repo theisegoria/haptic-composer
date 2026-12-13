@@ -90,7 +90,12 @@ public struct Workbench: Codable, Sendable, Equatable {
     }
 
     public static func presets(from data: Data) throws -> [SurfacePreset] {
-        let rows = try JSONDecoder().decode([SurfacePreset].self, from: data)
+        let rows: [SurfacePreset]
+        do { rows = try JSONDecoder().decode([SurfacePreset].self,from:data) }
+        catch DecodingError.keyNotFound(let key,let context) {
+            let line = (context.codingPath.last?.intValue ?? 0)+1
+            throw StudioError("Material \(line) is missing \(key.stringValue).")
+        }
         guard !rows.isEmpty, Set(rows.map(\.id)).count == rows.count else {
             throw StudioError("Provide a nonempty JSON list with unique material IDs.")
         }

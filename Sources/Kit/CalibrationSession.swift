@@ -30,6 +30,7 @@ public struct CalibrationSession: Sendable {
         let createdAt, completedAt: Date
         let materialID: String
         let radiusM, depthPerZoneM, bpm: Double
+        let depthTableM: [Double]?
         let repetitions: Int
         let seed: UInt32
         let sessionID: UUID
@@ -220,9 +221,9 @@ public struct CalibrationSession: Sendable {
         try checkCursor()
         let rows = try results()
         guard let date = answers.last?.date else { throw StudioError("No completed comparisons.") }
-        let report = Report(schemaVersion:1,mode:plan.mode,controllerModel:plan.controllerModel,
+        let report = Report(schemaVersion:plan.schemaVersion,mode:plan.mode,controllerModel:plan.controllerModel,
             createdAt:plan.createdAt,completedAt:date,materialID:plan.material.id,radiusM:plan.radiusM,
-            depthPerZoneM:plan.depthPerZoneM,bpm:plan.bpm,repetitions:plan.repetitions,seed:plan.seed,
+            depthPerZoneM:plan.depthPerZoneM,bpm:plan.bpm,depthTableM:plan.depthTableM,repetitions:plan.repetitions,seed:plan.seed,
             sessionID:plan.sessionID,results:rows)
         var files = ["results.json":try Self.encode(report)]
         for result in rows {

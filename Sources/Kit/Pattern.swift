@@ -199,7 +199,7 @@ extension Engine {
             try project.encoded().write(to: url(2), options: .withoutOverwriting)
             return arguments[2]
         }
-        if arguments.first == "press", arguments.count >= 2, arguments.count.isMultiple(of: 2) {
+        if ["press","press-sweep"].contains(arguments.first ?? ""), arguments.count >= 2, arguments.count.isMultiple(of: 2) {
             var project = try Project.read(Data(contentsOf: url(1)))
             let bench = project.bench
             var press = bench.press ?? PressAction(material: bench.b)
@@ -209,6 +209,23 @@ extension Engine {
                 guard seen.insert(arguments[i]).inserted else { throw StudioError(help) }
                 switch arguments[i] {
                 case "--material": press.material = arguments[i + 1]
+                case "--depths-um":
+                    guard !seen.contains("--step-um") else { throw StudioError(help) }
+                    let values = arguments[i+1].split(separator:",",omittingEmptySubsequences:false)
+                    guard values.count==10 else { throw StudioError("Expected ten comma-separated depths in micrometres.") }
+                    press.depthTableM = try values.map {
+                        guard let d = Double($0),d.isFinite else { throw StudioError("Invalid depth in micrometres.") }
+                        return d/1e6
+                    }
+                case "--step-um":
+                    guard !seen.contains("--depths-um"), let step = Double(arguments[i+1]) else { throw StudioError(help) }
+                    press.travelToDepthM = step/1e6
+                case "--yield-n":
+                    guard let force = Double(arguments[i+1]),force.isFinite,force>=0 else { throw StudioError(help) }
+                    press.yieldForceN = force==0 ? nil:force
+                case "--on-yield":
+                    guard let policy = PressAction.Response(rawValue:arguments[i+1]) else { throw StudioError(help) }
+                    press.onYield = policy
                 case "--out": output = url(i + 1)
                 default: throw StudioError(help)
                 }
@@ -216,6 +233,10 @@ extension Engine {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let report = try press.compile(bench.materials)
+            if arguments[0]=="press-sweep" {
+                guard output == nil else { throw StudioError(help) }
+                return String(decoding:try encoder.encode(press.sweep(bench.materials)),as:UTF8.self)
+            }
             if let output {
                 guard output.pathExtension == Studio.projectExtension else { throw StudioError(help) }
                 project.bench.press = press

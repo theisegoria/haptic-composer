@@ -39,6 +39,7 @@ public struct CalibrationPlan: Codable, Sendable, Equatable {
     public let repetitions: Int
     public let material: SurfacePreset
     public let radiusM, depthPerZoneM, bpm: Double
+    public let depthTableM: [Double]?
     let sessionID: UUID
 
     public init(project: Project, material id: String? = nil, mode: Mode = .rehearsal,
@@ -50,7 +51,8 @@ public struct CalibrationPlan: Codable, Sendable, Equatable {
             throw StudioError("Choose a known material.")
         }
         let press = b.press ?? PressAction(material:name)
-        schemaVersion = 1
+        depthTableM = press.depthTableM
+        schemaVersion = depthTableM == nil ? 1:2
         sessionID = UUID()
         self.mode = mode
         controllerModel = model?.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -65,7 +67,8 @@ public struct CalibrationPlan: Codable, Sendable, Equatable {
     }
 
     func validate() throws {
-        guard schemaVersion == 1, [2,4,6,8].contains(repetitions), (30...220).contains(bpm),
+        guard schemaVersion == (depthTableM == nil ? 1:2),
+              depthTableM.map({ ($0.last ?? 0)/9 == depthPerZoneM }) ?? true, [2,4,6,8].contains(repetitions), (30...220).contains(bpm),
               createdAt.timeIntervalSince1970 > 0, createdAt.timeIntervalSinceNow <= 60 else {
             throw StudioError("Invalid calibration plan. Use two, four, six or eight pairs per comparison.")
         }
@@ -118,6 +121,7 @@ public struct CalibrationPlan: Codable, Sendable, Equatable {
         var p = PressAction(material:material.id)
         p.indenterRadiusM = radiusM
         p.travelToDepthM = depthPerZoneM
+        if let depthTableM { p.depthTableM = depthTableM }
         p.calibrationForceN = scale
         return p
     }
@@ -163,8 +167,8 @@ public struct CalibrationPlan: Codable, Sendable, Equatable {
             let curve = try press(try forceValues().1).compile([material])
             let strengths = curve.map { UInt8($0.strength) }
             let peak = curve[9].forceN
-            _ = hc_press_update(&state,0,0.1,strengths,peak,peak/2,1,50)
-            let event = hc_press_update(&state,100,0.8,strengths,peak,peak/2,1,50)
+            _ = hc_press_update(&state,0,0,strengths,peak,peak/2,1,50)
+            let event = hc_press_update(&state,100,1,strengths,peak,peak/2,1,50)
             guard event & Int32(HC_PRESS_CLICK) != 0, hc_fire_yield_click(&d,Float(choice)) == 1 else {
                 throw StudioError("The yield trial did not produce a click.")
             }

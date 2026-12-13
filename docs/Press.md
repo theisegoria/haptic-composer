@@ -11,12 +11,32 @@ A project with a material press uses the existing JSON document identifier and i
 | `kind` | The string `press` |
 | `material` | Existing surface ID with modulus in GPa and a Poisson ratio |
 | `indenterRadiusM` | Effective radius in metres |
-| `travelToDepthM` | Indentation in metres per zone, starting at zero in zone 0 |
+| `travelToDepthM` | One step in metres or a ten-element array of absolute depths in metres |
 | `calibrationForceN` | Force that maps to strength 8 |
 | `yieldForceN` | Optional force threshold in newtons |
 | `onYield` | `break` or `hold` |
 
 Use `haptic-composer press Examples/Sample.hapticrules --material wood` to inspect a stock preview, or `haptic-composer press path/to/edited.hapticrules` for the saved settings. The `trigger` command and library export write the static ten-zone strengths as a schema 1 Tactile effect. The exported static effect cannot by itself simulate a changing press.
+
+## Nonlinear travel
+
+Enable **Custom travel** in Mechanisms. Use **Ease in** to make the early zones shallower or **Even steps** to distribute the existing end depth uniformly. Edit each depth in micrometres. Adjacent depths can be equal. The editor clamps edits to the neighbouring range. Disabling the table keeps the end depth and uses its average step. Use **Run offline sweep** to see the curve, yield and release times for a simulated press.
+
+A table starts at exactly zero, never decreases and ends between 9 nm and 90 mm. Malformed tables are rejected. Values interpolate linearly in depth between zone centres, before the force calculation. Projects with a scalar step keep their original bytes. Table projects use the v2 press key with an array value. Earlier readers expecting a number reject these documents. Save a linear copy to exchange with those versions.
+
+```sh
+cli=.build/release/haptic-composer
+mkdir -p build
+out=$(mktemp -d "$PWD/build/press.XXXXXXXX")
+"$cli" press Examples/Press.hapticrules --material wood \
+  --depths-um 0,2,7,16,29,49,75,106,141,180 --yield-n 450 --on-yield break \
+  --out "$out/Curve.hapticrules"
+"$cli" press-sweep "$out/Curve.hapticrules"
+"$cli" press-sweep "$out/Curve.hapticrules" --on-yield hold
+"$cli" press "$out/Curve.hapticrules" --step-um 20 --yield-n 0 --out "$out/Linear.hapticrules"
+```
+
+The sweep runs a 1 kHz control loop with one second of travel, 100 ms fully pressed, one second of release and 100 ms at rest. It advances the 3 kHz actuator engine in memory and uses an accepting mock transport. The sample reports the curve at 1 ms. It crosses 450 N at 558 ms and requests off at 559 ms. Hold keeps resistance capped and releases at 2,100 ms. The reported forces are uncapped predictions from the material model.
 
 ## Host processing
 
@@ -27,6 +47,14 @@ With indentation d and radius R, the rigid sphere approximation uses F = 4 E √
 Initialise one zeroed `hc_press_state` per contact. Call `hc_press_update` with monotonic milliseconds, a normalised position, a ten-byte strength array, the zone-nine force and a yield policy. Pass zero force threshold to disable yielding. Poll until the off state is delivered. The host consumes returned flags and submits any controller reports through its own adapter. Identical reports are coalesced. A 50 ms minimum interval is an initial offline setting. Respect the device's actual limit if longer.
 
 A breaking press emits fracture and detent flags once, then requests off on the next eligible update. Release rearms it. A held press caps the force at yield without emitting a break. The C state machine uses caller-owned storage and does no device I/O. Real controller calibration and transport timing remain open.
+
+## Delivering reports
+
+For the integrated path, zero one `hc_press_host` per trigger and initialise a director. Call `hc_press_dispatch` on the director’s owner thread. Pass the raw force at the final depth and the already compiled ten strengths. Supply the metre table or NULL for a linear step. A synchronous callback receives a ten-byte curve, or NULL for off. Copy the curve before returning. Return 1 only after accepting the report. A failed attempt returns `HC_PRESS_BUSY` and consumes the minimum interval. An undelivered release is retained and takes priority over a new press. Continue polling even at zero travel until the host reports inactive with no pending off.
+
+Dispatch schedules one fracture and one detent internally at break. Avoid firing the flags a second time. The legacy `hc_press_update` entry point still leaves voice scheduling to the caller. The adapter has no device discovery or transport implementation. A host must supply its own nonblocking sender and device-specific interval.
+
+Run `./script/check_press_host.sh` for the standalone C99 mock. It exercises 100 presses in each mode at 1 kHz, rejects every seventh submission starting with the first and checks the 50 ms interval after rejections too. Both modes delivered 100 curves and 100 releases after 34 busy reports. Break emitted 100 fracture and click pairs. Hold emitted none. The script checks the compiled object for direct allocation, lock and I/O imports. This check does not cover host callbacks or transitive system library internals. The Swift reference test compares 1,000 intermediate forces to a separate power calculation.
 
 ## Compare settings
 

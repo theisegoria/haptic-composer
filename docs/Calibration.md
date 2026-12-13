@@ -51,7 +51,7 @@ Heartbeat trials use the project's BPM or 90, strength 0.6, state gain 0.7, seco
 
 ## Session and result format
 
-A session folder contains `plan.json` schema 1 with the UTC start time, mode, optional self-reported model, session ID, seed, repetitions, material, indenter settings and BPM. Each shuffled block presents all four comparisons once. Each comparison independently shuffles equal numbers of low-first and high-first trials. Allowed repetitions are 2, 4, 6 or 8. The plan and answer files are local records. Keep them private while administering the comparison. Anyone inspecting the files or seed can infer the order.
+Linear travel keeps `plan.json` schema 1. Custom travel uses schema 2 for the plan and result. It stores all ten metre depths in `depthTableM` and retains the average step in `depthPerZoneM`. A session folder contains the plan with the UTC start time, mode, optional self-reported model, session ID, seed, repetitions, material, indenter settings and BPM. Each shuffled block presents all four comparisons once. Each comparison independently shuffles equal numbers of low-first and high-first trials. Allowed repetitions are 2, 4, 6 or 8. The plan and answer files are local records. Keep them private while administering the comparison. Anyone inspecting the files or seed can infer the order.
 
 Each `pair-NN` folder contains only `A` and `B` with the same extension. Each `answer-NN.json` records its UTC time, mode, index, choice, confirmation and hashes of the plan and pair. Reopening checks the plan digest, regenerates every pair and rejects changed files, missing trials and inconsistent confirmations. Checksums detect accidental changes and provide no identity or authenticity guarantee. Keep a session folder intact when moving it.
 

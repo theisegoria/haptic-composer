@@ -70,6 +70,25 @@ typedef struct {
 int hc_press_update(hc_press_state *state, uint64_t now_ms, double position,
                     const uint8_t strengths[10], double end_force_n, double yield_n,
                     int break_on_yield, uint32_t interval_ms);
+/* Table depths in metres must have ten nondecreasing entries, starting at
+   zero and ending above zero. NULL selects the original linear mapping.
+   Returns force as a fraction of the zone-nine force, or -1 on error. */
+double hc_press_fraction(double position, const double depths_m[10]);
+
+/* One zero-initialized host per trigger. The callback receives the desired
+   ten strengths for HC_PRESS_CURVE or NULL for HC_PRESS_OFF. Return 1 only
+   after accepting the report. A rejection consumes a rate-limit slot but
+   does not commit the report. Keep polling to deliver a pending release. */
+typedef int (*hc_press_submit)(void *context, uint64_t now_ms, const uint8_t *curve);
+enum { HC_PRESS_BUSY = 16 };
+typedef struct {
+    hc_press_state state;
+    uint64_t attempts, accepted, rejected, clicks, fractures;
+} hc_press_host;
+int hc_press_dispatch(hc_press_host *host, hc_director *director, uint64_t now_ms,
+                      double position, const double depths_m[10], const uint8_t strengths[10],
+                      double end_force_n, double yield_n, int break_on_yield,
+                      uint32_t interval_ms, hc_press_submit submit, void *context);
 #ifdef __cplusplus
 }
 #endif

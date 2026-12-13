@@ -220,7 +220,10 @@ public enum Engine {
       Use none to omit a profile group. Proximity is an integer percent.
       render <project.hapticrules> --out <stereo.s8>
       trigger <project.hapticrules> --out <dial.tactiletrigger>
-      press <project.hapticrules> [--material <id>] [--out <new.hapticrules>]
+      press <project.hapticrules> [--material <id>] [--step-um <value> | --depths-um <ten comma-separated values>]
+           [--yield-n <force or 0 to disable>] [--on-yield break|hold] [--out <new.hapticrules>]
+      press-sweep <project.hapticrules> [same press options except --out]
+      The sweep uses an offline 1 kHz host with no controller connection.
       states --out <new.hapticrules>
       calibrate start <project.hapticrules> [--material <id>] [--seed <u32>] [--repetitions 2|4|6|8]
            [--operator --model <controller>] --out <new session folder>

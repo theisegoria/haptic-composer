@@ -44,7 +44,12 @@ public struct Project: Codable, Sendable, Equatable {
     }
 
     public static func read(_ data: Data) throws -> Project {
-        let project = try JSONDecoder().decode(Self.self, from: data)
+        let project: Self
+        do { project = try JSONDecoder().decode(Self.self,from:data) }
+        catch DecodingError.keyNotFound(let key,let context) {
+            let field = (context.codingPath.map(\.stringValue)+[key.stringValue]).joined(separator:".")
+            throw StudioError("Missing project field: \(field).")
+        }
         let expectedVersion = project.workbench?.press == nil && project.workbench?.states == nil ? 1 : 2
         guard project.format == Studio.identifier, project.version == expectedVersion else {
             throw StudioError("This file is for another tool or project version.")

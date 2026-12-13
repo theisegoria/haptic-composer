@@ -1,6 +1,15 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Custom travel": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Custom travel"}},"ja":{"stringUnit":{"state":"needs_review","value":"トリガーの移動量を調整"}}}},
+    "Even steps": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Even steps"}},"ja":{"stringUnit":{"state":"needs_review","value":"等間隔"}}}},
+    "Ease in": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Ease in"}},"ja":{"stringUnit":{"state":"needs_review","value":"イーズイン"}}}},
+    "Zone depth in µm": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Zone depth in µm"}},"ja":{"stringUnit":{"state":"needs_review","value":"各ゾーンの押し込み量（µm）"}}}},
+    "Depth stays between neighbouring zones. Zone zero is always at rest.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Depth stays between neighbouring zones. Zone zero is always at rest."}},"ja":{"stringUnit":{"state":"needs_review","value":"深さは隣り合うゾーンの範囲内に制限されます。ゾーン0は常に押していない状態です。"}}}},
+    "Run offline sweep": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Run offline sweep"}},"ja":{"stringUnit":{"state":"needs_review","value":"オフラインで全域をテスト"}}}},
+    "Reports": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Reports"}},"ja":{"stringUnit":{"state":"needs_review","value":"送信件数"}}}},
+    "Yield clicks": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Yield clicks"}},"ja":{"stringUnit":{"state":"needs_review","value":"降伏時のクリック数"}}}},
+    "Released": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Released"}},"ja":{"stringUnit":{"state":"needs_review","value":"解除済み"}}}},
     "Paired Calibration…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Paired Calibration…"}},"ja":{"stringUnit":{"state":"needs_review","value":"ペア比較による調整…"}}}},
     "Paired Calibration": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Paired Calibration"}},"ja":{"stringUnit":{"state":"needs_review","value":"ペア比較による調整"}}}},
     "Compare two alternatives at a time. This sheet writes local files and never starts a controller.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Compare two alternatives at a time. This sheet writes local files and never starts a controller."}},"ja":{"stringUnit":{"state":"needs_review","value":"2つの設定を比較します。ファイルはローカルに保存され、コントローラは作動しません。"}}}},

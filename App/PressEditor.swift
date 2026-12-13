@@ -9,12 +9,63 @@ struct PressSettings: View {
         Binding(get: { action[keyPath: path] * factor }, set: { action[keyPath: path] = $0 / factor })
     }
 
+    private func depth(_ index: Int) -> Binding<Double> {
+        Binding(get: { action.depthsM[index]*1e6 }, set: { value in
+            guard value.isFinite else { return }
+            var depths = action.depthsM
+            let low = max(depths[index-1],index == 9 ? 9e-9 : 0)
+            let high = index<9 ? depths[index+1]:0.09
+            depths[index] = min(high,max(low,value/1e6))
+            action.depthTableM = depths
+        })
+    }
+
+    private func shape(_ quadratic: Bool) {
+        let end = action.depthsM[9]
+        action.depthTableM = (0..<10).map { i in
+            let t = Double(i)/9
+            return end*(quadratic ? t*t:t)
+        }
+    }
+
     var body: some View {
         Picker("Material", selection: $action.material) {
             ForEach(materials) { item in Text(verbatim: item.displayName).tag(item.id) }
         }
         ParameterRow(label: "Contact radius", value: scaled(\.indenterRadiusM, by: 1000), range: 0.2...30, unit: "mm")
-        ParameterRow(label: "Depth per zone", value: scaled(\.travelToDepthM, by: 1e6), range: 0.1...100, unit: "µm")
+        Toggle("Custom travel",isOn:Binding(get:{ action.depthTableM != nil },set:{ enabled in
+            if enabled { action.depthTableM = action.depthsM }
+            else { action.depthTableM = nil }
+        }))
+        if action.depthTableM != nil {
+            HStack {
+                Button("Even steps") { shape(false) }
+                Button("Ease in") { shape(true) }
+            }.controlSize(.small)
+            Text("Zone depth in µm").font(.caption.bold())
+            Grid(alignment:.trailing,horizontalSpacing:10,verticalSpacing:5) {
+                ForEach(0..<5,id:\.self) { row in
+                    GridRow {
+                        ForEach([2*row,2*row+1],id:\.self) { i in
+                            HStack(spacing:4) {
+                                Text(verbatim:String(i)).foregroundStyle(.secondary)
+                                if i == 0 { Text(verbatim:"0").frame(maxWidth:.infinity,alignment:.trailing) }
+                                else {
+                                    TextField("Zone \(i)",value:depth(i),format:.number.precision(.fractionLength(0...3)))
+                                        .labelsHidden().multilineTextAlignment(.trailing)
+                                        .textFieldStyle(.roundedBorder)
+                                }
+                            }
+                        }
+                    }
+                }
+            }.monospacedDigit()
+            Text("Depth stays between neighbouring zones. Zone zero is always at rest.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+        } else {
+            ParameterRow(label:"Depth per zone",value:scaled(\.travelToDepthM,by:1e6),
+                         range:min(0.1,action.travelToDepthM*1e6)...max(100,action.travelToDepthM*1e6),unit:"µm")
+        }
         ParameterRow(label: "Full resistance", value: $action.calibrationForceN, range: 1...10000, unit: "N")
         Toggle("Yield threshold", isOn: Binding(get: { action.yieldForceN != nil }, set: { enabled in
             action.yieldForceN = enabled ? action.calibrationForceN / 2 : nil
@@ -34,10 +85,12 @@ struct PressEditor: View {
     let action: PressAction
     let materials: [SurfacePreset]
     @State private var position = 0.5
+    @State private var trace: PressSweep?
+    @State private var issue: String?
 
     var body: some View {
         if let zones = try? action.compile(materials), let end = zones.last {
-            let force = end.forceN * position * sqrt(position)
+            let force = end.forceN * action.forceFraction(at:position)
             let crossed = force > (action.yieldForceN ?? .infinity)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Material press").font(.title2.bold())
@@ -66,7 +119,29 @@ struct PressEditor: View {
                     TableColumn("Residual") { Text($0.residual, format: .number.precision(.fractionLength(3))) }
                 }.monospacedDigit()
                 Text("Residual · compiled minus requested strength").font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button("Run offline sweep") {
+                        do {
+                            trace = try action.sweep(materials)
+                            issue = nil
+                        } catch { issue = error.localizedDescription }
+                    }
+                    if let trace {
+                        Text("Reports").foregroundStyle(.secondary)
+                        Text(verbatim:String(trace.reports))
+                        Text("Yield clicks").foregroundStyle(.secondary)
+                        Text(verbatim:String(trace.clicks))
+                        if trace.finalOff { Label("Released",systemImage:"checkmark.circle").foregroundStyle(.green) }
+                    }
+                }.monospacedDigit().controlSize(.small)
+                if let trace {
+                    Text(verbatim:trace.events.map { "\($0.milliseconds) ms · \($0.action)" }.joined(separator:"    "))
+                        .font(.caption.monospacedDigit()).textSelection(.enabled)
+                }
+                if let issue { Text(verbatim:issue).foregroundStyle(.orange) }
             }.padding(20)
+            .onChange(of:action) { trace = nil; issue = nil }
+            .onChange(of:materials) { trace = nil; issue = nil }
         } else {
             ContentUnavailableView("Invalid press settings", systemImage: "exclamationmark.triangle")
         }

@@ -2,7 +2,25 @@
 #include <math.h>
 #include <string.h>
 
-int hc_press_update(hc_press_state *s, uint64_t now, double position,
+static double depth_fraction(double position, const double *depths) {
+    if (!(position >= 0 && position <= 1)) return -1;
+    if (!depths) return position;
+    if (depths[0] != 0 || !(depths[9] > 0 && depths[9] <= .09)) return -1;
+    for (int i=1; i<10; ++i)
+        if (!(depths[i] >= depths[i-1]) || !isfinite(depths[i])) return -1;
+    double x = position*9.;
+    int zone = (int)x;
+    if (zone == 9) return 1.;
+    double d = depths[zone]+(depths[zone+1]-depths[zone])*(x-zone);
+    return d/depths[9];
+}
+
+double hc_press_fraction(double position, const double depths[10]) {
+    const double fraction = depth_fraction(position, depths);
+    return fraction < 0 ? -1 : fraction * sqrt(fraction);
+}
+
+static int press_event(hc_press_state *s, uint64_t now, double position, double depth,
                     const uint8_t zones[10], double end_force, double yield_force,
                     int break_on_yield, uint32_t interval_ms) {
     if (!s || !zones || now < s->last_update_ms || !interval_ms ||
@@ -11,8 +29,8 @@ int hc_press_update(hc_press_state *s, uint64_t now, double position,
     for (int i = 0; i < 10; ++i) if (zones[i] < 1 || zones[i] > 8) return -1;
     s->last_update_ms = now;
     if (position == 0) s->broken = 0;
-    if (break_on_yield && yield_force > 0 && !s->broken &&
-        end_force * position * sqrt(position) > yield_force) {
+    if (break_on_yield && yield_force > 0 && !s->broken && !s->pending_off &&
+        end_force * depth * sqrt(depth) > yield_force) {
         s->broken = 1;
         s->pending_off = 1;
         return HC_PRESS_CRACK | HC_PRESS_CLICK;
@@ -30,6 +48,46 @@ int hc_press_update(hc_press_state *s, uint64_t now, double position,
     s->active = s->reported = 1;
     s->last_report_ms = now;
     return HC_PRESS_CURVE;
+}
+
+int hc_press_update(hc_press_state *s, uint64_t now, double position,
+                    const uint8_t zones[10], double end_force, double yield_force,
+                    int break_on_yield, uint32_t interval_ms) {
+    return press_event(s,now,position,position,zones,end_force,yield_force,break_on_yield,interval_ms);
+}
+
+int hc_press_dispatch(hc_press_host *host, hc_director *director, uint64_t now,
+                      double position, const double depths[10], const uint8_t zones[10],
+                      double end_force, double yield_force, int breaks, uint32_t interval,
+                      hc_press_submit submit, void *context) {
+    if (!host || !director || !submit || (breaks!=0 && breaks!=1)) return -1;
+    double depth = depth_fraction(position,depths);
+    if (depth<0) return -1;
+    hc_press_state next=host->state;
+    int flags=press_event(&next,now,position,depth,zones,end_force,yield_force,breaks,interval);
+    if (flags<0) return -1;
+    if (flags & (HC_PRESS_CURVE | HC_PRESS_OFF)) {
+        ++host->attempts;
+        if (submit(context,now,(flags&HC_PRESS_OFF)?NULL:next.current)!=1) {
+            ++host->rejected;
+            next.active=host->state.active;
+            if (flags&HC_PRESS_OFF) next.pending_off=1;
+            memcpy(next.current,host->state.current,10);
+            host->state=next;
+            return HC_PRESS_BUSY;
+        }
+        ++host->accepted;
+    }
+    host->state=next;
+    if (flags & HC_PRESS_CRACK) {
+        hc_fire(director,HC_FRACTURE,145.f,.022f,.6f,0,.085f,225.f);
+        ++host->fractures;
+    }
+    if (flags & HC_PRESS_CLICK) {
+        hc_fire_yield_click(director,.45f);
+        ++host->clicks;
+    }
+    return flags;
 }
 
 static float uniform(uint32_t *state) {

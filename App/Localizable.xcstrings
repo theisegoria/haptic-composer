@@ -1,6 +1,35 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Right trigger test": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Right trigger test"}},"ja":{"stringUnit":{"state":"needs_review","value":"右トリガーのテスト"}}}},
+    "Release R2 before starting. Squeeze and release during the 12-second test. Stop at any time. Only resistance is sent.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Release R2 before starting. Squeeze and release during the 12-second test. Stop at any time. Only resistance is sent."}},"ja":{"stringUnit":{"state":"needs_review","value":"開始前に R2 を放してください。12 秒間のテスト中に押して放します。いつでも停止できます。送信するのは抵抗のみです。"}}}},
+    "No compatible DualSense connected.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"No compatible DualSense connected."}},"ja":{"stringUnit":{"state":"needs_review","value":"対応する DualSense が接続されていません。"}}}},
+    "Controller": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Controller"}},"ja":{"stringUnit":{"state":"needs_review","value":"コントローラ"}}}},
+    "Choose a controller": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose a controller"}},"ja":{"stringUnit":{"state":"needs_review","value":"コントローラを選択"}}}},
+    "Refresh": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Refresh"}},"ja":{"stringUnit":{"state":"needs_review","value":"更新"}}}},
+    "Resistance gain": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Resistance gain"}},"ja":{"stringUnit":{"state":"needs_review","value":"抵抗の倍率"}}}},
+    "R2 travel": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"R2 travel"}},"ja":{"stringUnit":{"state":"needs_review","value":"R2 の押し込み量"}}}},
+    "Profile requests": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Profile requests"}},"ja":{"stringUnit":{"state":"needs_review","value":"プロファイルの要求"}}}},
+    "Yield events": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Yield events"}},"ja":{"stringUnit":{"state":"needs_review","value":"降伏イベント"}}}},
+    "Feedback mode observed": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Feedback mode observed"}},"ja":{"stringUnit":{"state":"needs_review","value":"フィードバックモードを確認"}}}},
+    "Feedback mode not observed": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Feedback mode not observed"}},"ja":{"stringUnit":{"state":"needs_review","value":"フィードバックモードは未確認"}}}},
+    "Reset requested. Check that the trigger released.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Reset requested. Check that the trigger released."}},"ja":{"stringUnit":{"state":"needs_review","value":"リセットを要求しました。トリガーが解除されたか確認してください。"}}}},
+    "Test duration": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Test duration"}},"ja":{"stringUnit":{"state":"needs_review","value":"テスト時間"}}}},
+    "Feedback mode is reported by the controller. It does not measure force or confirm how the effect feels.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Feedback mode is reported by the controller. It does not measure force or confirm how the effect feels."}},"ja":{"stringUnit":{"state":"needs_review","value":"コントローラがフィードバックモードを報告します。力の測定や触感の確認は行いません。"}}}},
+    "Stop test": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Stop test"}},"ja":{"stringUnit":{"state":"needs_review","value":"テストを停止"}}}},
+    "Done": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Done"}},"ja":{"stringUnit":{"state":"needs_review","value":"完了"}}}},
+    "Save test report…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Save test report…"}},"ja":{"stringUnit":{"state":"needs_review","value":"テストレポートを保存…"}}}},
+    "Start 12-second test": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Start 12-second test"}},"ja":{"stringUnit":{"state":"needs_review","value":"12 秒間のテストを開始"}}}},
+    "Test stopped": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Test stopped"}},"ja":{"stringUnit":{"state":"needs_review","value":"テストを停止しました"}}}},
+    "Test finished": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Test finished"}},"ja":{"stringUnit":{"state":"needs_review","value":"テストを終了しました"}}}},
+    "Stopped when the window became inactive": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Stopped when the window became inactive"}},"ja":{"stringUnit":{"state":"needs_review","value":"ウインドウが非アクティブになったため停止しました"}}}},
+    "Controller disconnected": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Controller disconnected"}},"ja":{"stringUnit":{"state":"needs_review","value":"コントローラの接続が解除されました"}}}},
+    "Stopped after a gap in input sampling": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Stopped after a gap in input sampling"}},"ja":{"stringUnit":{"state":"needs_review","value":"入力サンプリングが途切れたため停止しました"}}}},
+    "Stopped after invalid controller input": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Stopped after invalid controller input"}},"ja":{"stringUnit":{"state":"needs_review","value":"コントローラの入力が無効なため停止しました"}}}},
+    "Stopped because the press settings changed": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Stopped because the press settings changed"}},"ja":{"stringUnit":{"state":"needs_review","value":"押し込み設定が変更されたため停止しました"}}}},
+    "Test resistance…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Test resistance…"}},"ja":{"stringUnit":{"state":"needs_review","value":"抵抗をテスト…"}}}},
+    "Editing stays offline. Use Test resistance to try the right trigger.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Editing stays offline. Use Test resistance to try the right trigger."}},"ja":{"stringUnit":{"state":"needs_review","value":"編集中はオフラインです。「抵抗をテスト」で右トリガーを試せます。"}}}},
+    "Stop the current controller test first.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Stop the current controller test first."}},"ja":{"stringUnit":{"state":"needs_review","value":"先に実行中のコントローラテストを停止してください。"}}}},
     "Custom travel": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Custom travel"}},"ja":{"stringUnit":{"state":"needs_review","value":"トリガーの移動量を調整"}}}},
     "Even steps": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Even steps"}},"ja":{"stringUnit":{"state":"needs_review","value":"等間隔"}}}},
     "Ease in": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Ease in"}},"ja":{"stringUnit":{"state":"needs_review","value":"イーズイン"}}}},
@@ -3211,23 +3240,6 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "保持"
-          }
-        }
-      }
-    },
-    "Preview only. No controller reports are sent.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preview only. No controller reports are sent."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "プレビュー専用です。コントローラへの送信は行いません。"
           }
         }
       }

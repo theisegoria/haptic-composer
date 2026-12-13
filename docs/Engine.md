@@ -2,7 +2,7 @@
 
 Drop a metal ball on wood, let it roll, then change the surface to cork. The bench shows how the impact frequency, decay and actuator levels respond. Import [ContactBench.json](../Examples/ContactBench.json) in the app to try all five contact types. Scrub the timeline to inspect the left and right peak envelopes, a short-time spectrum or the ten dial zones.
 
-The standard build works offline. An [optional CTactile build](#optional-controller-playback) adds a separate action for physical testing. All material properties and response defaults are starting points. A successful render establishes file compatibility. Controller feel and end-to-end latency still need hardware testing.
+The standard editor works offline and includes an explicit [R2 resistance test](Press.md#test-right-trigger-resistance) through Apple Game Controller. An [optional CTactile build](#optional-controller-playback) adds a separate action for physical testing. All material properties and response defaults are starting points. A successful render establishes file compatibility. Controller feel and end-to-end latency still need hardware testing.
 
 Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Bake** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The standard Play control always runs the visual preview, including in controller-enabled builds.
 

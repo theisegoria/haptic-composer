@@ -28,6 +28,8 @@ Open [States.hapticrules](Examples/States.hapticrules) and scrub the bench to in
 
 In Mechanisms, turn on **Material press** to inspect ten zones of contact force and resistance. Choose **Custom travel** for nonlinear depths and **Run offline sweep** to check the 1 kHz host response. The [press guide](docs/Press.md) covers the opt-in project upgrade, CLI report, static Tactile export and host-side break and hold behaviour. These settings have no hardware calibration yet.
 
+To try a connected DualSense, choose **Test resistance…** and review the selected device before starting the [12-second R2 test](docs/Press.md#test-right-trigger-resistance). It uses Apple's Game Controller framework and needs no additional SDK. Tests use a simulated port. Physical feedback and release behaviour remain unverified.
+
 ## Xcode
 
 Open [HapticComposer.xcodeproj](HapticComposer.xcodeproj) directly. Select **My Mac** on Apple silicon. XcodeGen and a development team are unnecessary for local builds.

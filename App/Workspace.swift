@@ -5,6 +5,18 @@ enum Workspace {
     static let animated = true
 }
 
+/// Coordinate the native trigger trial and the optional SDK player across windows.
+@MainActor enum ControllerUse {
+    static var testingTrigger = false
+    static var busy: Bool {
+        #if HC_ENABLE_CTACTILE
+        return testingTrigger || ControllerPlayback.shared.owner != nil
+        #else
+        return testingTrigger
+        #endif
+    }
+}
+
 #if HC_ENABLE_CTACTILE
 import CTactile
 import StudioKit
@@ -52,6 +64,10 @@ struct ControllerPanel: View {
 
     func play(_ project: Project, owner token: UUID) {
         guard owner == nil else { return }
+        guard !ControllerUse.testingTrigger else {
+            status = "Stop the current controller test first."
+            return
+        }
         let abi = tactile_abi_version()
         guard abi >> 16 == UInt32(TACTILE_ABI_VERSION_MAJOR), abi & 0xffff >= 5 else {
             status = "CTactile ABI 0.5 or a compatible update is required."

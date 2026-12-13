@@ -8,7 +8,7 @@ The [current bench](Engine.md) renders five contact kinds, offers a ten-zone dia
 
 ### 0.2-P0-1 · Press resistance
 
-**Source preview available.** The [press guide](Press.md) covers scalar steps, custom depth tables, the host callback, bounded retries and offline 1 kHz sweeps. Physical controller timing and calibration remain open.
+**Source preview available.** The [press guide](Press.md) covers scalar steps, custom depth tables, the host callback, bounded retries and offline 1 kHz sweeps. The standard app includes a timed right-trigger trial and a JSON report. Physical controller timing and calibration remain open.
 
 Extend the material and mechanism compiler in `Workbench.swift` and `Pattern.swift` after establishing a validated adapter for changing effects. Add a `press` action to the v2 rules with `indenterRadiusM`, `travelToDepthM` as a scale or table, `calibrationForceN`, optional `yieldForceN` and `onYield`. Keep the embedded event input’s separate `schemaVersion` compatible with existing fixtures.
 

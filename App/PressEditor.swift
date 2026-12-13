@@ -77,7 +77,7 @@ struct PressSettings: View {
                 Text("Hold").tag(PressAction.Response.hold)
             }.pickerStyle(.segmented)
         }
-        Text("Preview only. No controller reports are sent.").font(.caption).foregroundStyle(.secondary)
+        Text("Editing stays offline. Use Test resistance to try the right trigger.").font(.caption).foregroundStyle(.secondary)
     }
 }
 
@@ -87,13 +87,19 @@ struct PressEditor: View {
     @State private var position = 0.5
     @State private var trace: PressSweep?
     @State private var issue: String?
+    @State private var testOpen = false
 
     var body: some View {
         if let zones = try? action.compile(materials), let end = zones.last {
             let force = end.forceN * action.forceFraction(at:position)
             let crossed = force > (action.yieldForceN ?? .infinity)
             VStack(alignment: .leading, spacing: 10) {
-                Text("Material press").font(.title2.bold())
+                HStack {
+                    Text("Material press").font(.title2.bold())
+                    Spacer()
+                    Button("Test resistance…",systemImage:"gamecontroller") { testOpen = true }
+                        .sheet(isPresented:$testOpen) { TriggerTrialSheet(action:action,materials:materials) }
+                }
                 Text("Uncalibrated. Export writes the static curve. The host handles yield and release.")
                     .font(.callout).foregroundStyle(.secondary)
                 HStack {

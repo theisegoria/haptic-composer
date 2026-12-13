@@ -269,3 +269,123 @@ private func project(_ bench: Bench) throws -> Project {
     let actual = try Data(contentsOf:folder.appendingPathComponent("contact-0001.wav"))
     #expect(try actual == Engine.actuatorClip(Bake(expected)))
 }
+
+@Test func ruleTagConditionsSelectTheMostSpecificRecipe() throws {
+    var p = Project()
+    var bench = p.bench
+    let legacy = bench.orderedRules.map(\.id)
+    var wood = ContactRule(id: "wood", kind: "impact", material: "wood")
+    wood.gain = 0.5
+    var boss = ContactRule(id: "boss", kind: "impact", tag: "boss")
+    boss.gain = 0.25
+    boss.pitch = 2
+    var bossStone = ContactRule(id: "boss-stone", kind: "impact", material: "stone", tag: "boss")
+    bossStone.gain = 0.125
+    bench.rules += [wood, boss, bossStone]
+    #expect(bench.orderedRules.map(\.id) == ["boss-stone", "boss", "wood"] + legacy)
+    p.bench = bench
+    #expect(p.version == 2)
+    let events = [
+        Event(kind: .impact, time: 0),
+        Event(kind: .impact, time: 0.1, tag: "boss"),
+        Event(kind: .impact, time: 0.2, materialB: "stone", tag: "boss"),
+        Event(kind: .impact, time: 0.3, materialB: "stone"),
+        Event(kind: .impact, time: 0.4, tag: "minion"),
+        Event(kind: .slide, time: 0.5, tag: "boss"),
+        Event(kind: .impact, time: 0.6, tag: "Boss")
+    ]
+    p.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: events))
+    let tagged = try Bake(p).recipes
+    var plain = p
+    plain.bench.rules.removeAll { ["wood", "boss", "boss-stone"].contains($0.id) }
+    #expect(plain.version == 1)
+    let base = try Bake(plain).recipes
+    func ratio(_ i: Int) -> Double { tagged[i].level / base[i].level }
+    #expect(abs(ratio(0) - 0.5) < 1e-12 && tagged[0].hz == base[0].hz)
+    #expect(abs(ratio(1) - 0.25) < 1e-12 && abs(tagged[1].hz / base[1].hz - 2) < 1e-12)
+    #expect(abs(ratio(2) - 0.125) < 1e-12 && tagged[2].hz == base[2].hz)
+    #expect(ratio(3) == 1 && tagged[3].hz == base[3].hz)
+    #expect(abs(ratio(4) - 0.5) < 1e-12)
+    #expect(ratio(5) == 1 && tagged[5].hz == base[5].hz)
+    #expect(abs(ratio(6) - 0.5) < 1e-12)
+
+    let copy = try Project.read(p.encoded())
+    #expect(copy == p && copy.bench.rules.first { $0.id == "boss" }?.tag == "boss")
+    let text = String(decoding: try p.encoded(), as: UTF8.self)
+    #expect(text.contains("\"tag\" : \"boss\""))
+    let downgraded = text.replacingOccurrences(of: "\"version\" : 2", with: "\"version\" : 1")
+    #expect(downgraded != text)
+    #expect(throws: StudioError.self) { try Project.read(Data(downgraded.utf8)) }
+    let plainText = String(decoding: try plain.encoded(), as: UTF8.self)
+    #expect(!plainText.contains("\"tag\"") && !plainText.contains("eventTag") && plain.bench == Workbench())
+}
+
+@Test func tagValidationAndSingleContactTag() throws {
+    #expect(ContactRule.tag(from: "  boss \n") == "boss" && ContactRule.tag(from: " \t ") == nil)
+    #expect(ContactRule.tag(from: String(repeating: "x", count: 80))?.count == 64)
+    #expect(ContactRule.isTag("heavy armour") && !ContactRule.isTag("") && !ContactRule.isTag(" a")
+            && !ContactRule.isTag("a\nb") && !ContactRule.isTag(String(repeating: "x", count: 65)))
+    for bad in ["", " boss", "boss ", String(repeating: "x", count: 65)] {
+        var p = Project()
+        var bench = p.bench
+        bench.rules.append(ContactRule(id: "t", kind: "impact", tag: bad))
+        p.bench = bench
+        #expect(throws: StudioError.self) { try p.encoded() }
+        var q = Project()
+        q.bench.eventTag = bad
+        #expect(throws: StudioError.self) { try q.encoded() }
+        let input = try project(Bench(schemaVersion: 1, events: [Event(kind: .impact, time: 0, tag: bad)]))
+        #expect(throws: StudioError.self) { try Bake(input) }
+    }
+    let json = #"{"schemaVersion":1,"events":[{"kind":"impact","time":0,"tag":"boss"},{"kind":"impact","time":0.1}]}"#
+    let decoded = try JSONDecoder().decode(Bench.self, from: Data(json.utf8))
+    #expect(decoded.events.map(\.tag) == ["boss", nil])
+    #expect(!String(decoding: try JSONEncoder().encode(Bench.demo), as: UTF8.self).contains("tag"))
+
+    var p = Project()
+    var bench = p.bench
+    bench.singleEvent = true
+    var quiet = ContactRule(id: "quiet", kind: "impact", tag: "quiet")
+    quiet.gain = 0.5
+    bench.rules.append(quiet)
+    p.bench = bench
+    let untagged = try Bake(p)
+    p.bench.eventTag = "quiet"
+    let tagged = try Bake(p)
+    #expect(abs(tagged.recipes[0].level / untagged.recipes[0].level - 0.5) < 1e-12)
+    #expect(try Project.read(p.encoded()).bench.eventTag == "quiet")
+    p.bench.eventTag = nil
+    p.bench.rules.removeAll { $0.id == "quiet" }
+    var single = Project()
+    single.bench.singleEvent = true
+    let restored = try Bake(p).samples, original = try Bake(single).samples
+    #expect(p.version == 1 && restored == original)
+}
+
+@Test func bakeDrainsMoreSimultaneousContactsThanTheQueueHolds() throws {
+    let hits = (0..<100).map { Event(kind: .impact, time: $0 < 80 ? 0.05 : 0.2, dropM: 0.1 + 0.01 * Double($0)) }
+    let p = try project(Bench(schemaVersion: 1, events: hits))
+    let mix = try Bake(p)
+    #expect(mix.peakVoices == 16 && mix.stolen == 84)
+    // Reference: the same recipes fired directly at their frames.
+    var d = hc_director()
+    hc_init(&d, 789)
+    var expected = [Int8](repeating: 0, count: mix.samples.count)
+    expected.withUnsafeMutableBufferPointer { raw in
+        var frame = 0
+        func render(to end: Int) {
+            while frame < end {
+                let n = min(32, end - frame)
+                hc_render(&d, raw.baseAddress! + 2 * frame, UInt32(n))
+                frame += n
+            }
+        }
+        for r in mix.recipes {
+            render(to: r.start)
+            #expect(hc_fire(&d, r.kind.bus, Float(r.hz), Float(r.decay), Float(r.level),
+                            Float(r.pan), Float(r.duration), Float(r.grains)) != 0)
+        }
+        render(to: mix.frames)
+    }
+    #expect(expected == mix.samples && Int(d.stolen) == mix.stolen)
+}

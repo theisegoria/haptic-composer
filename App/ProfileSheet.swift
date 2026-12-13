@@ -10,6 +10,7 @@ struct ProfileSheet: View {
     @State private var breathing = "12, 18, 30"
     @State private var proximity = "25, 50, 100"
     @State private var duration: Double?
+    @State private var yieldClips = false
     @State private var error: String?
     @State private var job: Task<Void,Never>?
     private var working: Bool { job != nil }
@@ -25,6 +26,7 @@ struct ProfileSheet: View {
         selection.breathsPerMinute = try ProfileBatch.rates(breathing,range:4...60)
         selection.proximityPercent = try ProfileBatch.rates(proximity,range:1...100)
         selection.seconds = seconds.wrappedValue
+        selection.yieldClips = yieldClips
         return selection
     }
 
@@ -53,6 +55,11 @@ struct ProfileSheet: View {
                     Button("Deselect All") { omitted = Set(project.bench.materials.map(\.id)) }
                 }.controlSize(.small)
             }.disabled(working)
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Include yield clips", isOn: $yieldClips)
+                Text("Adds a finite fracture and click clip for each selected material whose press breaks at its yield force. A host still switches the trigger off.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.disabled(working)
             VStack(alignment: .leading, spacing: 9) {
                 Text("Finite state clips").font(.headline)
                 Text("Separate whole numbers with commas. Clear a row to skip that voice.")
@@ -69,7 +76,7 @@ struct ProfileSheet: View {
             HStack {
                 if working { ProgressView().controlSize(.small) }
                 if let request = try? selection() {
-                    Text("\(request.materials.count) triggers · \(request.patternCount) patterns")
+                    Text("\(request.materials.count) triggers · \(request.patternCount + request.yieldMaterials(in: project).count) patterns")
                         .font(.callout).monospacedDigit()
                 }
                 Spacer()
@@ -108,7 +115,7 @@ struct ProfileSheet: View {
                     let work = Task.detached(priority:.userInitiated) {
                         try Engine.bakeProfiles(batch,from:source,to:destination)
                     }
-                    try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+                    _ = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
                     finished(destination)
                     dismiss()
                 } catch is CancellationError {

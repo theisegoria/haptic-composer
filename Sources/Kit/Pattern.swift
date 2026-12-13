@@ -5,34 +5,38 @@ extension Engine {
         try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 
+    /// One finite stereo actuator clip on a single named track.
+    static func clipPattern(frames: Int, name: String, clip: String, track: (id: String, name: String)) throws -> Data {
+        let data: [String: Any] = ["path": clip, "gain": 1, "trimStart": 0,
+                                   "trimEnd": Double(frames) / 3000, "side": "both"]
+        let events: [[String: Any]] = [["id": "actuators", "time": 0, "type": "audio", "clip": data]]
+        let entry: [String: Any] = ["id": track.id, "name": track.name, "isMuted": false, "events": events]
+        return try encode(["schemaVersion": 1, "name": name, "tracks": [entry]])
+    }
+
     static func pattern(_ bake: Bake, name: String, clip: String? = nil, state: Bool = false) throws -> Data {
+        let track = state ? (id: "states", name: "States") : (id: "contacts", name: "Contacts")
+        if let clip { return try clipPattern(frames: bake.frames, name: name, clip: clip, track: track) }
         var events: [[String: Any]] = []
-        if let clip {
-            let data: [String: Any] = ["path": clip, "gain": 1, "trimStart": 0,
-                                       "trimEnd": Double(bake.frames) / 3000, "side": "both"]
-            events.append(["id": "actuators", "time": 0, "type": "audio", "clip": data])
-        } else {
-            for (i, r) in bake.recipes.enumerated() {
-                for (side, x) in [("left", -1.0), ("right", 1.0)] {
-                    let gain = bake.gains[r.kind.rawValue] ?? 1
-                    let intensity = min(1, gain * r.level * sqrt(0.5 * (1 + x * r.pan)))
-                    let effect: [String: [String: Double]]
-                    switch r.kind {
-                    case .impact:
-                        effect = ["click": ["intensity": intensity, "frequency": r.hz]]
-                    case .detent:
-                        effect = ["detent": ["intensity": intensity, "frequency": r.hz]]
-                    case .slide, .roll, .fracture:
-                        effect = ["texture": ["intensity": intensity, "grainRate": r.grains, "duration": r.duration]]
-                    }
-                    events.append(["id": "\(i)-\(side)", "time": Double(r.start) / 3000,
-                                   "type": "effect", "effect": effect, "side": side])
+        for (i, r) in bake.recipes.enumerated() {
+            for (side, x) in [("left", -1.0), ("right", 1.0)] {
+                let gain = bake.gains[r.kind.rawValue] ?? 1
+                let intensity = min(1, gain * r.level * sqrt(0.5 * (1 + x * r.pan)))
+                let effect: [String: [String: Double]]
+                switch r.kind {
+                case .impact:
+                    effect = ["click": ["intensity": intensity, "frequency": r.hz]]
+                case .detent:
+                    effect = ["detent": ["intensity": intensity, "frequency": r.hz]]
+                case .slide, .roll, .fracture:
+                    effect = ["texture": ["intensity": intensity, "grainRate": r.grains, "duration": r.duration]]
                 }
+                events.append(["id": "\(i)-\(side)", "time": Double(r.start) / 3000,
+                               "type": "effect", "effect": effect, "side": side])
             }
         }
-        let track: [String: Any] = ["id": state ? "states" : "contacts", "name": state ? "States" : "Contacts",
-                                    "isMuted": false, "events": events]
-        return try encode(["schemaVersion": 1, "name": name, "tracks": [track]])
+        let entry: [String: Any] = ["id": track.id, "name": track.name, "isMuted": false, "events": events]
+        return try encode(["schemaVersion": 1, "name": name, "tracks": [entry]])
     }
 
     static func trigger(_ project: Project, title: String? = nil) throws -> Data {
@@ -46,7 +50,10 @@ extension Engine {
                            "name": title ?? (press == nil ? "Dial resistance" : "Material press"), "effects": [dial]])
     }
 
-    static func actuatorClip(_ bake: Bake) -> Data {
+    static func actuatorClip(_ bake: Bake) -> Data { actuatorClip(samples: bake.samples) }
+
+    static func actuatorClip(samples: [Int8]) -> Data {
+        let frames = samples.count / 2
         // Tactile stores sampled actuator data in the WAV container. The 8-bit drive values
         // are left-aligned in 16-bit samples, making signed values losslessly recoverable.
         var data = Data()
@@ -56,12 +63,12 @@ extension Engine {
         }
         func u32(_ n: Int) { u16(n); u16(n >> 16) }
         data.append(contentsOf: "RIFF".utf8)
-        u32(36 + 4 * bake.frames)
+        u32(36 + 4 * frames)
         data.append(contentsOf: "WAVEfmt ".utf8)
         u32(16); u16(1); u16(2); u32(3000); u32(12000); u16(4); u16(16)
         data.append(contentsOf: "data".utf8)
-        u32(4 * bake.frames)
-        for x in bake.samples { u16(Int(x) << 8) }
+        u32(4 * frames)
+        for x in samples { u16(Int(x) << 8) }
         return data
     }
 
@@ -192,13 +199,7 @@ extension Engine {
         if arguments.first == "bake", arguments.count >= 4, arguments[3] == "--profiles" {
             return try profileCommand(arguments)
         }
-        if arguments.count == 3, arguments[0] == "states", arguments[1] == "--out",
-           url(2).pathExtension == Studio.projectExtension {
-            var project = Project()
-            project.bench.states = StateMix()
-            try project.encoded().write(to: url(2), options: .withoutOverwriting)
-            return arguments[2]
-        }
+        if arguments.first == "states" { return try stateCommand(arguments) }
         if ["press","press-sweep"].contains(arguments.first ?? ""), arguments.count >= 2, arguments.count.isMultiple(of: 2) {
             var project = try Project.read(Data(contentsOf: url(1)))
             let bench = project.bench
@@ -261,5 +262,54 @@ extension Engine {
             return "Wrote \(arguments[3])."
         }
         throw StudioError(help)
+    }
+
+    /// Creates a state project, or copies one with edited proximity curves.
+    static func stateCommand(_ arguments: [String]) throws -> String {
+        var options = Array(arguments.dropFirst())
+        var project = Project()
+        if let source = options.first, !source.hasPrefix("--") {
+            project = try Project.read(Data(contentsOf: URL(fileURLWithPath: source)))
+            options.removeFirst()
+        }
+        guard options.count >= 2, options.count.isMultiple(of: 2) else { throw StudioError(help) }
+        var mix = project.bench.states ?? StateMix()
+        var output: String?
+        var fixed = false
+        var seen: Set<String> = []
+        func table(_ text: String) throws -> [Double] {
+            let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+            let values = parts.compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            guard parts.count == ProximityCurve.points, values.count == parts.count,
+                  values.allSatisfy(\.isFinite) else {
+                throw StudioError("Expected five comma-separated proximity values.")
+            }
+            return values
+        }
+        for i in stride(from: 0, to: options.count, by: 2) {
+            guard seen.insert(options[i]).inserted else { throw StudioError(help) }
+            switch options[i] {
+            case "--proximity-rates":
+                var curve = mix.proximityCurve ?? ProximityCurve()
+                curve.rateHz = try table(options[i+1])
+                mix.proximityCurve = curve
+            case "--proximity-strengths":
+                var curve = mix.proximityCurve ?? ProximityCurve()
+                curve.strength = try table(options[i+1])
+                mix.proximityCurve = curve
+            case "--proximity-curve":
+                guard options[i+1] == "fixed" else { throw StudioError(help) }
+                fixed = true
+            case "--out": output = options[i+1]
+            default: throw StudioError(help)
+            }
+        }
+        // Restoring the fixed mapping excludes supplying a table in the same call.
+        guard let output, URL(fileURLWithPath: output).pathExtension == Studio.projectExtension,
+              !fixed || seen.count == 2 else { throw StudioError(help) }
+        if fixed { mix.proximityCurve = nil }
+        project.bench.states = mix
+        try project.encoded().write(to: URL(fileURLWithPath: output), options: .withoutOverwriting)
+        return output
     }
 }

@@ -50,7 +50,7 @@ public struct Project: Codable, Sendable, Equatable {
             let field = (context.codingPath.map(\.stringValue)+[key.stringValue]).joined(separator:".")
             throw StudioError("Missing project field: \(field).")
         }
-        let expectedVersion = project.workbench?.press == nil && project.workbench?.states == nil ? 1 : 2
+        let expectedVersion = project.workbench?.formatVersion ?? 1
         guard project.format == Studio.identifier, project.version == expectedVersion else {
             throw StudioError("This file is for another tool or project version.")
         }

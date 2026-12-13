@@ -83,6 +83,12 @@ struct Controls: View {
                 Text("Any").tag(String?.none)
                 ForEach(project.bench.materials) { Text(verbatim:$0.displayName).tag(Optional($0.id)) }
             }
+            LabeledContent("Tag") {
+                TextField("Any tag", text: Binding(get: { item.wrappedValue.tag ?? "" },
+                                                   set: { item.wrappedValue.tag = ContactRule.tag(from: $0) }))
+                    .textFieldStyle(.roundedBorder).frame(maxWidth: 160)
+            }
+            Text("A tagged rule applies only to events with the same tag.").font(.caption).foregroundStyle(.secondary)
             heading("Recipe")
             ParameterRow(label: "Gain", value: item.gain, range: 0...2)
             ParameterRow(label: "Carrier scale", value: item.pitch, range: 0.2...3)
@@ -110,6 +116,13 @@ struct Controls: View {
             LabeledContent("Carrier", value: String(localized:"From stiffness"))
             LabeledContent("Decay", value: String(localized:"From loss"))
             parameter("gamma","Exponent γ")
+            if project.bench.singleEvent {
+                LabeledContent("Event tag") {
+                    TextField("No tag", text: Binding(get: { project.bench.eventTag ?? "" },
+                                                      set: { project.bench.eventTag = ContactRule.tag(from: $0) }))
+                        .textFieldStyle(.roundedBorder).frame(maxWidth: 160)
+                }
+            }
             LabeledContent("2nd partial", value: "½ f, 40%")
             route
             heading("Placement")
@@ -191,6 +204,10 @@ struct RuleList: View {
                         Label(LocalizedStringKey(rule.kind.capitalized), systemImage: "waveform").font(.headline)
                         VStack(alignment: .leading) {
                             Text(project.bench.materials.first { $0.id == rule.material }?.displayName ?? String(localized:"Any material"))
+                            if let tag = rule.tag {
+                                Label { Text(verbatim: tag) } icon: { Image(systemName: "tag") }
+                                    .font(.caption).accessibilityLabel(Text("Tag")).accessibilityValue(Text(verbatim: tag))
+                            }
                             Text(String(format: NSLocalizedString("Gain %.2f · Carrier ×%.2f · Damping ×%.2f",comment:"Rule summary"),rule.gain,rule.pitch,rule.damping))
                                 .foregroundStyle(.secondary).font(.caption).monospacedDigit()
                         }

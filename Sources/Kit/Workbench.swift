@@ -37,9 +37,24 @@ public struct ContactRule: Codable, Sendable, Identifiable, Equatable {
     public var gain: Double
     public var pitch: Double
     public var damping: Double
-    public init(id: String, kind: String, material: String? = nil) {
-        self.id = id; self.kind = kind; self.material = material
+    /// Optional condition. The rule then applies only to events carrying the same tag.
+    public var tag: String?
+    public init(id: String, kind: String, material: String? = nil, tag: String? = nil) {
+        self.id = id; self.kind = kind; self.material = material; self.tag = tag
         gain = 1; pitch = 1; damping = 1
+    }
+
+    /// Tags compare exactly and are case-sensitive.
+    public static func isTag(_ text: String) -> Bool {
+        (1...64).contains(text.count) && text == text.trimmingCharacters(in: .whitespacesAndNewlines)
+            && !text.contains(where: \.isNewline)
+    }
+
+    /// Editor text to a stored tag. Blank text means no condition.
+    public static func tag(from text: String) -> String? {
+        let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).filter { !$0.isNewline }.prefix(64))
+            .trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 
@@ -56,10 +71,20 @@ public struct Workbench: Codable, Sendable, Equatable {
     public var press: PressAction?
     public var states: StateMix?
     public var singleEvent = false
+    /// Tag carried by the single bench contact, for trying a tagged rule.
+    public var eventTag: String?
     public init() {}
 
+    /// Most specific first: tag and material, tag, material, then catch-all rules.
+    /// Rules of equal specificity keep their saved order.
     public var orderedRules: [ContactRule] {
-        rules.filter { $0.material != nil } + rules.filter { $0.material == nil }
+        func rank(_ rule: ContactRule) -> Int { (rule.tag == nil ? 2 : 0) + (rule.material == nil ? 1 : 0) }
+        return (0...3).flatMap { level in rules.filter { rank($0) == level } }
+    }
+
+    /// Readers without tag conditions would apply a tagged rule to every event, so tags need version 2.
+    var formatVersion: Int {
+        press == nil && states == nil && eventTag == nil && !rules.contains { $0.tag != nil } ? 1 : 2
     }
 
     func validate() throws {
@@ -81,7 +106,9 @@ public struct Workbench: Codable, Sendable, Equatable {
                 throw StudioError("Check the material fields for \(m.name).")
             }
         }
+        guard eventTag.map(ContactRule.isTag) ?? true else { throw StudioError("Check the bench event tag.") }
         for r in rules {
+            guard r.tag.map(ContactRule.isTag) ?? true else { throw StudioError("Check the tag on recipe \(r.kind).") }
             guard Contact(rawValue: r.kind) != nil, (0...2).contains(r.gain),
                   (0.2...3).contains(r.pitch), (0.2...3).contains(r.damping) else {
                 throw StudioError("Check recipe \(r.kind).")
@@ -125,7 +152,7 @@ public extension Project {
     var bench: Workbench {
         get { workbench ?? Workbench() }
         set {
-            version = newValue.press == nil && newValue.states == nil ? 1 : 2
+            version = newValue.formatVersion
             workbench = newValue
         }
     }

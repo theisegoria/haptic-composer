@@ -31,6 +31,8 @@ struct Event: Codable {
     var duration: Double?
     var pan: Double?
     var gain: Double?
+    /// Optional host label. Rules with a tag condition match it exactly.
+    var tag: String?
 }
 
 struct Bench: Codable {
@@ -55,6 +57,11 @@ struct Bench: Codable {
         for (name, m) in materials ?? [:] {
             guard !name.isEmpty, (0.01...1).contains(m.stiffness), (0...1).contains(m.loss),
                   (0.1...100).contains(m.grainMM) else { throw StudioError("Invalid material \(name).") }
+        }
+        for event in events {
+            guard event.tag.map(ContactRule.isTag) ?? true else {
+                throw StudioError("Use event tags of 1 to 64 characters without surrounding spaces.")
+            }
         }
         for (kind, level) in busGains ?? [:] {
             guard Contact(rawValue: kind) != nil, (0...2).contains(level) else {
@@ -82,7 +89,10 @@ struct Recipe {
             return value
         }
         let bench = project.bench
-        let rule = bench.orderedRules.first { $0.kind == event.kind.rawValue && ($0.material == nil || $0.material == (event.materialB ?? "wood")) }
+        let rule = bench.orderedRules.first {
+            $0.kind == event.kind.rawValue && ($0.material == nil || $0.material == (event.materialB ?? "wood"))
+                && ($0.tag == nil || $0.tag == event.tag)
+        }
         let a = try material(event.materialA ?? "steel")
         let b = try material(event.materialB ?? "wood")
         let mass = event.massKg ?? project["mass"]
@@ -145,7 +155,7 @@ struct Bake {
             source = Bench(schemaVersion: 1, events: [])
         } else if settings.singleEvent {
             source = Bench(schemaVersion: 1, events: [Event(kind: settings.kind == "impact" ? .impact : .slide,
-                time: 0, materialA: settings.a, materialB: settings.b, speedMps: settings.speed)])
+                time: 0, materialA: settings.a, materialB: settings.b, speedMps: settings.speed, tag: settings.eventTag)])
         } else {
             source = try project.input.map { try JSONDecoder().decode(Bench.self, from: $0) } ?? Bench.demo
         }
@@ -182,14 +192,19 @@ struct Bake {
                     cursor += n
                 }
             }
+            // Contacts share the director's bounded queue with state updates. A
+            // zero-frame render applies queued entries without advancing time.
+            var none = [Int8](repeating: 0, count: 2)
             for r in ordered {
                 advance(to: r.start)
-                guard hc_fire(&director, r.kind.bus, Float(r.hz), Float(r.decay), Float(r.level),
-                              Float(r.pan), Float(r.duration), Float(r.grains)) != 0 else {
+                if director.queued == UInt32(HC_QUEUE_CAPACITY) { hc_render(&director, &none, 0) }
+                guard hc_director_post_contact(&director, r.kind.bus, Float(r.hz), Float(r.decay), Float(r.level),
+                                               Float(r.pan), Float(r.duration), Float(r.grains)) == 1 else {
                     throw StudioError("Failed to admit \(r.kind.rawValue) voice.")
                 }
             }
             advance(to: count)
+            hc_render(&director, &none, 0)
         }
         }
         scope = trace
@@ -216,15 +231,18 @@ public enum Engine {
     public static let help = """
       bake --rules <project.hapticrules> --events <file or folder> --library <new folder>
       bake --rules <project.hapticrules> --profiles [--materials steel,wood] [--bpm 60,90,140]
-           [--breaths 12,18,30] [--proximity 25,50,100] [--seconds 4] --library <new folder>
+           [--breaths 12,18,30] [--proximity 25,50,100] [--seconds 4] [--yield clips|none] --library <new folder>
       Use none to omit a profile group. Proximity is an integer percent.
+      --yield clips adds a finite fracture and click clip for each material whose press breaks.
       render <project.hapticrules> --out <stereo.s8>
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--step-um <value> | --depths-um <ten comma-separated values>]
            [--yield-n <force or 0 to disable>] [--on-yield break|hold] [--out <new.hapticrules>]
       press-sweep <project.hapticrules> [same press options except --out]
       The sweep uses an offline 1 kHz host with no controller connection.
-      states --out <new.hapticrules>
+      states [<project.hapticrules>] [--proximity-rates <five pulses per second>]
+           [--proximity-strengths <five values in 0–1>] [--proximity-curve fixed] --out <new.hapticrules>
+      Proximity tables apply at 0, 25, 50, 75 and 100 percent closeness and never decrease.
       calibrate start <project.hapticrules> [--material <id>] [--seed <u32>] [--repetitions 2|4|6|8]
            [--operator --model <controller>] --out <new session folder>
       calibrate status <session>

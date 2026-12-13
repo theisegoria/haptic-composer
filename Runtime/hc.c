@@ -114,6 +114,24 @@ int hc_state_duck(hc_director *d, float db, float ms) {
     d->duckFrames = (uint32_t)lroundf(ms*3);
     return 1;
 }
+int hc_director_proximity_curve(hc_director *d, const float *rate, const float *strength) {
+    if (!d || !rate != !strength) return 0;
+    if (!rate) { d->proximityCurve = 0; return 1; }
+    for (int i = 0; i < HC_CURVE_POINTS; ++i) {
+        if (!(rate[i] >= .25f && rate[i] <= 12) || !(strength[i] >= 0 && strength[i] <= 1)) return 0;
+        if (i && (rate[i] < rate[i-1] || strength[i] < strength[i-1])) return 0;
+    }
+    memcpy(d->proximityRate, rate, sizeof d->proximityRate);
+    memcpy(d->proximityStrength, strength, sizeof d->proximityStrength);
+    d->proximityCurve = 1;
+    return 1;
+}
+static float curve_value(const float *table, float closeness) {
+    float x = closeness * (HC_CURVE_POINTS-1);
+    int i = (int)x;
+    if (i >= HC_CURVE_POINTS-1) return table[HC_CURVE_POINTS-1];
+    return table[i] + (table[i+1]-table[i])*(x-(float)i);
+}
 int hc_director_post_state(hc_director *d, uint32_t kind, float rate,
                            float strength, float jitter, float pan) {
     if (!d || kind >= HC_STATES || !(pan >= -1 && pan <= 1) ||
@@ -122,16 +140,41 @@ int hc_director_post_state(hc_director *d, uint32_t kind, float rate,
         (kind == HC_BREATH && !(rate >= 4 && rate <= 60)) ||
         (kind == HC_PROXIMITY && !(rate >= 0 && rate <= 1))) return 0;
     if (d->queued == HC_QUEUE_CAPACITY) { ++d->stateDrops; return 0; }
-    unsigned tail = (d->readIndex+d->queued) % HC_QUEUE_CAPACITY;
-    d->queue[tail] = (hc_state_event){kind,rate,strength,jitter,pan};
-    ++d->queued;
+    hc_event *slot = d->queue + (d->readIndex+d->queued) % HC_QUEUE_CAPACITY;
+    memset(slot, 0, sizeof *slot);
+    slot->type = HC_EVENT_STATE;
+    slot->state = (hc_state_event){kind,rate,strength,jitter,pan};
+    if (++d->queued > d->queuePeak) d->queuePeak = d->queued;
     return 1;
 }
-static void receive_states(hc_director *d) {
+static int contact_valid(uint32_t kind, float hz, float decay, float level,
+                         float pan, float duration, float grains) {
+    return kind < HC_STATE && hz >= 20 && hz <= 500 && decay >= .001f && decay <= 5 &&
+        level >= 0 && level <= 1 && pan >= -1 && pan <= 1 &&
+        duration >= .001f && duration <= 60 && grains >= 1 && grains <= 600;
+}
+int hc_director_post_contact(hc_director *d, uint32_t kind, float hz, float decay, float level,
+                             float pan, float duration, float grains) {
+    if (!d || !contact_valid(kind,hz,decay,level,pan,duration,grains)) return 0;
+    if (d->queued == HC_QUEUE_CAPACITY) { ++d->contactDrops; return 0; }
+    hc_event *slot = d->queue + (d->readIndex+d->queued) % HC_QUEUE_CAPACITY;
+    memset(slot, 0, sizeof *slot);
+    slot->type = HC_EVENT_CONTACT;
+    slot->contact = (hc_contact_event){kind,hz,decay,level,pan,duration,grains};
+    if (++d->queued > d->queuePeak) d->queuePeak = d->queued;
+    return 1;
+}
+static void receive_events(hc_director *d) {
     while (d->queued) {
-        hc_state_event event = d->queue[d->readIndex];
+        const hc_event *entry = d->queue + d->readIndex;
         d->readIndex = (d->readIndex+1) % HC_QUEUE_CAPACITY;
         --d->queued;
+        if (entry->type == HC_EVENT_CONTACT) {
+            const hc_contact_event c = entry->contact;
+            hc_fire(d, c.kind, c.frequency, c.decay, c.level, c.pan, c.duration, c.grains);
+            continue;
+        }
+        hc_state_event event = entry->state;
         hc_state_voice *v = d->states+event.kind;
         if (event.strength == 0) {
             if (v->active && !v->releaseFrames) v->releaseFrames = 15;
@@ -159,6 +202,7 @@ static float state_sample(hc_director *d, hc_state_voice *v, float primary_hz, d
             ++d->heartbeatCount;
             v->period = (2880000.0/e.rate)*(1 + e.jitter*(2*uniform(&v->random)-1));
         } else if (e.kind == HC_BREATH) v->period = 2880000.0/e.rate;
+        else if (d->proximityCurve) v->period = 48000.0/curve_value(d->proximityRate, e.rate);
         else v->period = 48000.0/(0.5 + 5.5*e.rate);
     }
     float t = fmaxf(0,(float)(v->ticks/48000.0));
@@ -171,7 +215,7 @@ static float state_sample(hc_director *d, hc_state_voice *v, float primary_hz, d
         v->filtered += .26f*((2*uniform(&v->random)-1)-v->filtered);
         value = v->filtered*swell*swell;
     } else {
-        value = e.rate * transient(t, .070f, 84);
+        value = (d->proximityCurve ? curve_value(d->proximityStrength, e.rate) : e.rate) * transient(t, .070f, 84);
     }
     v->ticks += 16;
     if (v->releaseFrames) {
@@ -188,10 +232,7 @@ int hc_gain(hc_director *d, uint32_t bus, float level) {
 }
 int hc_fire(hc_director *d, uint32_t kind, float hz, float decay, float level,
             float pan, float duration, float grains) {
-    if (!d || kind >= HC_STATE || !(hz >= 20 && hz <= 500) ||
-        !(decay >= .001f && decay <= 5) || !(level >= 0 && level <= 1) ||
-        !(pan >= -1 && pan <= 1) || !(duration >= .001f && duration <= 60) ||
-        !(grains >= 1 && grains <= 600)) return 0;
+    if (!d || !contact_valid(kind,hz,decay,level,pan,duration,grains)) return 0;
     if (kind == HC_IMPACT && level > 0 && d->bus[HC_IMPACT] > 0) d->duckLeft = d->duckFrames;
     int slot = 0, active = 0;
     float minimum = 1e9f;
@@ -270,7 +311,7 @@ int hc_render_pulses(hc_director *d, int8_t *stereo, float *scope, uint32_t fram
                      float primary_hz, double gap_fraction) {
     if (!d || !stereo || !(primary_hz >= 40 && primary_hz <= 60)
         || !(gap_fraction >= .15 && gap_fraction <= .35)) return 0;
-    receive_states(d);
+    receive_events(d);
     while (frames--) {
         float left = 0, right = 0;
         for (int i = 0; i < HC_VOICES; ++i) {

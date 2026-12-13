@@ -14,7 +14,7 @@ The [material press preview](Press.md) adds an optional ten-zone contact curve, 
 
 **Materials** edits mechanical properties and previews nominal frequency and decay. Import Presets accepts a JSON array of material records containing `id`, `name`, `stiffness`, `loss`, `density` in kg/m³, `grainMM`, `modulusGPa`, `poisson` and `restitution`. Event-file material definitions take precedence for imported sequences.
 
-**Rules** applies the first matching recipe. Rules with a matching second material precede catch-all rules. A rule scales gain, carrier and damping. The current route supports events only. Marathon Spatial audio rendering is unavailable.
+**Rules** applies the first matching recipe. Rules with a matching second material precede catch-all rules. A rule can also carry a **Tag** condition. It then applies only to events with exactly that tag, and it precedes untagged rules. The order is tag and material, tag only, material only, then catch-all. Rules of equal rank keep their saved order. Tags are case-sensitive and hold 1 to 64 characters without surrounding spaces. Clear the field to match any event. In single-contact mode, **Event tag** in the Bench inspector labels the test contact. A project with a rule tag or an event tag is saved as version 2. Earlier readers reject it, since they would otherwise apply a tagged recipe to every event. A rule scales gain, carrier and damping. The current route supports events only. Marathon Spatial audio rendering is unavailable.
 
 **Bench** initially shows the project sequence. Editing a contact card switches to a single impact or slide. Turn off Single contact to return to the complete sequence. A single impact uses a sphere radius inferred from mass and density, the lower restitution coefficient of the two materials and a fixed second body. The impulse is `(1 + e)mv`. Contact time uses the two-body Hertz effective modulus. In slide mode, force multiplied by speed and a 0.2-second reference interval controls response. The waveform compares a limiter tap against the final signed samples. The shaded band is a provisional 50–400 Hz target.
 
@@ -65,6 +65,7 @@ A `.hapticrules` project saves numeric controls in `values` and stores any impor
 
 - Each event requires `kind` and `time` in seconds. Valid kinds are `impact`, `slide`, `roll`, `fracture` and `detent`. Entries are sorted by sample time. Input order breaks ties.
 - Stock materials are `steel`, `wood`, `stone`, `rubber` and `ceramic`. Define or override them in `materials` with normalized `stiffness` and `loss` and surface spacing `grainMM`. The default pair is steel and wood.
+- An optional `tag` string labels an event for [rule conditions](#edit-the-bench), for example `"tag": "boss"`. An untagged event never matches a tagged rule. Event files with tags remain schema 1.
 - Event mass and drop height override the project values. The default surface speed is 0.55 m/s. Event pan adds to project pan and saturates at −1 and +1. Per-contact `gain` and per-kind `busGains` default to unity.
 - The bench accepts up to 4,096 events. Every contact must last at least 5 ms and finish by 60 seconds. The project carries its input with it, so reopening never depends on a sibling checkout.
 
@@ -90,7 +91,7 @@ void render_contact(int8_t drive[HC_REPORT_FRAMES * 2]) {
 }
 ```
 
-Retain the director between callbacks in a running game. Fire a voice at its exact sample offset by splitting the block there. `hc_fire` returns 0 for an invalid recipe, 1 for an available voice or 2 when the lowest remaining level-times-duration score is replaced. Sixteen voices share five gain buses. A full report spans 32 frames or 10.67 ms. The 64-frame stream prefill belongs to the Tactile device path. The director performs no HID operations or memory allocation.
+Retain the director between callbacks in a running game. To keep contacts in order with [state updates](States.md#runtime), post them with `hc_director_post_contact` and let the next render call admit them. Fire a voice at its exact sample offset by splitting the block there. `hc_fire` returns 0 for an invalid recipe, 1 for an available voice or 2 when the lowest remaining level-times-duration score is replaced. Sixteen voices share five gain buses. A full report spans 32 frames or 10.67 ms. The 64-frame stream prefill belongs to the Tactile device path. The director performs no HID operations or memory allocation.
 
 Run `swift test` for timing, pan, muting, overload, deterministic block boundaries, file layout and short previews. Validate output with Tactile's `tactile_pattern_load_file`, `tactile_pattern_render` and `tactile_trigger_from_document_file` before hardware review.
 

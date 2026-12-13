@@ -8,6 +8,7 @@ extern "C" {
 enum { HC_RATE = 3000, HC_REPORT_FRAMES = 32, HC_PREFILL_FRAMES = 64, HC_VOICES = 16 };
 enum { HC_IMPACT, HC_SLIDE, HC_ROLL, HC_FRACTURE, HC_DETENT, HC_STATE, HC_BUSES };
 enum { HC_HEARTBEAT, HC_BREATH, HC_PROXIMITY, HC_STATES, HC_QUEUE_CAPACITY = 32 };
+enum { HC_CURVE_POINTS = 5 };
 
 /* All storage belongs to the caller. Drive a director from one thread. */
 typedef struct {
@@ -20,6 +21,17 @@ typedef struct {
     float rate, strength, jitter, pan;
 } hc_state_event;
 typedef struct {
+    uint32_t kind;
+    float frequency, decay, level, pan, duration, grains;
+} hc_contact_event;
+/* One queue entry. The type selects which member is meaningful. */
+enum { HC_EVENT_STATE, HC_EVENT_CONTACT };
+typedef struct {
+    uint32_t type;
+    hc_state_event state;
+    hc_contact_event contact;
+} hc_event;
+typedef struct {
     hc_state_event params;
     double ticks, period;
     float envelope, filtered;
@@ -30,20 +42,42 @@ typedef struct {
     float bus[HC_BUSES];
     uint32_t random, stolen, peakVoices;
     hc_state_voice states[HC_STATES];
-    hc_state_event queue[HC_QUEUE_CAPACITY];
+    hc_event queue[HC_QUEUE_CAPACITY];
     uint32_t readIndex, queued, stateDrops, duckFrames, duckLeft;
     uint64_t clockTicks, heartbeatTick, heartbeatCount;
     float duckGain, stateGain;
+    float proximityRate[HC_CURVE_POINTS], proximityStrength[HC_CURVE_POINTS];
+    uint32_t proximityCurve, contactDrops, queuePeak;
 } hc_director;
 
 void hc_init(hc_director *d, uint32_t seed);
 int hc_gain(hc_director *d, uint32_t bus, float level);
-/* Heart rate or breathing rate per minute. For proximity, rate means closeness
-   in 0...1. Post a zero strength to release. This queue is single-threaded. */
+/* State and contact updates share one FIFO of HC_QUEUE_CAPACITY entries. The
+   next render call applies them in post order before its first frame. A full
+   queue rejects the update and counts it in stateDrops or contactDrops.
+   queuePeak holds the largest occupancy seen. The queue is single-threaded.
+
+   Heart rate or breathing rate per minute. For proximity, rate means closeness
+   in 0...1. Post a zero strength to release. */
 int hc_director_post_state(hc_director *d, uint32_t kind, float rate,
                            float strength, float jitter, float pan);
 int hc_state_duck(hc_director *d, float decibels, float milliseconds);
-/* Fire at the current sample. Return 0 for invalid input, 1 for admission, 2 for a steal. */
+/* Optional proximity curves sampled at closeness 0, 0.25, 0.5, 0.75 and 1 and
+   interpolated linearly. Pulse rates are 0.25–12 per second and strengths are
+   0–1. Neither table may decrease. Pass two NULL tables to restore the fixed
+   mapping of 0.5 + 5.5 c pulses per second at strength c. The tables are
+   copied. A new rate applies from the next pulse. Returns 0 for invalid
+   input without changing the director. */
+int hc_director_proximity_curve(hc_director *d, const float rate_hz[HC_CURVE_POINTS],
+                                const float strength[HC_CURVE_POINTS]);
+/* Queue a contact with the arguments of hc_fire. Returns 1 when queued and 0
+   for invalid input or a full queue. Invalid input is never counted as a
+   drop. Admission, stealing and impact ducking happen when the next render
+   call drains the queue, exactly as if hc_fire ran at that point. */
+int hc_director_post_contact(hc_director *d, uint32_t kind, float frequencyHz, float decaySeconds,
+                             float level, float pan, float durationSeconds, float grainsPerSecond);
+/* Fire at the current sample, ahead of anything still queued. Return 0 for
+   invalid input, 1 for admission, 2 for a steal. */
 int hc_fire(hc_director *d, uint32_t kind, float frequencyHz, float decaySeconds,
             float level, float pan, float durationSeconds, float grainsPerSecond);
 /* Interleaved left/right signed 8-bit samples. Writes exactly 2 * frames bytes. */

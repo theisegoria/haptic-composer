@@ -15,7 +15,7 @@ The sheet polls at a nominal 8 ms interval on the main actor. Travel at or below
 
 ## Project and export formats
 
-A project with a material press uses the existing JSON document identifier and integer `version` 2. It adds `workbench.press` with the following fields. A project without a press or [continuous states](States.md) still uses version 1. Turning the option off drops the press settings and restores the original manually edited dial. Undo recovers them. The embedded contact-event format is independent and remains at schema 1.
+A project with a material press uses the existing JSON document identifier and integer `version` 2. It adds `workbench.press` with the following fields. A project without a press, [continuous states](States.md) or [rule tags](Engine.md#edit-the-bench) still uses version 1. Turning the option off drops the press settings and restores the original manually edited dial. Undo recovers them. The embedded contact-event format is independent and remains at schema 1.
 
 | Field | Meaning |
 | --- | --- |
@@ -27,7 +27,7 @@ A project with a material press uses the existing JSON document identifier and i
 | `yieldForceN` | Optional force threshold in newtons |
 | `onYield` | `break` or `hold` |
 
-Use `haptic-composer press Examples/Sample.hapticrules --material wood` to inspect a stock preview, or `haptic-composer press path/to/edited.hapticrules` for the saved settings. The `trigger` command and library export write the static ten-zone strengths as a schema 1 Tactile effect. The exported static effect cannot by itself simulate a changing press.
+Use `haptic-composer press Examples/Sample.hapticrules --material wood` to inspect a stock preview, or `haptic-composer press path/to/edited.hapticrules` for the saved settings. The `trigger` command and library export write the static ten-zone strengths as a schema 1 Tactile effect. The exported static effect cannot by itself simulate a changing press. The [profile batch](Profiles.md) can add a finite clip of the fracture and click for each breaking material.
 
 ## Nonlinear travel
 

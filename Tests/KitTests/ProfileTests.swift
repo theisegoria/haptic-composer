@@ -165,3 +165,99 @@ private func document(_ file: URL) throws -> [String:Any] {
     } catch is CancellationError {}
     #expect(try FileManager.default.contentsOfDirectory(atPath:root.path).isEmpty)
 }
+
+@Test func yieldClipsAreOptInDeterministicAndMatchTheSweep() throws {
+    let root = try scratchProfiles()
+    defer { try? FileManager.default.removeItem(at:root) }
+    var p = Project()
+    var press = PressAction(material:"wood")
+    press.depthTableM = [0,2,7,16,29,49,75,106,141,180].map { $0/1e6 }
+    press.yieldForceN = 450
+    p.bench.press = press
+    var batch = ProfileBatch(p)
+    batch.heartbeatBPM = [90]; batch.breathsPerMinute = []; batch.proximityPercent = []
+    #expect(!batch.yieldClips && batch.yieldMaterials(in:p).isEmpty)
+    #expect(try Engine.bakeProfiles(batch,from:p,to:root.appendingPathComponent("static")) == 0)
+    let staticFiles = try FileManager.default.contentsOfDirectory(atPath:root.appendingPathComponent("static").path)
+    #expect(staticFiles.count == 8 && !staticFiles.contains { $0.hasPrefix("yield") })
+
+    batch.yieldClips = true
+    // Rubber never reaches 450 N over this travel and keeps only its static trigger.
+    let breaking = batch.yieldMaterials(in:p)
+    #expect(breaking == ["ceramic","steel","stone","wood"])
+    for id in batch.materials {
+        let action = ProfileBatch.press(id,in:p)
+        #expect(try action.breaks(p.bench.materials) == (try action.sweep(p.bench.materials).fractures == 1))
+    }
+    #expect(try Engine.bakeProfiles(batch,from:p,to:root.appendingPathComponent("a")) == 4)
+    batch.materials.reverse()
+    #expect(try Engine.bakeProfiles(batch,from:p,to:root.appendingPathComponent("b")) == 4)
+    let a = root.appendingPathComponent("a"), b = root.appendingPathComponent("b")
+    let files = try FileManager.default.contentsOfDirectory(atPath:a.path).sorted()
+    #expect(files.count == 16)
+    for file in files {
+        #expect(try Data(contentsOf:a.appendingPathComponent(file)) == Data(contentsOf:b.appendingPathComponent(file)))
+    }
+    // Every file of the static request is unchanged apart from the index.
+    for file in staticFiles where file != "index.json" {
+        #expect(try Data(contentsOf:a.appendingPathComponent(file))
+                == Data(contentsOf:root.appendingPathComponent("static").appendingPathComponent(file)))
+    }
+    let index = try JSONDecoder().decode(ProfileIndex.self,from:Data(contentsOf:a.appendingPathComponent("index.json")))
+    #expect(index.entries.map(\.id) == ["press-0001","yield-0001","press-0002","press-0003","yield-0003",
+                                        "press-0004","yield-0004","press-0005","yield-0005","heartbeat-090"])
+    var referenced = Set(["index.json"])
+    for entry in index.entries {
+        referenced.insert(entry.file)
+        #expect(entry.file == entry.id+".tactile"+entry.kind)
+        guard entry.id.hasPrefix("yield") else {
+            if entry.kind == "pattern" { referenced.insert(entry.id+".wav") }
+            continue
+        }
+        let material = try #require(entry.tags.last)
+        #expect(entry.kind == "pattern" && entry.category == "mechanisms" && entry.tags.prefix(2) == ["press","yield"])
+        let (sweep,drive) = try ProfileBatch.press(material,in:p).sweepDrive(p.bench.materials)
+        let crack = try #require(sweep.events.first { $0.action == "fracture" })
+        let off = try #require(sweep.events.first { $0.action == "off" })
+        #expect(sweep.fractures == 1 && sweep.clicks == 1 && sweep.finalOff && off.milliseconds == crack.milliseconds+1)
+        #expect(entry.summary.contains("at \(crack.milliseconds) ms") && entry.summary.contains("off at \(off.milliseconds) ms"))
+        #expect(entry.summary.contains("6603 stereo frames") && entry.summary.contains("Finite"))
+        let doc = try document(a.appendingPathComponent(entry.file))
+        let tracks = try #require(doc["tracks"] as? [[String:Any]])
+        let events = try #require(tracks.first?["events"] as? [[String:Any]])
+        let clip = try #require(events.first?["clip"] as? [String:Any])
+        #expect(doc["schemaVersion"] as? Int == 1 && tracks.count == 1 && events.count == 1)
+        #expect(tracks[0]["id"] as? String == "press" && events[0]["type"] as? String == "audio")
+        #expect(clip["path"] as? String == entry.id+".wav" && clip["trimEnd"] as? Double == 2.201)
+        referenced.insert(entry.id+".wav")
+        let wav = try Data(contentsOf:a.appendingPathComponent(entry.id+".wav"))
+        #expect(wav.count == 44+6603*4 && wav == Engine.actuatorClip(samples:drive))
+        // Silent until the yield instant, then the fracture and click, then silent at the end.
+        let first = try #require(drive.firstIndex { $0 != 0 })
+        #expect(first/2 >= crack.milliseconds*3 && first/2 < crack.milliseconds*3+6)
+        #expect(drive.suffix(600).allSatisfy { $0 == 0 })
+    }
+    #expect(referenced == Set(files))
+
+    // A holding press and a press without a yield force have nothing dynamic to export.
+    var hold = p
+    hold.bench.press?.onYield = .hold
+    #expect(batch.yieldMaterials(in:hold).isEmpty)
+    #expect(try Engine.bakeProfiles(batch,from:hold,to:root.appendingPathComponent("hold")) == 0)
+    var none = p
+    none.bench.press?.yieldForceN = nil
+    #expect(batch.yieldMaterials(in:none).isEmpty && batch.yieldMaterials(in:Project()).isEmpty)
+
+    let source = root.appendingPathComponent("Press.hapticrules")
+    try p.encoded().write(to:source)
+    let base = ["bake","--rules",source.path,"--profiles","--bpm","none","--breaths","none","--proximity","none"]
+    let cli = root.appendingPathComponent("cli")
+    #expect(try Engine.run(base+["--yield","clips","--library",cli.path])
+            == "Baked 5 press profiles, 4 yield clips and 0 finite state patterns in \(cli.path).")
+    #expect(try Data(contentsOf:cli.appendingPathComponent("yield-0005.wav")) == Data(contentsOf:a.appendingPathComponent("yield-0005.wav")))
+    let plain = root.appendingPathComponent("plain")
+    #expect(try Engine.run(base+["--yield","none","--library",plain.path])
+            == "Baked 5 press profiles and 0 finite state patterns in \(plain.path).")
+    #expect(try FileManager.default.contentsOfDirectory(atPath:plain.path).count == 6)
+    #expect(throws: StudioError.self) { try Engine.run(base+["--yield","all","--library",root.appendingPathComponent("bad").path]) }
+}

@@ -18,6 +18,17 @@ public struct PressSweep: Codable, Sendable {
 
 public extension PressAction {
     func sweep(_ materials: [SurfacePreset]) throws -> PressSweep {
+        try sweepDrive(materials).report
+    }
+
+    /// True when the reference sweep reaches the yield force of a breaking press.
+    func breaks(_ materials: [SurfacePreset]) throws -> Bool {
+        let end = try compile(materials)[9].forceN
+        return onYield == .break && yieldForceN.map { end > $0 } ?? false
+    }
+
+    /// The sweep report with the director's interleaved drive, three frames per millisecond.
+    internal func sweepDrive(_ materials: [SurfacePreset]) throws -> (report: PressSweep, samples: [Int8]) {
         let zones = try compile(materials)
         let end = zones[9].forceN
         let strengths = zones.map { UInt8($0.strength) }
@@ -26,6 +37,8 @@ public extension PressAction {
         hc_init(&director,789)
         var events = [PressSweep.Event]()
         var samples = [Int8](repeating:0,count:6)
+        var drive = [Int8]()
+        drive.reserveCapacity(2201*6)
         let interval = 50
         for t in 0...2200 {
             if t.isMultiple(of:128) { try Task.checkCancellation() }
@@ -46,10 +59,12 @@ public extension PressAction {
                 }
             }
             hc_render(&director,&samples,3)
+            drive.append(contentsOf:samples)
         }
-        return .init(sampleHz:1000,minimumIntervalMS:interval,durationMS:2200,
+        let report = PressSweep(sampleHz:1000,minimumIntervalMS:interval,durationMS:2200,
                      transport:"offline",events:events,reports:host.accepted,rejections:host.rejected,
                      fractures:host.fractures,clicks:host.clicks,
                      finalOff:host.state.active==0 && host.state.pending_off==0 && host.state.broken==0)
+        return (report,drive)
     }
 }

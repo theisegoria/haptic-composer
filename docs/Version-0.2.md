@@ -18,7 +18,7 @@ Extend the material and mechanism compiler in `Workbench.swift` and `Pattern.swi
 
 ### 0.2-P0-2 · Heartbeat, breathing and proximity
 
-**Implemented preview.** The [state mixer](States.md) offers three continuous voices, impact attenuation, a bounded single-owner queue, bench controls and finite sampled exports. This version uses a fixed monotone proximity mapping. Editable proximity curves, tag conditions, a unified queue for contact and state updates and physical calibration remain open.
+**Implemented preview.** The [state mixer](States.md) offers three continuous voices, impact attenuation, a bounded single-owner queue, bench controls and finite sampled exports. The fixed monotone proximity mapping stays the default. Optional [proximity curves](States.md#proximity-curves) are editable in the bench, saved in the project and used by every export. Rules accept a [tag condition](Engine.md#edit-the-bench) matched against event tags. `hc_director_post_contact` puts contacts in the [same queue](States.md#runtime) as state updates, and the offline bench uses it. Physical calibration remains open.
 
 Add a bounded host event ring, overflow counters and ducking to `Runtime/hc.c` before exposing `hc_director_post_state`. Keep one persistent voice per state alongside the 16 contact slots. Save `states` and a separate `state` gain in `buses`. Use only host-provided parameters.
 
@@ -28,7 +28,7 @@ Add a bounded host event ring, overflow counters and ducking to `Runtime/hc.c` b
 
 ### 0.2-P1-1 · Preview and bake
 
-**Source preview available.** The [profile batch](Profiles.md) exports isolated state clips at fixed parameters and static trigger curves per material. Equal requests reproduced all 24 sample files byte for byte. CTactile loaded each pattern and trigger offline. Physical calibration and dynamic yield playback remain open.
+**Source preview available.** The [profile batch](Profiles.md) exports isolated state clips at fixed parameters and static trigger curves per material. Equal requests reproduced all 24 sample files byte for byte. CTactile loaded each pattern and trigger offline. An optional [yield clip](Profiles.md#tactile-library-contents) per breaking material carries the fracture and click from the offline sweep. CTactile has not loaded a yield clip. Physical calibration and trigger switching on a controller remain open.
 
 Once both runtime paths work, add **Press** in Mechanisms for material, indenter, yield, force, compiled effect and residual. Add **States** in Bench for live scalars, waveforms and spectra. Extend `haptic-composer bake` with per-material `.tactiletrigger` profiles and fixed `.tactilepattern` samples including 60, 90 and 140 BPM. Use only validated format fields and label finite clips if looping is unavailable. Require byte-identical repeat bakes, file validation and working panels without the optional SDK. Report SDK checks and physical playback separately.
 

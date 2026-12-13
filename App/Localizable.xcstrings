@@ -3669,7 +3669,21 @@
           }
         }
       }
-    }
+    },
+    "Custom curve": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Custom curve"}},"ja":{"stringUnit":{"state":"needs_review","value":"カスタムカーブ"}}}},
+    "Fixed mapping: 0.5 to 6 pulses per second, strength equal to closeness.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Fixed mapping: 0.5 to 6 pulses per second, strength equal to closeness."}},"ja":{"stringUnit":{"state":"needs_review","value":"固定の対応：毎秒 0.5〜6 パルス、強さは近さと同じ値です。"}}}},
+    "At current closeness": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"At current closeness"}},"ja":{"stringUnit":{"state":"needs_review","value":"現在の近さでの値"}}}},
+    "%.2f pulses/s · strength %.2f": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%.2f pulses/s · strength %.2f"}},"ja":{"stringUnit":{"state":"needs_review","value":"%.2f パルス/秒 · 強さ %.2f"}}}},
+    "Pulses per second": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Pulses per second"}},"ja":{"stringUnit":{"state":"needs_review","value":"毎秒のパルス数"}}}},
+    "Pulse strength": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Pulse strength"}},"ja":{"stringUnit":{"state":"needs_review","value":"パルスの強さ"}}}},
+    "Points sit at 0, 25, 50, 75 and 100% closeness. Values never decrease. Device feel is uncalibrated.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Points sit at 0, 25, 50, 75 and 100% closeness. Values never decrease. Device feel is uncalibrated."}},"ja":{"stringUnit":{"state":"needs_review","value":"点は近さ 0、25、50、75、100% にあります。値が減少することはありません。実機での感触は未調整です。"}}}},
+    "Tag": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Tag"}},"ja":{"stringUnit":{"state":"needs_review","value":"タグ"}}}},
+    "Any tag": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Any tag"}},"ja":{"stringUnit":{"state":"needs_review","value":"任意のタグ"}}}},
+    "A tagged rule applies only to events with the same tag.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"A tagged rule applies only to events with the same tag."}},"ja":{"stringUnit":{"state":"needs_review","value":"タグ付きのルールは、同じタグを持つイベントにのみ適用されます。"}}}},
+    "Event tag": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Event tag"}},"ja":{"stringUnit":{"state":"needs_review","value":"イベントのタグ"}}}},
+    "No tag": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"No tag"}},"ja":{"stringUnit":{"state":"needs_review","value":"タグなし"}}}},
+    "Include yield clips": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Include yield clips"}},"ja":{"stringUnit":{"state":"needs_review","value":"降伏クリップを含める"}}}},
+    "Adds a finite fracture and click clip for each selected material whose press breaks at its yield force. A host still switches the trigger off.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Adds a finite fracture and click clip for each selected material whose press breaks at its yield force. A host still switches the trigger off."}},"ja":{"stringUnit":{"state":"needs_review","value":"押し込みが降伏力で破断する選択中の各素材に、破断とクリックの有限クリップを追加します。トリガーの解除はホスト側で行います。"}}}}
   },
   "version": "1.0"
 }

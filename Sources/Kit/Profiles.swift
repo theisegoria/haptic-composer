@@ -7,6 +7,8 @@ public struct ProfileBatch: Sendable, Equatable {
     public var breathsPerMinute: [Int]
     public var proximityPercent: [Int]
     public var seconds: Double
+    /// Adds one finite yield clip for each selected material whose press breaks. Off by default.
+    public var yieldClips = false
 
     public init(_ project: Project) {
         materials = project.bench.materials.map(\.id)
@@ -46,6 +48,21 @@ public struct ProfileBatch: Sendable, Equatable {
         }
     }
 
+    /// The press each material entry uses: the project's settings with that material.
+    static func press(_ material: String, in project: Project) -> PressAction {
+        var action = project.bench.press ?? PressAction(material:material)
+        action.material = material
+        return action
+    }
+
+    /// Selected materials that receive a yield clip, in export order.
+    public func yieldMaterials(in project: Project) -> [String] {
+        guard yieldClips else { return [] }
+        return materials.sorted().filter {
+            (try? Self.press($0,in:project).breaks(project.bench.materials)) ?? false
+        }
+    }
+
     var voices: [(StateVoice,Int)] {
         heartbeatBPM.sorted().map { (.heartbeat,$0) } +
         breathsPerMinute.sorted().map { (.breathing,$0) } +
@@ -56,17 +73,19 @@ public struct ProfileBatch: Sendable, Equatable {
 extension Engine {
     /// Writes one self-contained Tactile schema 1 library. No input contact data
     /// is read, and no device connection or controller transport is involved.
-    public static func bakeProfiles(_ request: ProfileBatch, from project: Project, to output: URL) throws {
+    /// Returns the number of yield clips written.
+    @discardableResult
+    public static func bakeProfiles(_ request: ProfileBatch, from project: Project, to output: URL) throws -> Int {
         try request.validate(for: project)
         let materials = Dictionary(uniqueKeysWithValues:project.bench.materials.map { ($0.id,$0) })
+        var yields = 0
         try stageLibrary(name: project.name, output: output) { folder in
             var entries = [[String:Any]]()
             for (i,material) in request.materials.sorted().enumerated() {
                 try Task.checkCancellation()
                 guard let surface = materials[material] else { throw StudioError("Unknown material \(material).") }
                 var p = project
-                var action = p.bench.press ?? PressAction(material:material)
-                action.material = material
+                let action = ProfileBatch.press(material,in:project)
                 p.bench.press = action
                 // User-defined material IDs never become paths.
                 let id = String(format:"press-%04d",i+1)
@@ -76,6 +95,25 @@ extension Engine {
                 entries.append(["id":id,"kind":"trigger","file":filename,"category":"mechanisms",
                                 "title":title,"tags":["press",material],
                                 "summary":"Static ten-zone resistance. Uncalibrated."])
+                guard request.yieldClips, try action.breaks(project.bench.materials) else { continue }
+                // The reference sweep presses for one second. Its drive holds the fracture and click.
+                let (sweep,drive) = try action.sweepDrive(project.bench.materials)
+                guard sweep.fractures == 1, sweep.clicks == 1,
+                      let crack = sweep.events.first(where: { $0.action == "fracture" }),
+                      let off = sweep.events.first(where: { $0.action == "off" && $0.milliseconds >= crack.milliseconds })
+                else { throw StudioError("The yield sweep for \(surface.name) did not break once.") }
+                let clipID = String(format:"yield-%04d",i+1)
+                let clip = clipID + ".wav", pattern = clipID + ".tactilepattern"
+                let name = "Yield · " + surface.name
+                try actuatorClip(samples:drive).write(to:folder.appendingPathComponent(clip))
+                try clipPattern(frames:drive.count/2,name:name,clip:clip,track:("press","Press"))
+                    .write(to:folder.appendingPathComponent(pattern))
+                entries.append(["id":clipID,"kind":"pattern","file":pattern,"category":"mechanisms",
+                                "title":name,"tags":["press","yield",material],
+                                "summary":"Finite clip, \(drive.count/2) stereo frames at 3 kHz. Fracture and click at "
+                                    + "\(crack.milliseconds) ms of a one-second press, trigger off at \(off.milliseconds) ms. "
+                                    + "No loop. Uncalibrated."])
+                yields += 1
             }
             for (voice,rate) in request.voices {
                 try Task.checkCancellation()
@@ -95,6 +133,8 @@ extension Engine {
                     title = "Proximity · \(rate)%"
                 }
                 p.bench.states = mix
+                // The fixed mapping keeps its earlier summary text.
+                let note = voice == .proximity && mix.proximityCurve != nil ? " Custom proximity curve." : ""
                 let bake = try Bake(p, isolatedState:voice)
                 let id = voice.rawValue + "-" + String(format:"%03d",rate)
                 let filename = id + ".tactilepattern"
@@ -103,10 +143,11 @@ extension Engine {
                 try pattern(bake,name:title,clip:clip,state:true).write(to:folder.appendingPathComponent(filename))
                 entries.append(["id":id,"kind":"pattern","file":filename,"category":"states",
                                 "title":title,"tags":["state",voice.rawValue],
-                                "summary":"Finite clip, \(bake.frames) stereo frames at 3 kHz. No loop."])
+                                "summary":"Finite clip, \(bake.frames) stereo frames at 3 kHz. No loop." + note])
             }
             return entries
         }
+        return yields
     }
 
     static func profileCommand(_ args: [String]) throws -> String {
@@ -130,10 +171,14 @@ extension Engine {
             case "--seconds":
                 guard let t = Double(value) else { throw StudioError(help) }
                 batch.seconds = t
+            case "--yield":
+                guard ["clips","none"].contains(value) else { throw StudioError(help) }
+                batch.yieldClips = value == "clips"
             default: throw StudioError(help)
             }
         }
-        try bakeProfiles(batch,from:project,to:URL(fileURLWithPath:destination))
-        return "Baked \(batch.materials.count) press profiles and \(batch.patternCount) finite state patterns in \(destination)."
+        let yields = try bakeProfiles(batch,from:project,to:URL(fileURLWithPath:destination))
+        let clips = batch.yieldClips ? ", \(yields) yield clips" : ""
+        return "Baked \(batch.materials.count) press profiles\(clips) and \(batch.patternCount) finite state patterns in \(destination)."
     }
 }

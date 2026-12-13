@@ -66,8 +66,7 @@ targets:
         OTHER_SWIFT_FLAGS: "$(inherited) -module-alias StudioKit=HapticComposerKit"
     scheme:
       testTargets: [HapticComposerTests]
-      gatherCoverageData: true
-      coverageTargets: [HapticComposerKit]
+      gatherCoverageData: false
   HapticComposerKit:
     type: library.static
     platform: macOS
@@ -79,6 +78,7 @@ targets:
         SKIP_INSTALL: YES
         PRODUCT_MODULE_NAME: HapticComposerKit
         DEFINES_MODULE: YES
+        SWIFT_INSTALL_OBJC_HEADER: NO
   HapticComposerCLI:
     type: tool
     productName: "haptic-composer"
@@ -98,8 +98,7 @@ targets:
       commandLineArguments:
         '--help': true
       testTargets: [HapticComposerTests]
-      gatherCoverageData: true
-      coverageTargets: [HapticComposerKit]
+      gatherCoverageData: false
   HapticComposerTests:
     type: bundle.unit-test
     platform: macOS

@@ -383,7 +383,6 @@
 			buildConfigurationList = 9356AB8CC70A034FE9B3A0EC /* Build configuration list for PBXNativeTarget "HapticComposerKit" */;
 			buildPhases = (
 				2AB16E877B8CFD4110F4780B /* Sources */,
-				3B87CFC3B7A00AF43F82E9F7 /* Copy Swift Objective-C Interface Header */,
 			);
 			buildRules = (
 			);
@@ -497,25 +496,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		3B87CFC3B7A00AF43F82E9F7 /* Copy Swift Objective-C Interface Header */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
-			);
-			name = "Copy Swift Objective-C Interface Header";
-			outputPaths = (
-				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXSourcesBuildPhase section */
 		2AB16E877B8CFD4110F4780B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -604,6 +584,7 @@
 				PRODUCT_MODULE_NAME = HapticComposerKit;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+				SWIFT_INSTALL_OBJC_HEADER = NO;
 			};
 			name = Debug;
 		};
@@ -823,6 +804,7 @@
 				PRODUCT_MODULE_NAME = HapticComposerKit;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+				SWIFT_INSTALL_OBJC_HEADER = NO;
 			};
 			name = Release;
 		};

@@ -50,6 +50,24 @@ mkdir -p build
 
 [Engine guide](docs/Engine.md) · [Runtime](Runtime) · [Architecture and roadmap](docs/Roadmap.md) · [Contributing](CONTRIBUTING.md) · [Packaging](docs/Release.md)
 
+## Project history
+
+After an edit, choose **Keep History** to save undo and redo with the `.hapticrules` file. Use **Project History** in the toolbar to inspect edits, change the storage limit or relink a moved asset. Change a material, a rule gain or the press setup. Send to Game omits saved history from the rules it publishes.
+
+Open a writable copy of [History.hapticrules](Examples/History.hapticrules) to try it. Three edits are active. Choose **Edit → Redo** for “Enable the hardwood press response”, then undo to return to the saved state.
+
+A project with history may contain deleted data. Use the [history commands](docs/STUDIO_PROJECT.md) to make a clean copy of the current content before sharing.
+
+```sh
+mkdir -p build
+work=$(mktemp -d "$PWD/build/history-demo.XXXXXXXX")
+swift build -c release --product haptic-composer
+cli=.build/release/haptic-composer
+"$cli" history init Examples/Sample.hapticrules --out "$work/Working.hapticrules"
+"$cli" history verify "$work/Working.hapticrules"
+"$cli" history extract "$work/Working.hapticrules" --out "$work/Current.hapticrules"
+```
+
 ## Send to Game
 
 Use **Send to Game** (⌥⌘L) to publish a snapshot into a local development channel. The [Studio Link guide](docs/STUDIOLINK.md) covers optional sending after save, file transfer and host acknowledgements. This tool supports `.hapticrules` documents, which can include the original events. Review embedded input data before sending a document. Sending never starts hardware playback.

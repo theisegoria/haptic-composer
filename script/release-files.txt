@@ -1,5 +1,6 @@
 CONTRIBUTING.md
 Examples/ContactBench.json
+Examples/History.hapticrules
 Examples/Press.hapticrules
 Examples/Sample.hapticrules
 Examples/States.hapticrules
@@ -19,6 +20,7 @@ docs/Profiles.md
 docs/Release.md
 docs/Roadmap.md
 docs/STUDIOLINK.md
+docs/STUDIO_PROJECT.md
 docs/States.md
 docs/Version-0.2.md
 docs/events.schema.json

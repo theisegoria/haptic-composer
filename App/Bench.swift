@@ -49,74 +49,47 @@ struct BenchView: View {
                         numberCard("Force", edit(\.force), 0...1000, "N")
                     }
                 }
-                readouts(plot)
+                HStack {
+                    if project.bench.kind == "impact" {
+                        let contact = project.bench.impact(mass: project["mass"], height: project["height"])
+                        Text(String(format:NSLocalizedString("Impact · %.3f N·s · %.3f ms",comment:"Bench measurement"),contact.impulse,contact.milliseconds)).monospacedDigit()
+                    } else {
+                        Text(String(format:NSLocalizedString("Slide · %.2f m/s · %.1f N",comment:"Bench measurement"),project.bench.speed,project.bench.force))
+                    }
+                    Spacer()
+                    Text(String(format: "%.0f Hz · %.1f ms",plot.carrier,plot.decayMS)).monospacedDigit()
+                }.font(.callout.weight(.medium))
+                Text("Impulse and Hertz contact time use the same formulas as Marathon Spatial, calculated here.")
+                    .font(.caption).foregroundStyle(.secondary)
                 ScopeGraph(plot: plot, spectrum: false, playhead: time * session.duration)
                 ScopeGraph(plot: plot, spectrum: true, playhead: time * session.duration)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Signal path").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    HStack(spacing: 5) {
-                        chip("Director", true)
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
-                        chip("Limiter + dither", true)
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
-                        chip("3 kHz", true)
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
-                        #if HC_ENABLE_CTACTILE
-                        chip("Tactile", true)
-                        #else
-                        chip("Tactile", false)
-                        #endif
-                        Image(systemName: "chevron.right").accessibilityHidden(true)
-                        chip("DualSense", false)
-                    }.font(.caption).imageScale(.small).foregroundStyle(.tertiary)
-                }.padding(.top, 2)
-                VStack(alignment: .leading, spacing: 5) {
-                    note("exclamationmark.triangle", "Every number here is a starting value. Nothing has been felt on hardware yet.", strong: true)
+                VStack(alignment: .leading, spacing: 4) {
                     #if !HC_ENABLE_CTACTILE
-                    note("gamecontroller", "Tactile is not linked, so this bench can’t play to a controller. Build with script/build_with_tactile.sh and the macOS CTactile framework.")
+                    Text("Tactile is not linked, so this bench can’t play to a controller. Build with script/build_with_tactile.sh and the macOS CTactile framework.")
                     #endif
-                    note("speaker.slash", "Marathon Spatial is not linked, so the bench makes no sound. Export the timed events for use in an audio host.")
-                    note("function", "Impulse and Hertz contact time use the same formulas as Marathon Spatial, calculated here.")
+                    Text("Marathon Spatial is not linked, so the bench makes no sound. Export the timed events for use in an audio host.")
+                    Text("Every number here is a starting value. Nothing has been felt on hardware yet.").fontWeight(.medium)
                 }
-                .padding(.top, 4)
+                .font(.caption).fixedSize(horizontal: false,vertical: true).padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.accent.opacity(scheme == .dark ? 0.18 : 0.09), in: RoundedRectangle(cornerRadius: 9))
+                HStack(spacing: 5) {
+                    chip("Director", true)
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                    chip("Limiter + dither", true)
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                    chip("3 kHz", true)
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                    #if HC_ENABLE_CTACTILE
+                    chip("Tactile", true)
+                    #else
+                    chip("Tactile", false)
+                    #endif
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                    chip("DualSense", false)
+                }.font(.caption)
             }.padding(Theme.Spacing.inspector)
         }
-    }
-
-    /// The four numbers that describe the current contact, as one row of tiles.
-    @ViewBuilder private func readouts(_ plot: BenchPlot) -> some View {
-        HStack(spacing: 7) {
-            if project.bench.kind == "impact" {
-                let contact = project.bench.impact(mass: project["mass"], height: project["height"])
-                readout("Impulse", String(format: "%.3f", contact.impulse), "N·s")
-                readout("Contact time", String(format: "%.3f", contact.milliseconds), "ms")
-            } else {
-                readout("Slide speed", String(format: "%.2f", project.bench.speed), "m/s")
-                readout("Force", String(format: "%.1f", project.bench.force), "N")
-            }
-            readout("Carrier", String(format: "%.0f", plot.carrier), "Hz")
-            readout("Decay", String(format: "%.1f", plot.decayMS), "ms")
-        }
-    }
-
-    private func readout(_ title: LocalizedStringKey, _ value: String, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(verbatim: value).font(.title3.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
-                Text(verbatim: unit).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 8)
-        .background(Theme.accent.opacity(scheme == .dark ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-        .accessibilityElement(children: .combine)
-    }
-
-    private func note(_ icon: String, _ text: LocalizedStringKey, strong: Bool = false) -> some View {
-        Label { Text(text).fixedSize(horizontal: false, vertical: true) } icon: {
-            Image(systemName: icon).foregroundStyle(strong ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
-        }
-        .font(.caption).foregroundStyle(strong ? .primary : .secondary)
     }
 
     private func chip(_ text: LocalizedStringKey, _ available: Bool) -> some View {
@@ -133,7 +106,7 @@ struct BenchView: View {
                 ForEach(project.bench.materials) { Text(verbatim:$0.displayName).tag($0.id) }
             }.labelsHidden().controlSize(.small)
         }.frame(maxWidth: .infinity,alignment: .leading).padding(9)
-            .background(.quaternary.opacity(0.45),in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+            .background(Theme.panel,in: RoundedRectangle(cornerRadius: Theme.Radius.card))
     }
 
     private func numberCard(_ title: LocalizedStringKey, _ value: Binding<Double>, _ range: ClosedRange<Double>, _ unit: String) -> some View {
@@ -146,7 +119,7 @@ struct BenchView: View {
                 Text(unit).foregroundStyle(.secondary)
             }.controlSize(.small)
         }.frame(maxWidth: .infinity,alignment: .leading).padding(9)
-            .background(.quaternary.opacity(0.45),in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+            .background(Theme.panel,in: RoundedRectangle(cornerRadius: Theme.Radius.card))
     }
 }
 
@@ -163,26 +136,24 @@ struct ScopeGraph: View {
         return String(format:NSLocalizedString("Waveform, %.1f milliseconds. Peak %.1f percent at %.1f milliseconds.",comment:"Bench measurement"),plot.seconds*1000,plot.peak*100,plot.peakMS)
     }
     var body: some View {
-        VStack(alignment: .leading,spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(LocalizedStringKey(spectrum ? "Spectrum" : "Haptic waveform")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.hudText)
+        VStack(alignment: .leading,spacing: 6) {
+            HStack {
+                Text(LocalizedStringKey(spectrum ? "Spectrum" : "Haptic waveform")).font(.headline)
                 Spacer()
-                if spectrum { Text("Device band · 50–400 Hz").font(.caption).foregroundStyle(Theme.hudSecondary.opacity(0.7)) }
-                else { Text("3 kHz · 8-bit steps").font(.caption).foregroundStyle(Theme.hudSecondary.opacity(0.7)) }
+                if spectrum { Text("Device band · 50–400 Hz").font(.caption).foregroundStyle(.secondary) }
+                else { Text("3 kHz · 8-bit steps").font(.caption).foregroundStyle(.secondary) }
             }
             Canvas { context, size in
                 let w = size.width, h = size.height
                 let stroke: CGFloat = contrast == .increased ? 2.5 : 1.6
-                let grid = Color.white.opacity(contrast == .increased ? 0.22 : 0.08)
                 if spectrum {
-                    context.fill(Path(roundedRect: CGRect(x: w/15, y: 0,width: w*350/750,height: h), cornerRadius: 3),
-                                 with: .color(Theme.accentLight.opacity(0.13)))
+                    context.fill(Path(CGRect(x: w/15, y: 0,width: w*350/750,height: h)),
+                                 with: .color(Theme.accent.opacity(0.16)))
                 }
                 for i in 0...8 {
-                    let x = min(w-1, w * CGFloat(i)/8)
-                    context.fill(Path(CGRect(x: x,y: 0,width: 1,height: h)), with: .color(grid))
+                    let x = w * CGFloat(i)/8
+                    context.fill(Path(CGRect(x: x,y: 0,width: 1,height: h)), with: .color(Theme.separator.opacity(0.65)))
                 }
-                if !spectrum { context.fill(Path(CGRect(x: 0,y: h/2,width: w,height: 1)), with: .color(grid)) }
                 let values = spectrum ? plot.spectrum : plot.signal
                 let peak = max(0.05,values.map { abs($0) }.max() ?? 0.05)
                 func point(_ i: Int, _ value: Float) -> CGPoint {
@@ -192,17 +163,7 @@ struct ScopeGraph: View {
                 var wave = Path()
                 wave.move(to: point(0,values[0]))
                 for i in 1..<values.count { wave.addLine(to: point(i,values[i])) }
-                if spectrum {
-                    var area = wave
-                    area.addLine(to: CGPoint(x: w, y: h)); area.addLine(to: CGPoint(x: 0, y: h)); area.closeSubpath()
-                    context.fill(area, with: .linearGradient(Gradient(colors: [Theme.accentLight.opacity(0.42), Theme.accentLight.opacity(0.02)]),
-                                                             startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
-                }
-                context.drawLayer { glow in
-                    glow.addFilter(.blur(radius: 4))
-                    glow.stroke(wave,with:.color(Theme.accentLight.opacity(0.55)),lineWidth:stroke+2)
-                }
-                context.stroke(wave,with:.color(Theme.accentLight),lineWidth:stroke+0.4)
+                context.stroke(wave,with:.color(Theme.accent),lineWidth:stroke+0.6)
                 if !spectrum {
                     var steps = Path()
                     steps.move(to: point(0,plot.steps[0]))
@@ -210,22 +171,19 @@ struct ScopeGraph: View {
                         steps.addLine(to: point(i,plot.steps[i-1]))
                         steps.addLine(to: point(i,plot.steps[i]))
                     }
-                    context.stroke(steps,with:.color(.white.opacity(0.72)),lineWidth:stroke*0.58)
+                    context.stroke(steps,with:.color(.primary.opacity(0.78)),lineWidth:stroke*0.58)
                     let x = (playhead-plot.start)/plot.seconds * w
-                    context.fill(Path(CGRect(x:x,y:0,width:1.5,height:h)),with:.color(.white.opacity(0.85)))
+                    context.fill(Path(CGRect(x:x,y:0,width:1.5,height:h)),with:.color(.secondary))
                 }
-            }.frame(height: spectrum ? 72 : 112).clipped()
+            }.frame(height: spectrum ? 59 : 80).clipped()
             HStack {
                 ForEach(0...4,id:\.self) { i in
                     if i > 0 { Spacer() }
                     Text(String(format: spectrum ? "%.0f Hz" : "%.1f ms",
                                 spectrum ? Double(i)*187.5 : 1000 * (plot.start + Double(i)*plot.seconds/4)))
                 }
-            }.font(.caption2).monospacedDigit().foregroundStyle(Theme.hudSecondary.opacity(0.62))
+            }.font(.caption2).monospacedDigit().foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 9)
-        .background(Theme.viewportBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.viewportPanel))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.viewportPanel).strokeBorder(.white.opacity(0.07)))
         .accessibilityElement(children: .ignore).accessibilityLabel(summary)
     }
 }

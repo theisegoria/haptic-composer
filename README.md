@@ -14,6 +14,10 @@ Adjust a contact parameter and compare its waveform and spectrum before testing 
 
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
 
+## Material resistance preview
+
+In Mechanisms, turn on **Material press** to inspect ten zones of contact force and resistance. The [press guide](docs/Press.md) covers the opt-in project upgrade, CLI report, static Tactile export and host-side break and hold behaviour. These settings have no hardware calibration yet.
+
 ## Xcode
 
 Open [HapticComposer.xcodeproj](HapticComposer.xcodeproj) directly. Select **My Mac** on Apple silicon. XcodeGen and a development team are unnecessary for local builds.

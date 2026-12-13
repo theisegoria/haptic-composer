@@ -6,6 +6,10 @@ The standard build works offline. An [optional CTactile build](#optional-control
 
 Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Bake** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The standard Play control always runs the visual preview, including in controller-enabled builds.
 
+## Material resistance
+
+The [material press preview](Press.md) adds an optional ten-zone contact curve, yield simulation and a portable C event state machine. The original dial remains the default.
+
 ## Edit the bench
 
 **Materials** edits mechanical properties and previews nominal frequency and decay. Import Presets accepts a JSON array of material records containing `id`, `name`, `stiffness`, `loss`, `density` in kg/m³, `grainMM`, `modulusGPa`, `poisson` and `restitution`. Event-file material definitions take precedence for imported sequences.

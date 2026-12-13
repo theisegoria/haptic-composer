@@ -207,6 +207,7 @@ public enum Engine {
       bake --rules <project.hapticrules> --events <file or folder> --library <new folder>
       render <project.hapticrules> --out <stereo.s8>
       trigger <project.hapticrules> --out <dial.tactiletrigger>
+      press <project.hapticrules> [--material <id>] [--out <new.hapticrules>]
     Import a version 1 events JSON file or use the built-in material bench.
     """
     static func resistance(_ project: Project) -> [Int] {

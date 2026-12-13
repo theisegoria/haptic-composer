@@ -35,10 +35,14 @@ extension Engine {
     }
 
     static func trigger(_ project: Project) throws -> Data {
-        let effect: [String: Any] = ["type": "multiplePositionFeedback", "strengths": resistance(project)]
-        let dial: [String: Any] = ["id": "dial", "name": "Two-stop dial", "side": "right", "effect": effect]
+        let press = project.bench.press
+        let values = try press?.compile(project.bench.materials).map(\.strength) ?? resistance(project)
+        let effect: [String: Any] = ["type": "multiplePositionFeedback", "strengths": values]
+        let dial: [String: Any] = ["id": press == nil ? "dial" : "press",
+                                   "name": press == nil ? "Two-stop dial" : "Material press",
+                                   "side": "right", "effect": effect]
         return try encode(["schemaVersion": 1, "format": "tactile.trigger",
-                           "name": "Dial resistance", "effects": [dial]])
+                           "name": press == nil ? "Dial resistance" : "Material press", "effects": [dial]])
     }
 
     static func actuatorClip(_ bake: Bake) -> Data {
@@ -150,10 +154,13 @@ extension Engine {
                             "tags": Array(Set(bake.recipes.map { $0.kind.rawValue })).sorted(),
                             "summary": "\(bake.recipes.count) events, \(bake.frames) stereo frames at 3 kHz"])
         }
-        try trigger(project).write(to: staging.appendingPathComponent("dial.tactiletrigger"), options: .atomic)
-        entries.append(["id": "dial", "kind": "trigger", "file": "dial.tactiletrigger",
-                        "category": "mechanisms", "title": "Two-stop dial", "tags": ["dial"],
-                        "summary": "Two resistance peaks across ten positions."])
+        let press = project.bench.press != nil
+        let id = press ? "press" : "dial"
+        let file = id + ".tactiletrigger"
+        try trigger(project).write(to: staging.appendingPathComponent(file), options: .atomic)
+        entries.append(["id": id, "kind": "trigger", "file": file,
+                        "category": "mechanisms", "title": press ? "Material press" : "Two-stop dial", "tags": [id],
+                        "summary": press ? "Static uncalibrated material resistance." : "Two resistance peaks across ten positions."])
         try encode(["schemaVersion": 1, "format": "tactile.library", "name": project.name, "entries": entries])
             .write(to: staging.appendingPathComponent("index.json"), options: .atomic)
         try fm.moveItem(at: staging, to: output)
@@ -161,11 +168,35 @@ extension Engine {
 
     public static func run(_ arguments: [String]) throws -> String {
         func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
+        if arguments.first == "press", arguments.count >= 2, arguments.count.isMultiple(of: 2) {
+            var project = try Project.read(Data(contentsOf: url(1)))
+            let bench = project.bench
+            var press = bench.press ?? PressAction(material: bench.b)
+            var output: URL?
+            var seen: Set<String> = []
+            for i in stride(from: 2, to: arguments.count, by: 2) {
+                guard seen.insert(arguments[i]).inserted else { throw StudioError(help) }
+                switch arguments[i] {
+                case "--material": press.material = arguments[i + 1]
+                case "--out": output = url(i + 1)
+                default: throw StudioError(help)
+                }
+            }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let report = try press.compile(bench.materials)
+            if let output {
+                guard output.pathExtension == Studio.projectExtension else { throw StudioError(help) }
+                project.bench.press = press
+                try project.encoded().write(to: output, options: .withoutOverwriting)
+            }
+            return String(decoding: try encoder.encode(report), as: UTF8.self)
+        }
         if arguments.count == 7, arguments[0] == "bake", arguments[1] == "--rules",
            arguments[3] == "--events", arguments[5] == "--library" {
             let project = try Project.read(Data(contentsOf: url(2)))
             let count = try library(project, events: url(4), output: url(6))
-            return "Baked \(count) patterns and one dial in \(arguments[6])."
+            return "Baked \(count) patterns and one mechanism in \(arguments[6])."
         }
         if arguments.count == 4, arguments[2] == "--out", ["trigger", "render"].contains(arguments[0]) {
             let p = try Project.read(Data(contentsOf: url(1)))

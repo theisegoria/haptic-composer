@@ -2,6 +2,36 @@
 #include <math.h>
 #include <string.h>
 
+int hc_press_update(hc_press_state *s, uint64_t now, double position,
+                    const uint8_t zones[10], double end_force, double yield_force,
+                    int break_on_yield, uint32_t interval_ms) {
+    if (!s || !zones || now < s->last_update_ms || !interval_ms ||
+        !(position >= 0 && position <= 1) || !isfinite(end_force) || end_force < 0 ||
+        !isfinite(yield_force) || yield_force < 0) return -1;
+    for (int i = 0; i < 10; ++i) if (zones[i] < 1 || zones[i] > 8) return -1;
+    s->last_update_ms = now;
+    if (position == 0) s->broken = 0;
+    if (break_on_yield && yield_force > 0 && !s->broken &&
+        end_force * position * sqrt(position) > yield_force) {
+        s->broken = 1;
+        s->pending_off = 1;
+        return HC_PRESS_CRACK | HC_PRESS_CLICK;
+    }
+    if (s->reported && now - s->last_report_ms < interval_ms) return 0;
+    if (s->pending_off || position == 0 || s->broken) {
+        if (!s->active && !s->pending_off) return 0;
+        s->active = s->pending_off = 0;
+        s->last_report_ms = now;
+        s->reported = 1;
+        return HC_PRESS_OFF;
+    }
+    if (s->active && memcmp(s->current, zones, 10) == 0) return 0;
+    memcpy(s->current, zones, 10);
+    s->active = s->reported = 1;
+    s->last_report_ms = now;
+    return HC_PRESS_CURVE;
+}
+
 static float uniform(uint32_t *state) {
     *state = *state * 1664525u + 1013904223u;
     return (float)(*state >> 8) / 16777216.0f;

@@ -16,20 +16,30 @@ struct Controls: View {
                 case .rules: ruleFields
                 case .bench: benchFields
                 case .mechanisms:
-                    heading("Dial feedback")
-                    Text("Adjust the ten zone strengths. Compile rounds each value to an integer from 1 to 8.")
-                        .font(.callout).foregroundStyle(.secondary)
-                    ParameterRow(label: "Detent strength", value: Binding(get: { project["detent"] }, set: {
-                        project["detent"] = $0.rounded()
-                        project.bench.zones = nil
-                    }), range: 1...8)
-                    Button("Reset Curve") { project.bench.zones = nil }
+                    Toggle("Material press", isOn: Binding(get: { project.bench.press != nil }, set: { enabled in
+                        var bench = project.bench
+                        bench.press = enabled ? PressAction(material: bench.b) : nil
+                        project.bench = bench
+                    }))
+                    if let action = Binding($project.bench.press) {
+                        PressSettings(action: action, materials: project.bench.materials)
+                    } else {
+                        heading("Dial feedback")
+                        Text("Adjust the ten zone strengths. Compile rounds each value to an integer from 1 to 8.")
+                            .font(.callout).foregroundStyle(.secondary)
+                        ParameterRow(label: "Detent strength", value: Binding(get: { project["detent"] }, set: {
+                            project["detent"] = $0.rounded()
+                            project.bench.zones = nil
+                        }), range: 1...8)
+                        Button("Reset Curve") { project.bench.zones = nil }
+                    }
                 }
                 Divider()
                 Button("Reset Controls") {
                     var p = project
                     p.values = Project().values
                     p.bench.width = 1
+                    if space == .mechanisms { p.bench.press = nil; p.bench.zones = nil }
                     project = p
                 }
                 if project.input != nil { Button("Use Sample") { project = Project() } }

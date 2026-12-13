@@ -29,6 +29,18 @@ int hc_fire(hc_director *d, uint32_t kind, float frequencyHz, float decaySeconds
 void hc_render(hc_director *d, int8_t *stereo, uint32_t frames);
 /* Optional oscilloscope tap, two floats per frame after limiting, before dither. */
 void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t frames);
+
+/* One zeroed state per contact. The host owns transport and contact event routing. */
+enum { HC_PRESS_CURVE = 1, HC_PRESS_OFF = 2, HC_PRESS_CRACK = 4, HC_PRESS_CLICK = 8 };
+typedef struct {
+    uint64_t last_update_ms, last_report_ms;
+    uint8_t current[10];
+    uint8_t active, broken, reported, pending_off;
+} hc_press_state;
+/* Returns flags above, 0 for no change, or -1 for invalid input. */
+int hc_press_update(hc_press_state *state, uint64_t now_ms, double position,
+                    const uint8_t strengths[10], double end_force_n, double yield_n,
+                    int break_on_yield, uint32_t interval_ms);
 #ifdef __cplusplus
 }
 #endif

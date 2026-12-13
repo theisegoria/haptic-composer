@@ -15,4 +15,6 @@ cli="$(swift build --show-bin-path)/haptic-composer"
 "$cli" bake --rules "$work/Rules.hapticrules" --events Examples/ContactBench.json --library "$work/Library"
 xcrun clang -std=c99 -Wall -Wextra -Werror -F "$framework" -framework CTactile \
     -Xlinker -rpath -Xlinker "$framework" Integrations/Tactile/verify.c -o "$work/check"
-"$work/check" "$work/Editable.tactilepattern" "$work/Library/contact-0001.tactilepattern" "$work/Library/dial.tactiletrigger"
+"$cli" press "$work/Rules.hapticrules" --material wood --out "$work/Press.hapticrules" > "$work/zones.json"
+"$cli" trigger "$work/Press.hapticrules" --out "$work/Press.tactiletrigger"
+"$work/check" "$work/Editable.tactilepattern" "$work/Library/contact-0001.tactilepattern" "$work/Library/dial.tactiletrigger" "$work/Press.tactiletrigger"

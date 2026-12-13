@@ -1,0 +1,126 @@
+{
+  "format" : "io.github.theisegoria.hapticcomposer",
+  "name" : "Impact bench",
+  "values" : {
+    "damping" : 1,
+    "detent" : 6,
+    "gain" : 1,
+    "gamma" : 0.6,
+    "height" : 0.8,
+    "mass" : 0.5,
+    "pan" : -0.24,
+    "stiffness" : 1
+  },
+  "version" : 2,
+  "workbench" : {
+    "a" : "steel",
+    "b" : "wood",
+    "force" : 5,
+    "kind" : "impact",
+    "materials" : [
+      {
+        "density" : 7850,
+        "grainMM" : 0.4,
+        "id" : "steel",
+        "loss" : 0.08,
+        "modulusGPa" : 200,
+        "name" : "Metal plate",
+        "poisson" : 0.29,
+        "restitution" : 0.6,
+        "stiffness" : 1
+      },
+      {
+        "density" : 720,
+        "grainMM" : 3.2,
+        "id" : "wood",
+        "loss" : 0.38,
+        "modulusGPa" : 12,
+        "name" : "Hardwood",
+        "poisson" : 0.35,
+        "restitution" : 0.5,
+        "stiffness" : 0.58
+      },
+      {
+        "density" : 1100,
+        "grainMM" : 6,
+        "id" : "rubber",
+        "loss" : 0.85,
+        "modulusGPa" : 0.005,
+        "name" : "Rubber",
+        "poisson" : 0.49,
+        "restitution" : 0.8,
+        "stiffness" : 0.14
+      },
+      {
+        "density" : 2700,
+        "grainMM" : 8,
+        "id" : "stone",
+        "loss" : 0.27,
+        "modulusGPa" : 50,
+        "name" : "Stone",
+        "poisson" : 0.25,
+        "restitution" : 0.5,
+        "stiffness" : 0.84
+      },
+      {
+        "density" : 2400,
+        "grainMM" : 1.5,
+        "id" : "ceramic",
+        "loss" : 0.12,
+        "modulusGPa" : 70,
+        "name" : "Ceramic",
+        "poisson" : 0.2,
+        "restitution" : 0.65,
+        "stiffness" : 0.95
+      }
+    ],
+    "press" : {
+      "calibrationForceN" : 3000,
+      "indenterRadiusM" : 0.005,
+      "kind" : "press",
+      "material" : "wood",
+      "onYield" : "break",
+      "travelToDepthM" : 2e-05
+    },
+    "rules" : [
+      {
+        "damping" : 1,
+        "gain" : 1,
+        "id" : "impact",
+        "kind" : "impact",
+        "pitch" : 1
+      },
+      {
+        "damping" : 1,
+        "gain" : 1,
+        "id" : "slide",
+        "kind" : "slide",
+        "pitch" : 1
+      },
+      {
+        "damping" : 1,
+        "gain" : 1,
+        "id" : "roll",
+        "kind" : "roll",
+        "pitch" : 1
+      },
+      {
+        "damping" : 1,
+        "gain" : 1,
+        "id" : "fracture",
+        "kind" : "fracture",
+        "pitch" : 1
+      },
+      {
+        "damping" : 1,
+        "gain" : 1,
+        "id" : "detent",
+        "kind" : "detent",
+        "pitch" : 1
+      }
+    ],
+    "singleEvent" : false,
+    "speed" : 0.55,
+    "width" : 1
+  }
+}

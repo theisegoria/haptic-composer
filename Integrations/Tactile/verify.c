@@ -34,7 +34,7 @@ static int verify_pattern(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4) return 2;
+    if (argc != 5) return 2;
     if (verify_pattern(argv[1]) || verify_pattern(argv[2])) return 1;
     tactile_trigger_effect effect;
     int32_t side = -1;
@@ -43,6 +43,12 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Dial decode failed (%d, side %d)\n", status, (int)side);
         return 1;
     }
-    puts("Dial decoded by CTactile. No controller used.");
+    side = -1;
+    status = tactile_trigger_from_document_file(argv[4], "press", &effect, &side);
+    if (status || side != TACTILE_TRIGGER_RIGHT) {
+        fprintf(stderr, "Press decode failed (%d, side %d)\n", status, (int)side);
+        return 1;
+    }
+    puts("Dial and material press decoded by CTactile. No controller used.");
     return 0;
 }

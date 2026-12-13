@@ -8,6 +8,8 @@ The [current bench](Engine.md) renders five contact kinds, offers a ten-zone dia
 
 ### 0.2-P0-1 · Press resistance
 
+**Implemented subset.** The [offline preview](Press.md) supports a scalar depth step, a saved press action, static export and C update flags. A host still needs to consume those flags. Device timing, calibration, tabulated depths and adapter behaviour remain to be measured.
+
 Extend the material and mechanism compiler in `Workbench.swift` and `Pattern.swift` after establishing a validated adapter for changing effects. Add a `press` action to the v2 rules with `indenterRadiusM`, `travelToDepthM` as a scale or table, `calibrationForceN`, optional `yieldForceN` and `onYield`. Keep the embedded event input’s separate `schemaVersion` compatible with existing fixtures.
 
 - Convert `SurfacePreset.modulusGPa` to pascals and use `poisson` to evaluate the ten depth samples with `F = 4 E √R δ^1.5 / (3 (1 − ν²))`. Map the calibration force to strength 8. Show the continuous curve, compiled strengths 1–8 and per-zone residuals. Report missing physical fields by name.
@@ -62,6 +64,6 @@ Run 1,000 sequences of 50 edits covering at least five real operation kinds. Req
 
 ## Migration and release evidence
 
-Write format specifications before changing writers. Generate small golden fixtures with the existing project and asset writers. Load them in new readers, check equivalent results with optional sections absent and reject malformed lengths and unsupported versions. `Project.read` in [Types.swift](../Sources/Kit/Types.swift) currently requires `version == 1`. Document the old reader’s rejection of a v2 project in a migration test. Provide and reopen a v1-compatible copy for representable content. Warn before omitting unsupported features.
+Write format specifications before changing writers. Generate small golden fixtures with the existing project and asset writers. Load them in new readers, check equivalent results with optional sections absent and reject malformed lengths and unsupported versions. `Project.read` in [Types.swift](../Sources/Kit/Types.swift) requires version 1 for a dial and version 2 for a material press. Document the old reader’s rejection of a v2 project in a migration test. Provide and reopen a v1-compatible copy for representable content. Warn before omitting unsupported features.
 
 Run the [release checks](Release.md), app and CLI fixtures, portable runtime tests and applicable hardware gates. Publish measured comparisons including failed targets, skipped gates and exact blockers. Keep the simpler reference as default when an approximation loses. List the pinned suite revision and observed feature status alongside the benchmark results. For comparisons needing an empirical limit, measure first and then allow 20% deterioration in the relevant direction. Keep hardware observations specific to the machine tested.

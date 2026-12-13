@@ -76,7 +76,7 @@ struct Editor: View {
                     Divider()
                     Button("Editable Pattern…") { save("tactilepattern") }
                     Button("Sampled Library…") { save("tactilelibrary") }
-                    Button("Dial Feedback…") { save("tactiletrigger") }
+                    Button("Trigger Feedback…") { save("tactiletrigger") }
                     Button("Signed 8-bit Drive…") { save("s8") }
                 }.disabled(exporting || busy || failure != nil)
                 Button("Inspector", systemImage: "sidebar.right") { inspector.toggle() }
@@ -104,7 +104,12 @@ struct Editor: View {
             } else if let session {
                 BenchView(project: project, session: session, time: seek)
             } else { ProgressView("Preparing bench") }
-        case .mechanisms: DialEditor(project: project)
+        case .mechanisms:
+            if let action = document.project.bench.press {
+                PressEditor(action: action, materials: document.project.bench.materials)
+            } else {
+                DialEditor(project: project)
+            }
         }
     }
 

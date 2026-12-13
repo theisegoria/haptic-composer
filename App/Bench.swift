@@ -287,9 +287,8 @@ struct LibrarySheet: View {
             defer { working = false }
             do {
                 try await Task.detached {
-                    let p = try files.0.map { try Project.read(Data(contentsOf: $0)) } ?? files.2
-                    if let events = files.1 { _ = try Engine.library(p,events:events,output:output) }
-                    else { try Engine.export(p, as: "tactilelibrary", to: output) }
+                    let recipes = try files.0.map { try Project.read(Data(contentsOf: $0)) }
+                    try Engine.library(current: files.2, rules: recipes, events: files.1, output: output)
                 }.value
                 finished(output); dismiss()
             } catch { self.error = error.localizedDescription }

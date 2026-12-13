@@ -211,3 +211,61 @@ private func project(_ bench: Bench) throws -> Project {
     p.bench.zones = [8]
     #expect(throws: StudioError.self) { try Project.read(p.encoded()) }
 }
+
+@Test func singleContactLibraryMatchesThePreviewAfterSequenceImport() throws {
+    var current = try project(Bench.demo)
+    current.inputName = "sequence.json"
+    current.name = "Single slide"
+    current.bench.singleEvent = true
+    current.bench.kind = "slide"
+    current.bench.speed = 1.8
+    let output = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString).appendingPathExtension("tactilelibrary")
+    defer { try? FileManager.default.removeItem(at: output) }
+    try Engine.export(current, as: "tactilelibrary", to: output)
+    let actual = try Data(contentsOf: output.appendingPathComponent("contact-0001.wav"))
+    #expect(try actual == Engine.actuatorClip(Bake(current)))
+    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: output.appendingPathComponent("index.json")))
+    let entries = try #require((json as? [String:Any])?["entries"] as? [[String:Any]])
+    #expect(entries[0]["title"] as? String == current.name)
+    #expect(entries[0]["tags"] as? [String] == ["slide"])
+    current.bench.singleEvent = false
+    #expect(try actual != Engine.actuatorClip(Bake(current)))
+}
+
+@Test func ruleLibraryKeepsCurrentEventsUntilExplicitlyReplaced() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at:root,withIntermediateDirectories:false)
+    defer { try? FileManager.default.removeItem(at:root) }
+    var current = try project(Bench(schemaVersion:1,events:[Event(kind:.impact,time:0)]))
+    current["mass"] = 2
+    current["height"] = 1.9
+    var rules = try project(Bench.demo)
+    rules.bench.kind = "slide"
+    rules.bench.singleEvent = true
+    rules.bench.rules[0].gain = 0.23
+    rules["gain"] = 0.7
+    rules["detent"] = 2
+    for single in [true,false] {
+        current.bench.singleEvent = single
+        let folder = root.appendingPathComponent(single ? "single" : "sequence")
+        try Engine.library(current:current,rules:rules,events:nil,output:folder)
+        var expected = current
+        expected.bench.rules = rules.bench.rules
+        expected["gain"] = rules["gain"]
+        let actual = try Data(contentsOf:folder.appendingPathComponent("contact-0001.wav"))
+        #expect(try actual == Engine.actuatorClip(Bake(expected)))
+        #expect(try actual != Engine.actuatorClip(Bake(current)))
+        #expect(try Data(contentsOf:folder.appendingPathComponent("dial.tactiletrigger")) == Engine.trigger(rules))
+    }
+    let external = root.appendingPathComponent("explicit.json")
+    let bytes = try JSONEncoder().encode(Bench(schemaVersion:1,events:[Event(kind:.roll,time:0.2)]))
+    try bytes.write(to:external)
+    let folder = root.appendingPathComponent("explicit")
+    try Engine.library(current:current,rules:rules,events:external,output:folder)
+    var expected = rules
+    expected.input = bytes
+    expected.bench.singleEvent = false
+    let actual = try Data(contentsOf:folder.appendingPathComponent("contact-0001.wav"))
+    #expect(try actual == Engine.actuatorClip(Bake(expected)))
+}

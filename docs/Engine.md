@@ -4,7 +4,7 @@ Drop a metal ball on wood, let it roll, then change the surface to cork. The ben
 
 The standard build works offline. An [optional CTactile build](#optional-controller-playback) adds a separate action for physical testing. All material properties and response defaults are starting points. A successful render establishes file compatibility. Controller feel and end-to-end latency still need hardware testing.
 
-Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Export** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The standard Play control always runs the visual preview, including in controller-enabled builds.
+Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Bake** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The standard Play control always runs the visual preview, including in controller-enabled builds.
 
 ## Edit the bench
 
@@ -30,6 +30,8 @@ mkdir -p build
 "$cli" trigger build/Impact.hapticrules --out build/Dial.tactiletrigger
 "$cli" bake --rules build/Impact.hapticrules --events Examples/ContactBench.json --library build/Contacts
 ```
+
+**Bake Library** treats the rule and event selections independently. With **Current bench**, the library contains the selected single contact or complete sequence, even if the document still holds an imported sequence. Selecting another rules document applies its recipes, matching material presets, mix and dial to the current events. The current mass, drop height and contact settings are retained. Explicitly selecting an events folder instead replaces the bench with those sequences.
 
 The library destination must be new. The baker stages the complete folder before publishing it. Supply a directory of event JSON files to bake a batch. It reads visible JSON files at that level in filename order. The event files replace the project's embedded bench for that bake.
 

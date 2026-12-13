@@ -74,11 +74,38 @@ extension Engine {
             let bake = try Bake(project)
             try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: url, options: .atomic)
         case "tactilelibrary":
-            let source = project.inputName.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
-            let item = (source ?? project.name, project.input)
-            try writeLibrary(project, count: 1, output: url) { _ in item }
+            try library(current: project, rules: nil, events: nil, output: url)
         default: throw StudioError("Unknown output format.")
         }
+    }
+
+    /// The sheet has independent rule and event selectors. A rules document carries
+    /// its own bench, which must never replace the selected current contact or sequence.
+    public static func library(current: Project, rules: Project?, events: URL?, output: URL) throws {
+        var project = rules ?? current
+        if let events {
+            _ = try library(project, events: events, output: output)
+            return
+        }
+        if rules != nil {
+            project.name = current.name
+            project.input = current.input
+            project.inputName = current.inputName
+            project["mass"] = current["mass"]
+            project["height"] = current["height"]
+            var bench = current.bench
+            let recipe = project.bench
+            let ids = Set(recipe.materials.map(\.id))
+            bench.materials = recipe.materials + bench.materials.filter { !ids.contains($0.id) }
+            bench.rules = recipe.rules
+            bench.width = recipe.width
+            bench.zones = recipe.zones
+            project.bench = bench
+        }
+        let single = project.bench.singleEvent
+        let source = single ? nil : project.inputName.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
+        let item = (source ?? project.name, single ? nil : project.input)
+        try writeLibrary(project, count: 1, output: output) { _ in item }
     }
 
     public static func library(_ project: Project, events: URL, output: URL) throws -> Int {
@@ -92,7 +119,9 @@ extension Engine {
                 .filter { $0.pathExtension.lowercased() == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
             : [events]
         guard !files.isEmpty else { throw StudioError("No JSON event files in \(events.lastPathComponent).") }
-        try writeLibrary(project, count: files.count, output: output) { index in
+        var sequence = project
+        sequence.bench.singleEvent = false
+        try writeLibrary(sequence, count: files.count, output: output) { index in
             let file = files[index]
             return (file.deletingPathExtension().lastPathComponent, try Data(contentsOf: file))
         }
@@ -110,7 +139,6 @@ extension Engine {
         for index in 0..<count {
             var p = project
             let (name, input) = try item(index)
-            if input != nil { p.bench.singleEvent = false }
             p.input = input
             let bake = try Bake(p)
             let id = String(format: "contact-%04d", index + 1)

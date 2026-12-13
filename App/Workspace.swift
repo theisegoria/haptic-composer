@@ -20,14 +20,14 @@ struct ControllerPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             let active = output.owner == owner
-            Button(active ? "Stop DualSense" : "Play on DualSense",
+            Button(LocalizedStringKey(active ? "Stop DualSense" : "Play on DualSense"),
                    systemImage: active ? "stop.fill" : "gamecontroller") {
                 if active { output.stop(owner) }
                 else { output.play(project, owner: owner) }
             }
             .disabled(output.owner != nil && !active)
             .help("Play this complete bench once on the first connected Bluetooth DualSense. No trigger changes.")
-            Text(output.status).font(.caption).foregroundStyle(.secondary)
+            Text(LocalizedStringKey(output.status)).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Experimental Bluetooth output · 3 kHz stereo")
                 .font(.caption2).foregroundStyle(.secondary)
@@ -167,7 +167,7 @@ private enum ControllerDevice {
             case .queued:
                 if !announced {
                     announced = true
-                    await progress(String(format: "Playing %.2f s on DualSense…", stream.duration))
+                    await progress(String(format: NSLocalizedString("Playing %.2f s on DualSense…",comment:"Controller progress"), stream.duration))
                 }
             case .waiting:
                 try await Task.sleep(for: .milliseconds(5))
@@ -176,7 +176,7 @@ private enum ControllerDevice {
                 try await Task.sleep(for: .milliseconds(24))
                 let end = try metrics(pad)
                 guard end.reports_sent > 0 else { throw StudioError("The driver reported no sent packets.") }
-                return "\(end.reports_sent) reports sent · \(end.reports_dropped) dropped · \(end.underrun_ticks) underruns"
+                return String(format:NSLocalizedString("%lld reports sent · %lld dropped · %lld underruns",comment:"Bluetooth result"),Int64(end.reports_sent),Int64(end.reports_dropped),Int64(end.underrun_ticks))
             }
         }
         throw StudioError("The controller stream did not drain. Playback stopped.")

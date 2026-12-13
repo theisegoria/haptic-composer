@@ -183,3 +183,31 @@ private func project(_ bench: Bench) throws -> Project {
     p["gain"] = 0
     #expect(throws: StudioError.self) { try ControllerStream(project: p) }
 }
+
+@Test func authoringChangesBenchRulesAndDial() throws {
+    var p = Project()
+    p.bench.singleEvent = true
+    let original = try Bake(p)
+    #expect(original.recipes.count == 1)
+    let descriptor = p.bench.impact(mass: 0.5, height: 0.8)
+    #expect(abs(descriptor.impulse - 2.9709) < 0.01)
+    #expect(descriptor.milliseconds > 0)
+    var r = ContactRule(id: "plank",kind: "impact",material:"wood")
+    r.gain = 0.1
+    p.bench.rules.append(r)
+    let changed = try Bake(p)
+    #expect(changed.recipes[0].level < original.recipes[0].level)
+    p.bench.kind = "slide"
+    p.bench.speed = 1.5
+    p.bench.force = 8
+    p.bench.width = 0
+    p.bench.zones = [1,1.7,3,4,6,8,3,2,1,1]
+    #expect(try Bake(p).recipes[0].pan == 0)
+    #expect(Engine.resistance(p)[1] == 2)
+    #expect(try Project.read(p.encoded()) == p)
+    let plot = try Engine.Session(p).plot(at:0)
+    #expect(plot.spectrum.count == 97 && plot.steps.count == 120 && plot.signal.count == 120)
+    #expect(plot.steps != plot.signal)
+    p.bench.zones = [8]
+    #expect(throws: StudioError.self) { try Project.read(p.encoded()) }
+}

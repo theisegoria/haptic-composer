@@ -34,7 +34,7 @@ struct Editor: View {
     @State private var busy = false
     private var space: ComposerSpace { ComposerSpace(rawValue: index) ?? .bench }
     private var project: Binding<Project> {
-        Binding(get: { document.project }, set: { document.change($0, undo: undo, name: "Edit \(index == 2 ? "Bench" : "Settings")") })
+        Binding(get: { document.project }, set: { document.change($0, undo: undo, name: index == 2 ? String(localized:"Edit Bench") : String(localized:"Edit Settings")) })
     }
     private var seek: Binding<Double> {
         Binding(get: { time }, set: { playing = false; time = min(1,max(0,$0)) })
@@ -61,7 +61,7 @@ struct Editor: View {
                     .inspectorColumnWidth(min: 205, ideal: 235, max: 350)
             }
         }
-        .navigationSubtitle(document.project.inputName ?? document.project.name)
+        .navigationSubtitle(document.project.inputName ?? (document.project.name == Studio.sample ? NSLocalizedString(Studio.sample,comment:"Demo name") : document.project.name))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if space == .materials {
@@ -100,7 +100,7 @@ struct Editor: View {
         case .rules: RuleList(project: document.project, selected: $rule)
         case .bench:
             if let failure {
-                ContentUnavailableView("Preview unavailable", systemImage: "exclamationmark.triangle", description: Text(failure))
+                ContentUnavailableView("Preview unavailable", systemImage: "exclamationmark.triangle", description: Text(LocalizedStringKey(failure)))
             } else if let session {
                 BenchView(project: project, session: session, time: seek)
             } else { ProgressView("Preparing bench") }
@@ -127,7 +127,7 @@ struct Editor: View {
                 rule = new.id
             }
         case .bench:
-            Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
+            Button(LocalizedStringKey(playing ? "Pause" : "Play"), systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                 .accessibilityHint("Play the visual preview only.")
                 .disabled(session == nil || failure != nil)
         case .mechanisms:
@@ -138,7 +138,7 @@ struct Editor: View {
     private var statusBar: some View {
         HStack(spacing: 10) {
             if space == .bench {
-                Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
+                Button(LocalizedStringKey(playing ? "Pause" : "Play"), systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                     .labelStyle(.iconOnly).keyboardShortcut(.space, modifiers: [])
                 Slider(value: seek, in: 0...1) { Text("Playhead") }.labelsHidden().frame(minWidth: 65, maxWidth: 200)
                     .accessibilityValue(String(format: "%.1f ms", time * (session?.duration ?? 0) * 1000))
@@ -189,7 +189,7 @@ struct Editor: View {
         playing = false
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
-        panel.message = presets ? "Choose a JSON array of material presets." : "Choose a bench events file."
+        panel.message = presets ? String(localized:"Choose a JSON array of material presets.") : String(localized:"Choose a bench events file.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let source = document.project
         Task {
@@ -210,8 +210,8 @@ struct Editor: View {
                     _ = try Engine.Session(p)
                     return p
                 }.value
-                guard source == document.project else { throw StudioError("The project changed during import.") }
-                document.change(imported, undo: undo, name: "Import")
+                guard source == document.project else { throw StudioError(String(localized:"The project changed during import.")) }
+                document.change(imported, undo: undo, name: String(localized:"Import"))
                 if !presets { index = ComposerSpace.bench.rawValue }
             } catch { NSAlert(error: error).runModal() }
         }

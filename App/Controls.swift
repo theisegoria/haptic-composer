@@ -66,11 +66,11 @@ struct Controls: View {
             let item = $project.bench.rules[i]
             heading("Condition")
             Picker("Event", selection: item.kind) {
-                ForEach(["impact","slide","roll","fracture","detent"],id:\.self) { Text($0.capitalized).tag($0) }
+                ForEach(["impact","slide","roll","fracture","detent"],id:\.self) { Text(LocalizedStringKey($0.capitalized)).tag($0) }
             }
             Picker("Material B", selection: item.material) {
                 Text("Any").tag(String?.none)
-                ForEach(project.bench.materials) { Text($0.name).tag(Optional($0.id)) }
+                ForEach(project.bench.materials) { Text(verbatim:$0.displayName).tag(Optional($0.id)) }
             }
             heading("Recipe")
             ParameterRow(label: "Gain", value: item.gain, range: 0...2)
@@ -96,8 +96,8 @@ struct Controls: View {
     private var benchFields: some View {
         VStack(alignment: .leading, spacing: 12) {
             heading(project.bench.kind == "impact" ? "Recipe · Impact" : "Recipe · Slide")
-            LabeledContent("Carrier", value: "From stiffness")
-            LabeledContent("Decay", value: "From loss")
+            LabeledContent("Carrier", value: String(localized:"From stiffness"))
+            LabeledContent("Decay", value: String(localized:"From loss"))
             parameter("gamma","Exponent γ")
             LabeledContent("2nd partial", value: "½ f, 40%")
             route
@@ -105,7 +105,7 @@ struct Controls: View {
             parameter("pan", "Pan")
             ParameterRow(label: "Width", value: $project.bench.width, range: 0...1)
             heading("Mix")
-            LabeledContent("Bus", value: project.bench.kind.capitalized)
+            LabeledContent("Bus", value: NSLocalizedString(project.bench.kind.capitalized,comment:"Bus"))
             LabeledContent("Voices", value: "16")
             parameter("gain","Master gain")
             DisclosureGroup("Synthesis") {
@@ -132,8 +132,8 @@ struct ParameterRow: View {
     var pan = false
     private var formatted: String {
         if pan {
-            if abs(value) < 0.005 { return "Center" }
-            return String(format: "%@ %.0f%%", value < 0 ? "L" : "R", abs(value)*100)
+            if abs(value) < 0.005 { return String(localized:"Center") }
+            return String(format: "%@ %.0f%%", value < 0 ? String(localized:"L") : String(localized:"R"), abs(value)*100)
         }
         return value.formatted(.number.precision(.fractionLength(0...3))) + (unit.isEmpty ? "" : " " + unit)
     }
@@ -155,7 +155,7 @@ struct MaterialList: View {
     @Binding var selected: String?
     var body: some View {
         Table(project.bench.materials, selection: $selected) {
-            TableColumn("Material", value: \.name).width(min: 100, ideal: 130)
+            TableColumn("Material") { Text(verbatim:$0.displayName) }.width(min: 100, ideal: 130)
             TableColumn("Stiffness") { Text($0.stiffness, format: .number.precision(.fractionLength(2))) }
             TableColumn("Loss") { Text($0.loss, format: .number.precision(.fractionLength(2))) }
             TableColumn("kg/m³") { Text($0.density, format: .number.precision(.fractionLength(0))) }
@@ -173,10 +173,10 @@ struct RuleList: View {
             Section("Most specific first") {
                 ForEach(project.bench.orderedRules) { rule in
                     HStack(spacing: 14) {
-                        Label(rule.kind.capitalized, systemImage: "waveform").font(.headline)
+                        Label(LocalizedStringKey(rule.kind.capitalized), systemImage: "waveform").font(.headline)
                         VStack(alignment: .leading) {
-                            Text(project.bench.materials.first { $0.id == rule.material }?.name ?? "Any material")
-                            Text(String(format: "Gain %.2f · Carrier ×%.2f · Damping ×%.2f",rule.gain,rule.pitch,rule.damping))
+                            Text(project.bench.materials.first { $0.id == rule.material }?.displayName ?? String(localized:"Any material"))
+                            Text(String(format: NSLocalizedString("Gain %.2f · Carrier ×%.2f · Damping ×%.2f",comment:"Rule summary"),rule.gain,rule.pitch,rule.damping))
                                 .foregroundStyle(.secondary).font(.caption).monospacedDigit()
                         }
                         Spacer()
@@ -185,5 +185,13 @@ struct RuleList: View {
                 }
             }
         }
+    }
+}
+
+extension SurfacePreset {
+    /// Preserve user edits and imported names. Translate only unchanged built-in examples.
+    var displayName: String {
+        let originals = ["steel":"Metal plate","wood":"Hardwood","rubber":"Rubber","stone":"Stone","ceramic":"Ceramic"]
+        return originals[id] == name ? NSLocalizedString(name,comment:"Built-in material") : name
     }
 }

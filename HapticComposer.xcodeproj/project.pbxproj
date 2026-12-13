@@ -18,11 +18,13 @@
 		883761C56D588399472192DD /* HapticComposer.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2AF1A5E1D9F2C31F9A52B897 /* HapticComposer.icon */; };
 		9A4A3D86D6701270712852A4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EE307DF4EEC96E81726BF0FA /* Assets.xcassets */; };
 		CF2FED3BE08B5E954FA4420D /* Viewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E29E0536FA8F2CC076769FD /* Viewport.swift */; };
+		D15F8EBBBB77FB1ABAA94C90 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */; };
 		FE8762D289E93D4DB58F9902 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5877EA42824CA5F01DA4334 /* Workspace.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		048B7F80E4EC2B918A790F3B /* Scene.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Scene.metal; sourceTree = "<group>"; };
+		1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		2AF1A5E1D9F2C31F9A52B897 /* HapticComposer.icon */ = {isa = PBXFileReference; path = HapticComposer.icon; sourceTree = "<group>"; };
 		394830C9137F9BBD84DCD617 /* HapticComposer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HapticComposer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3DF5869E44467A818FCE3AAB /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
@@ -91,6 +93,7 @@
 				DDEFCBFF03590060383A4789 /* Bench.swift */,
 				3DF5869E44467A818FCE3AAB /* Controls.swift */,
 				FB9739B4C26D9D1BC009AE50 /* Editor.swift */,
+				1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */,
 				048B7F80E4EC2B918A790F3B /* Scene.metal */,
 				DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */,
 				F284537D2C28E012213A4B3B /* Theme.swift */,
@@ -144,6 +147,7 @@
 			knownRegions = (
 				Base,
 				en,
+				ja,
 			);
 			mainGroup = 23AD3CFC7ECCF07CD7A3EDAF;
 			minimizedProjectReferenceProxies = 1;
@@ -166,6 +170,7 @@
 			files = (
 				9A4A3D86D6701270712852A4 /* Assets.xcassets in Resources */,
 				883761C56D588399472192DD /* HapticComposer.icon in Resources */,
+				D15F8EBBBB77FB1ABAA94C90 /* Localizable.xcstrings in Resources */,
 				1AC71BEA08C4F1B11F9C15A8 /* Runtime in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

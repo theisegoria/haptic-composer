@@ -6,6 +6,16 @@ The standard build works offline. An [optional CTactile build](#optional-control
 
 Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Export** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The standard Play control always runs the visual preview, including in controller-enabled builds.
 
+## Edit the bench
+
+**Materials** edits mechanical properties and previews nominal frequency and decay. Import Presets accepts a JSON array of material records containing `id`, `name`, `stiffness`, `loss`, `density` in kg/m³, `grainMM`, `modulusGPa`, `poisson` and `restitution`. Event-file material definitions take precedence for imported sequences.
+
+**Rules** applies the first matching recipe. Rules with a matching second material precede catch-all rules. A rule scales gain, carrier and damping. The current route supports events only. Marathon Spatial audio rendering is unavailable.
+
+**Bench** initially shows the project sequence. Editing a contact card switches to a single impact or slide. Turn off Single contact to return to the complete sequence. A single impact uses a sphere radius inferred from mass and density, the lower restitution coefficient of the two materials and a fixed second body. The impulse is `(1 + e)mv`. Contact time uses the two-body Hertz effective modulus. In slide mode, force multiplied by speed and a 0.2-second reference interval controls response. The waveform compares a limiter tap against the final signed samples. The shaded band is a provisional 50–400 Hz target.
+
+**Mechanisms** edits ten continuous zone strengths. Drag the curve or type values. The residual row shows how far each requested value moves when rounded to a valid integer. Compile exports this profile as a Tactile dial.
+
 ## Build a pattern library
 
 Run these commands from the project root with Xcode 27 selected.

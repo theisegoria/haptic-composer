@@ -52,9 +52,9 @@ struct BenchView: View {
                 HStack {
                     if project.bench.kind == "impact" {
                         let contact = project.bench.impact(mass: project["mass"], height: project["height"])
-                        Text(String(format: "Impact · %.3f N·s · %.3f ms",contact.impulse,contact.milliseconds)).monospacedDigit()
+                        Text(String(format:NSLocalizedString("Impact · %.3f N·s · %.3f ms",comment:"Bench measurement"),contact.impulse,contact.milliseconds)).monospacedDigit()
                     } else {
-                        Text(String(format: "Slide · %.2f m/s · %.1f N",project.bench.speed,project.bench.force))
+                        Text(String(format:NSLocalizedString("Slide · %.2f m/s · %.1f N",comment:"Bench measurement"),project.bench.speed,project.bench.force))
                     }
                     Spacer()
                     Text(String(format: "%.0f Hz · %.1f ms",plot.carrier,plot.decayMS)).monospacedDigit()
@@ -103,7 +103,7 @@ struct BenchView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Picker(title,selection: selection) {
-                ForEach(project.bench.materials) { Text($0.name).tag($0.id) }
+                ForEach(project.bench.materials) { Text(verbatim:$0.displayName).tag($0.id) }
             }.labelsHidden().controlSize(.small)
         }.frame(maxWidth: .infinity,alignment: .leading).padding(9)
             .background(Theme.panel,in: RoundedRectangle(cornerRadius: Theme.Radius.card))
@@ -131,14 +131,14 @@ struct ScopeGraph: View {
     private var summary: String {
         if spectrum {
             let bin = plot.spectrum.indices.max { plot.spectrum[$0] < plot.spectrum[$1] } ?? 0
-            return String(format: "Spectrum, strongest bin %.0f Hz. Shaded device band 50 to 400 Hz.",Double(bin)*3000/384)
+            return String(format:NSLocalizedString("Spectrum, strongest bin %.0f Hz. Shaded device band 50 to 400 Hz.",comment:"Bench measurement"),Double(bin)*3000/384)
         }
-        return String(format: "Waveform, %.1f milliseconds. Peak %.1f percent at %.1f milliseconds.",plot.seconds*1000,plot.peak*100,plot.peakMS)
+        return String(format:NSLocalizedString("Waveform, %.1f milliseconds. Peak %.1f percent at %.1f milliseconds.",comment:"Bench measurement"),plot.seconds*1000,plot.peak*100,plot.peakMS)
     }
     var body: some View {
         VStack(alignment: .leading,spacing: 6) {
             HStack {
-                Text(spectrum ? "Spectrum" : "Haptic waveform").font(.headline)
+                Text(LocalizedStringKey(spectrum ? "Spectrum" : "Haptic waveform")).font(.headline)
                 Spacer()
                 if spectrum { Text("Device band · 50–400 Hz").font(.caption).foregroundStyle(.secondary) }
                 else { Text("3 kHz · 8-bit steps").font(.caption).foregroundStyle(.secondary) }
@@ -252,18 +252,18 @@ struct LibrarySheet: View {
     var body: some View {
         VStack(alignment: .leading,spacing: 16) {
             Text("Bake a Tactile library").font(.title2.bold())
-            LabeledContent("Rules", value: rules?.lastPathComponent ?? "Current document")
+            LabeledContent("Rules", value: rules?.lastPathComponent ?? String(localized:"Current document"))
             Button("Choose Rules…") {
                 let panel = NSOpenPanel()
                 if panel.runModal() == .OK { rules = panel.url }
             }
-            LabeledContent("Events", value: events?.lastPathComponent ?? "Current bench")
+            LabeledContent("Events", value: events?.lastPathComponent ?? String(localized:"Current bench"))
             Button("Choose Events Folder…") {
                 let panel = NSOpenPanel()
                 panel.canChooseDirectories = true; panel.canChooseFiles = false
                 if panel.runModal() == .OK { events = panel.url }
             }
-            LabeledContent("Library", value: output?.lastPathComponent ?? "Choose a new folder")
+            LabeledContent("Library", value: output?.lastPathComponent ?? String(localized:"Choose a new folder"))
             Button("Choose Destination…") {
                 let panel = NSSavePanel()
                 panel.nameFieldStringValue = "Contacts.tactilelibrary"
@@ -271,7 +271,7 @@ struct LibrarySheet: View {
             }
             Text("haptic-composer bake --rules r.hapticrules --events dir/ --library out/")
                 .font(.system(.caption,design:.monospaced)).textSelection(.enabled)
-            if let error { Text(error).foregroundStyle(.red) }
+            if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)

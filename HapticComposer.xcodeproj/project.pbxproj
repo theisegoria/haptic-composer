@@ -12,78 +12,281 @@
 		12ADA7AC016DCD00DEFE051C /* StudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */; };
 		1AC71BEA08C4F1B11F9C15A8 /* Runtime in Resources */ = {isa = PBXBuildFile; fileRef = D5CBCB5D08CB4B5553252A51 /* Runtime */; };
 		3069DC7C5AEEBFC6641C1453 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF5869E44467A818FCE3AAB /* Controls.swift */; };
+		329ABF89599B236EEC822AC3 /* Pattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D9A53871B6A3C6329257958 /* Pattern.swift */; };
+		362F5576E8FF8796ECA220D6 /* hc.c in Sources */ = {isa = PBXBuildFile; fileRef = 0C2B8324837ED4CA5E338554 /* hc.c */; };
+		3CF091F4DA07799163A7E4E3 /* BenchPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C548A56C82344A097D808C /* BenchPreview.swift */; };
 		428A55A4354C881024314E9D /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB9739B4C26D9D1BC009AE50 /* Editor.swift */; };
+		4EF231E60D9544E50F55D06E /* libHapticComposerKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */; };
 		52C5034BB9637E14C42AE1CD /* Scene.metal in Sources */ = {isa = PBXBuildFile; fileRef = 048B7F80E4EC2B918A790F3B /* Scene.metal */; };
-		632BE82FC177D3615D88C217 /* StudioKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6BB161EC07C85ABBF4AFF88C /* StudioKit */; };
+		53A5C36E93A258A427AA4C80 /* libHapticComposerKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */; };
+		55C1969C5920D0188D012F06 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF272C32F5737CBBF502F56 /* Studio.swift */; };
+		5EF384ABAA3B2DA38DF8A099 /* haptic-composer in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 04646177809C9B35E682CCC8 /* haptic-composer */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		6B620699103FBE404293AA5C /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1060E970CACD82B267FAD76 /* Engine.swift */; };
+		740E00FBA5C956D915A3AC67 /* libHapticComposerKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */; };
+		79BAD8B52C6690B2D89562C9 /* ProjectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 268F420310874604930D73AC /* ProjectTests.swift */; };
 		883761C56D588399472192DD /* HapticComposer.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2AF1A5E1D9F2C31F9A52B897 /* HapticComposer.icon */; };
 		9A4A3D86D6701270712852A4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EE307DF4EEC96E81726BF0FA /* Assets.xcassets */; };
+		A28D49F93E1A48CE82D6B8E0 /* ControllerStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED8611161C49AB24AE74174 /* ControllerStream.swift */; };
+		C0BE7FEC338EFC3DC7157A77 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49C7D75842EF6B115D230C9 /* main.swift */; };
+		C8B31E761DBC198CDC57F83D /* ThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C7F5A22C4815353E1EAB74 /* ThemeTests.swift */; };
+		CADAD491622687D951722728 /* Workbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ECE92F6B730177F011117A9 /* Workbench.swift */; };
 		CF2FED3BE08B5E954FA4420D /* Viewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E29E0536FA8F2CC076769FD /* Viewport.swift */; };
 		D15F8EBBBB77FB1ABAA94C90 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */; };
+		F749BDE8180F2B65A3440558 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38DF0D76505A86C70322314B /* Types.swift */; };
+		F84DE3AE3982421EE12659E6 /* StudioPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = F04CE6129BCA65E67E3A0B5F /* StudioPalette.swift */; };
+		FD7B26E5CFD972964D309870 /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB9899EDA1B4D196CD109994 /* EngineTests.swift */; };
 		FE8762D289E93D4DB58F9902 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5877EA42824CA5F01DA4334 /* Workspace.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		39C3EA52E79B38A67DFB9FA3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CB4A43CE6863D872E2E7EE93 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E15E6386FA7A555850129B3;
+			remoteInfo = HapticComposerKit;
+		};
+		45F7BEB78D06F4782D4D2468 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CB4A43CE6863D872E2E7EE93 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E15E6386FA7A555850129B3;
+			remoteInfo = HapticComposerKit;
+		};
+		89FB1F8CDD42B1073CBF67D9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CB4A43CE6863D872E2E7EE93 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E15E6386FA7A555850129B3;
+			remoteInfo = HapticComposerKit;
+		};
+		EBBA888965DE67DFFCDF97B6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CB4A43CE6863D872E2E7EE93 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3268F008CC7F0BEA62F52BD9;
+			remoteInfo = HapticComposerCLI;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5F8685F6ED618BCFA520460E /* Embed Dependencies */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				5EF384ABAA3B2DA38DF8A099 /* haptic-composer in Embed Dependencies */,
+			);
+			name = "Embed Dependencies";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		04646177809C9B35E682CCC8 /* haptic-composer */ = {isa = PBXFileReference; includeInIndex = 0; path = "haptic-composer"; sourceTree = BUILT_PRODUCTS_DIR; };
 		048B7F80E4EC2B918A790F3B /* Scene.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Scene.metal; sourceTree = "<group>"; };
+		08C548A56C82344A097D808C /* BenchPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchPreview.swift; sourceTree = "<group>"; };
+		0C2B8324837ED4CA5E338554 /* hc.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = hc.c; sourceTree = "<group>"; };
+		0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libHapticComposerKit.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		126AB91D72643A37BC9C84DA /* Sample.hapticrules */ = {isa = PBXFileReference; path = Sample.hapticrules; sourceTree = "<group>"; };
+		18A09EBC401034811F62A161 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = "<group>"; };
 		1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		222B52CDD630E0BD00EC33EF /* Roadmap.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Roadmap.md; sourceTree = "<group>"; };
+		25D83E1A54BFD26E1DA1B735 /* verify.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = verify.c; sourceTree = "<group>"; };
+		268F420310874604930D73AC /* ProjectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectTests.swift; sourceTree = "<group>"; };
+		2A0AB03AEB7DA10EEC97FF15 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
 		2AF1A5E1D9F2C31F9A52B897 /* HapticComposer.icon */ = {isa = PBXFileReference; path = HapticComposer.icon; sourceTree = "<group>"; };
-		394830C9137F9BBD84DCD617 /* HapticComposer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HapticComposer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2D87E660FC9BD0AA62DC4146 /* build_and_run.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = build_and_run.sh; sourceTree = "<group>"; };
+		38DF0D76505A86C70322314B /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
 		3DF5869E44467A818FCE3AAB /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
+		4842E8A389EDB6CF11642274 /* HapticComposerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HapticComposerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4FC67B090799FCEA7FA9D3CB /* release-xcode.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "release-xcode.sh"; sourceTree = "<group>"; };
+		52F415EB98B25A54A5F8FEC2 /* CONTRIBUTING.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CONTRIBUTING.md; sourceTree = "<group>"; };
+		5A0C155265A4932F8DB36EDB /* test.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test.sh; sourceTree = "<group>"; };
+		5D9A53871B6A3C6329257958 /* Pattern.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pattern.swift; sourceTree = "<group>"; };
+		5ECE92F6B730177F011117A9 /* Workbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workbench.swift; sourceTree = "<group>"; };
+		63FDF88F35552E05D9137166 /* ContactBench.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ContactBench.json; sourceTree = "<group>"; };
+		6AF272C32F5737CBBF502F56 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		6B0B4CA49609009FDB02F646 /* Haptic Composer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Haptic Composer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		7249EA9F2BD8887DF07E441D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		7ED8611161C49AB24AE74174 /* ControllerStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerStream.swift; sourceTree = "<group>"; };
+		804D190680E20D199DB500DA /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		822FD1484D0EB463E18B7252 /* build_with_tactile.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = build_with_tactile.sh; sourceTree = "<group>"; };
+		855DE227CB125B985B1C97B4 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		8E29E0536FA8F2CC076769FD /* Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport.swift; sourceTree = "<group>"; };
-		A03D5BB28921EAB91B02F50B /* Haptic Composer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "Haptic Composer"; path = .; sourceTree = SOURCE_ROOT; };
+		978DB6FE92636041A720AE27 /* test_tactile.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test_tactile.sh; sourceTree = "<group>"; };
+		A1060E970CACD82B267FAD76 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
+		A5CF9CA69682463FEA90D099 /* events.schema.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = events.schema.json; sourceTree = "<group>"; };
+		B1CCF1EF367E39B5F4E90FC6 /* release.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = release.sh; sourceTree = "<group>"; };
+		B49C7D75842EF6B115D230C9 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		C5877EA42824CA5F01DA4334 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		CE30DCACB025C13210A3FB54 /* Engine.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Engine.md; sourceTree = "<group>"; };
 		D5CBCB5D08CB4B5553252A51 /* Runtime */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Runtime; sourceTree = SOURCE_ROOT; };
+		D8C7F5A22C4815353E1EAB74 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
+		DB9899EDA1B4D196CD109994 /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
 		DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioApp.swift; sourceTree = "<group>"; };
 		DDEFCBFF03590060383A4789 /* Bench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bench.swift; sourceTree = "<group>"; };
+		E0348E7770C0B9088C7B6319 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		E0CD7B67256E182507E46526 /* project.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = project.yml; sourceTree = "<group>"; };
+		E9F1E3FD860EBDB28C210DCF /* Release.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Release.md; sourceTree = "<group>"; };
 		EE307DF4EEC96E81726BF0FA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F04CE6129BCA65E67E3A0B5F /* StudioPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioPalette.swift; sourceTree = "<group>"; };
 		F284537D2C28E012213A4B3B /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		FB9739B4C26D9D1BC009AE50 /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
+		FBA86D4FF51B48D36413987F /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
+		FBE83C0F28DE2BCDE6C7C731 /* verify_xcode.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = verify_xcode.sh; sourceTree = "<group>"; };
+		FDC2D6EE914B7C9FE7EC633D /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		D6F01AAA7FE7CBBF94F9DF90 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				740E00FBA5C956D915A3AC67 /* libHapticComposerKit.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D8BB37F3513B62E65E9F9F80 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53A5C36E93A258A427AA4C80 /* libHapticComposerKit.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E5BA218C8D15D88B310CD4BD /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				632BE82FC177D3615D88C217 /* StudioKit in Frameworks */,
+				4EF231E60D9544E50F55D06E /* libHapticComposerKit.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		08EC8855BAC933B246F3C805 /* IconArtwork */ = {
+			isa = PBXGroup;
+			children = (
+				E0348E7770C0B9088C7B6319 /* README.md */,
+			);
+			path = IconArtwork;
+			sourceTree = "<group>";
+		};
+		0A70C87F0ACB87A4EEE2607A /* CLI */ = {
+			isa = PBXGroup;
+			children = (
+				B49C7D75842EF6B115D230C9 /* main.swift */,
+			);
+			path = CLI;
+			sourceTree = "<group>";
+		};
 		23AD3CFC7ECCF07CD7A3EDAF = {
 			isa = PBXGroup;
 			children = (
+				52F415EB98B25A54A5F8FEC2 /* CONTRIBUTING.md */,
+				804D190680E20D199DB500DA /* LICENSE */,
+				FBA86D4FF51B48D36413987F /* NOTICE */,
+				18A09EBC401034811F62A161 /* Package.swift */,
+				E0CD7B67256E182507E46526 /* project.yml */,
+				855DE227CB125B985B1C97B4 /* README.md */,
 				D5CBCB5D08CB4B5553252A51 /* Runtime */,
+				2A0AB03AEB7DA10EEC97FF15 /* THIRD_PARTY_NOTICES.md */,
 				AAC6B039EB69E4360FD86386 /* App */,
-				9B96CB99E94D7A6A513142DE /* Packages */,
+				D5E104B80F457CE0F4B03D43 /* Config */,
+				69B4B11C433A5B4737BD8A1F /* docs */,
+				AEDB9D1F01F598885F4B77C2 /* Examples */,
+				A92A8994DE1A391E550CADD3 /* Integrations */,
 				A5F66DF8ED1370319F8411E1 /* Resources */,
+				A4A5D7FC2E96FB2B3820D33F /* Runtime */,
+				F9D68212909451288BA64687 /* script */,
+				63917A7521F6E8F7092BDAC3 /* Sources */,
+				CF65AA181B18AEA8A3F4D08F /* Tests */,
 				688DEA37B8CECB31F6153214 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		57211913C0981992E2263D1F /* Kit */ = {
+			isa = PBXGroup;
+			children = (
+				08C548A56C82344A097D808C /* BenchPreview.swift */,
+				7ED8611161C49AB24AE74174 /* ControllerStream.swift */,
+				A1060E970CACD82B267FAD76 /* Engine.swift */,
+				5D9A53871B6A3C6329257958 /* Pattern.swift */,
+				6AF272C32F5737CBBF502F56 /* Studio.swift */,
+				F04CE6129BCA65E67E3A0B5F /* StudioPalette.swift */,
+				38DF0D76505A86C70322314B /* Types.swift */,
+				5ECE92F6B730177F011117A9 /* Workbench.swift */,
+			);
+			path = Kit;
+			sourceTree = "<group>";
+		};
+		63917A7521F6E8F7092BDAC3 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				0A70C87F0ACB87A4EEE2607A /* CLI */,
+				57211913C0981992E2263D1F /* Kit */,
+			);
+			path = Sources;
 			sourceTree = "<group>";
 		};
 		688DEA37B8CECB31F6153214 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				394830C9137F9BBD84DCD617 /* HapticComposer.app */,
+				6B0B4CA49609009FDB02F646 /* Haptic Composer.app */,
+				04646177809C9B35E682CCC8 /* haptic-composer */,
+				4842E8A389EDB6CF11642274 /* HapticComposerTests.xctest */,
+				0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		9B96CB99E94D7A6A513142DE /* Packages */ = {
+		69B4B11C433A5B4737BD8A1F /* docs */ = {
 			isa = PBXGroup;
 			children = (
-				A03D5BB28921EAB91B02F50B /* Haptic Composer */,
+				CE30DCACB025C13210A3FB54 /* Engine.md */,
+				A5CF9CA69682463FEA90D099 /* events.schema.json */,
+				E9F1E3FD860EBDB28C210DCF /* Release.md */,
+				222B52CDD630E0BD00EC33EF /* Roadmap.md */,
 			);
-			name = Packages;
+			path = docs;
+			sourceTree = "<group>";
+		};
+		8A348B0664C00DB574B16F48 /* KitTests */ = {
+			isa = PBXGroup;
+			children = (
+				DB9899EDA1B4D196CD109994 /* EngineTests.swift */,
+				268F420310874604930D73AC /* ProjectTests.swift */,
+				D8C7F5A22C4815353E1EAB74 /* ThemeTests.swift */,
+			);
+			path = KitTests;
+			sourceTree = "<group>";
+		};
+		A4A5D7FC2E96FB2B3820D33F /* Runtime */ = {
+			isa = PBXGroup;
+			children = (
+				0C2B8324837ED4CA5E338554 /* hc.c */,
+			);
+			path = Runtime;
 			sourceTree = "<group>";
 		};
 		A5F66DF8ED1370319F8411E1 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
 				2AF1A5E1D9F2C31F9A52B897 /* HapticComposer.icon */,
+				08EC8855BAC933B246F3C805 /* IconArtwork */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		A92A8994DE1A391E550CADD3 /* Integrations */ = {
+			isa = PBXGroup;
+			children = (
+				F003B1FC33AD91936649F7E7 /* Tactile */,
+			);
+			path = Integrations;
 			sourceTree = "<group>";
 		};
 		AAC6B039EB69E4360FD86386 /* App */ = {
@@ -93,6 +296,7 @@
 				DDEFCBFF03590060383A4789 /* Bench.swift */,
 				3DF5869E44467A818FCE3AAB /* Controls.swift */,
 				FB9739B4C26D9D1BC009AE50 /* Editor.swift */,
+				7249EA9F2BD8887DF07E441D /* Info.plist */,
 				1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */,
 				048B7F80E4EC2B918A790F3B /* Scene.metal */,
 				DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */,
@@ -103,9 +307,112 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		AEDB9D1F01F598885F4B77C2 /* Examples */ = {
+			isa = PBXGroup;
+			children = (
+				63FDF88F35552E05D9137166 /* ContactBench.json */,
+				126AB91D72643A37BC9C84DA /* Sample.hapticrules */,
+			);
+			path = Examples;
+			sourceTree = "<group>";
+		};
+		CF65AA181B18AEA8A3F4D08F /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				8A348B0664C00DB574B16F48 /* KitTests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		D5E104B80F457CE0F4B03D43 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				FDC2D6EE914B7C9FE7EC633D /* module.modulemap */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		F003B1FC33AD91936649F7E7 /* Tactile */ = {
+			isa = PBXGroup;
+			children = (
+				25D83E1A54BFD26E1DA1B735 /* verify.c */,
+			);
+			path = Tactile;
+			sourceTree = "<group>";
+		};
+		F9D68212909451288BA64687 /* script */ = {
+			isa = PBXGroup;
+			children = (
+				2D87E660FC9BD0AA62DC4146 /* build_and_run.sh */,
+				822FD1484D0EB463E18B7252 /* build_with_tactile.sh */,
+				4FC67B090799FCEA7FA9D3CB /* release-xcode.sh */,
+				B1CCF1EF367E39B5F4E90FC6 /* release.sh */,
+				978DB6FE92636041A720AE27 /* test_tactile.sh */,
+				5A0C155265A4932F8DB36EDB /* test.sh */,
+				FBE83C0F28DE2BCDE6C7C731 /* verify_xcode.sh */,
+			);
+			path = script;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		3268F008CC7F0BEA62F52BD9 /* HapticComposerCLI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 287C2E3D3034970A5143AF81 /* Build configuration list for PBXNativeTarget "HapticComposerCLI" */;
+			buildPhases = (
+				7F997D39EAAEEBC7E9164B2D /* Sources */,
+				D6F01AAA7FE7CBBF94F9DF90 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				57EE30EF970C9F9C295C0499 /* PBXTargetDependency */,
+			);
+			name = HapticComposerCLI;
+			packageProductDependencies = (
+			);
+			productName = HapticComposerCLI;
+			productReference = 04646177809C9B35E682CCC8 /* haptic-composer */;
+			productType = "com.apple.product-type.tool";
+		};
+		5E15E6386FA7A555850129B3 /* HapticComposerKit */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9356AB8CC70A034FE9B3A0EC /* Build configuration list for PBXNativeTarget "HapticComposerKit" */;
+			buildPhases = (
+				2AB16E877B8CFD4110F4780B /* Sources */,
+				3B87CFC3B7A00AF43F82E9F7 /* Copy Swift Objective-C Interface Header */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HapticComposerKit;
+			packageProductDependencies = (
+			);
+			productName = HapticComposerKit;
+			productReference = 0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		7D814ACF1C6ADC6C58F50AE1 /* HapticComposerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 676C7A09AE5194B3EC24B5F1 /* Build configuration list for PBXNativeTarget "HapticComposerTests" */;
+			buildPhases = (
+				6B5343252AA35F5D43BB617E /* Sources */,
+				D8BB37F3513B62E65E9F9F80 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				01FB16A71E7E191B2DA8B9D1 /* PBXTargetDependency */,
+			);
+			name = HapticComposerTests;
+			packageProductDependencies = (
+			);
+			productName = HapticComposerTests;
+			productReference = 4842E8A389EDB6CF11642274 /* HapticComposerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		D1C0FE412058E15815E6111A /* HapticComposer */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 6AF922092D68A8681DE62DC4 /* Build configuration list for PBXNativeTarget "HapticComposer" */;
@@ -113,17 +420,19 @@
 				B178406B2F1E7821C6D59EF7 /* Sources */,
 				BC138D1C28921D6118BF1704 /* Resources */,
 				E5BA218C8D15D88B310CD4BD /* Frameworks */,
+				5F8685F6ED618BCFA520460E /* Embed Dependencies */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				76663F33563CDD9524ACF421 /* PBXTargetDependency */,
+				DD81EFEFBB683E28DD77F61E /* PBXTargetDependency */,
 			);
 			name = HapticComposer;
 			packageProductDependencies = (
-				6BB161EC07C85ABBF4AFF88C /* StudioKit */,
 			);
 			productName = HapticComposer;
-			productReference = 394830C9137F9BBD84DCD617 /* HapticComposer.app */;
+			productReference = 6B0B4CA49609009FDB02F646 /* Haptic Composer.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -135,6 +444,15 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
+					3268F008CC7F0BEA62F52BD9 = {
+						ProvisioningStyle = Manual;
+					};
+					5E15E6386FA7A555850129B3 = {
+						ProvisioningStyle = Manual;
+					};
+					7D814ACF1C6ADC6C58F50AE1 = {
+						ProvisioningStyle = Manual;
+					};
 					D1C0FE412058E15815E6111A = {
 						ProvisioningStyle = Manual;
 					};
@@ -151,14 +469,14 @@
 			);
 			mainGroup = 23AD3CFC7ECCF07CD7A3EDAF;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				438F075CD7C31255EF729C59 /* XCLocalSwiftPackageReference "." */,
-			);
 			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				D1C0FE412058E15815E6111A /* HapticComposer */,
+				3268F008CC7F0BEA62F52BD9 /* HapticComposerCLI */,
+				5E15E6386FA7A555850129B3 /* HapticComposerKit */,
+				7D814ACF1C6ADC6C58F50AE1 /* HapticComposerTests */,
 			);
 		};
 /* End PBXProject section */
@@ -177,7 +495,60 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		3B87CFC3B7A00AF43F82E9F7 /* Copy Swift Objective-C Interface Header */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			name = "Copy Swift Objective-C Interface Header";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
+		2AB16E877B8CFD4110F4780B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3CF091F4DA07799163A7E4E3 /* BenchPreview.swift in Sources */,
+				A28D49F93E1A48CE82D6B8E0 /* ControllerStream.swift in Sources */,
+				6B620699103FBE404293AA5C /* Engine.swift in Sources */,
+				329ABF89599B236EEC822AC3 /* Pattern.swift in Sources */,
+				55C1969C5920D0188D012F06 /* Studio.swift in Sources */,
+				F84DE3AE3982421EE12659E6 /* StudioPalette.swift in Sources */,
+				F749BDE8180F2B65A3440558 /* Types.swift in Sources */,
+				CADAD491622687D951722728 /* Workbench.swift in Sources */,
+				362F5576E8FF8796ECA220D6 /* hc.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6B5343252AA35F5D43BB617E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FD7B26E5CFD972964D309870 /* EngineTests.swift in Sources */,
+				79BAD8B52C6690B2D89562C9 /* ProjectTests.swift in Sources */,
+				C8B31E761DBC198CDC57F83D /* ThemeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7F997D39EAAEEBC7E9164B2D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0BE7FEC338EFC3DC7157A77 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B178406B2F1E7821C6D59EF7 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -195,23 +566,111 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		01FB16A71E7E191B2DA8B9D1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E15E6386FA7A555850129B3 /* HapticComposerKit */;
+			targetProxy = 45F7BEB78D06F4782D4D2468 /* PBXContainerItemProxy */;
+		};
+		57EE30EF970C9F9C295C0499 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E15E6386FA7A555850129B3 /* HapticComposerKit */;
+			targetProxy = 89FB1F8CDD42B1073CBF67D9 /* PBXContainerItemProxy */;
+		};
+		76663F33563CDD9524ACF421 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E15E6386FA7A555850129B3 /* HapticComposerKit */;
+			targetProxy = 39C3EA52E79B38A67DFB9FA3 /* PBXContainerItemProxy */;
+		};
+		DD81EFEFBB683E28DD77F61E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3268F008CC7F0BEA62F52BD9 /* HapticComposerCLI */;
+			targetProxy = EBBA888965DE67DFFCDF97B6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		4BF55CF934EC98170AEAB1B7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_MODULE_NAME = HapticComposerKit;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
 		5EF63AB46CBAE483376C333C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = HapticComposer;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=HapticComposerKit";
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.hapticcomposer;
 				PRODUCT_NAME = "Haptic Composer";
 				SDKROOT = macosx;
 			};
 			name = Release;
+		};
+		75D5E077547D93A8E27B620C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=HapticComposerKit";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.hapticcomposer.tests;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		7A24FB85D070A488E7D2532B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=HapticComposerKit";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.hapticcomposer.cli;
+				PRODUCT_NAME = "haptic-composer";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
 		};
 		8F6E3D7CCAAA96AEC4EDD30E /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -250,9 +709,12 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -267,14 +729,16 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "\"$(SRCROOT)/Runtime\"";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_INCLUDE_PATHS = "\"$(SRCROOT)/Config\"";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
 			};
@@ -317,9 +781,12 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -328,15 +795,32 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "\"$(SRCROOT)/Runtime\"";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_INCLUDE_PATHS = "\"$(SRCROOT)/Config\"";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		C57D11691590EB87FBA558D3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_MODULE_NAME = HapticComposerKit;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 			};
 			name = Release;
 		};
@@ -346,25 +830,93 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = HapticComposer;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=HapticComposerKit";
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.hapticcomposer;
 				PRODUCT_NAME = "Haptic Composer";
 				SDKROOT = macosx;
 			};
 			name = Debug;
 		};
+		E00E9A266BDCFC763C9F69E4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=HapticComposerKit";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.hapticcomposer.cli;
+				PRODUCT_NAME = "haptic-composer";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		F82FCDE45803D173C7E2EA19 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias StudioKit=HapticComposerKit";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.theisegoria.hapticcomposer.tests;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		287C2E3D3034970A5143AF81 /* Build configuration list for PBXNativeTarget "HapticComposerCLI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A24FB85D070A488E7D2532B /* Debug */,
+				E00E9A266BDCFC763C9F69E4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		5417D21CDFA56AD9AAF3B2A5 /* Build configuration list for PBXProject "HapticComposer" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				8F6E3D7CCAAA96AEC4EDD30E /* Debug */,
 				9A039A3643149E8617C41D64 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		676C7A09AE5194B3EC24B5F1 /* Build configuration list for PBXNativeTarget "HapticComposerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F82FCDE45803D173C7E2EA19 /* Debug */,
+				75D5E077547D93A8E27B620C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -378,21 +930,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		9356AB8CC70A034FE9B3A0EC /* Build configuration list for PBXNativeTarget "HapticComposerKit" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4BF55CF934EC98170AEAB1B7 /* Debug */,
+				C57D11691590EB87FBA558D3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
-
-/* Begin XCLocalSwiftPackageReference section */
-		438F075CD7C31255EF729C59 /* XCLocalSwiftPackageReference "." */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = .;
-		};
-/* End XCLocalSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		6BB161EC07C85ABBF4AFF88C /* StudioKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = StudioKit;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = CB4A43CE6863D872E2E7EE93 /* Project object */;
 }

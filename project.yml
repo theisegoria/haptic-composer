@@ -4,9 +4,22 @@ options:
     macOS: "27.0"
   xcodeVersion: "27.2"
   createIntermediateGroups: true
-packages:
-  HapticComposer:
-    path: .
+  developmentLanguage: en
+fileGroups:
+  - README.md
+  - CONTRIBUTING.md
+  - docs
+  - Examples
+  - script
+  - Package.swift
+  - project.yml
+  - LICENSE
+  - NOTICE
+  - THIRD_PARTY_NOTICES.md
+  - App/Info.plist
+  - Resources/IconArtwork/README.md
+  - Integrations
+  - Config
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -14,10 +27,16 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "27.0"
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
-    GENERATE_INFOPLIST_FILE: NO
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_INCLUDE_PATHS: '"$(SRCROOT)/Config"'
+    HEADER_SEARCH_PATHS: '"$(SRCROOT)/Runtime"'
 targets:
   HapticComposer:
     type: application
+    productName: "Haptic Composer"
     platform: macOS
     sources:
       - path: App
@@ -29,8 +48,13 @@ targets:
         type: folder
         buildPhase: resources
     dependencies:
-      - package: HapticComposer
-        product: StudioKit
+      - target: HapticComposerKit
+      - target: HapticComposerCLI
+        embed: true
+        codeSign: true
+        link: false
+        copy:
+          destination: executables
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.hapticcomposer
@@ -38,5 +62,57 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: HapticComposer
         PRODUCT_NAME: "Haptic Composer"
         INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        OTHER_SWIFT_FLAGS: "$(inherited) -module-alias StudioKit=HapticComposerKit"
     scheme:
-      gatherCoverageData: false
+      testTargets: [HapticComposerTests]
+      gatherCoverageData: true
+      coverageTargets: [HapticComposerKit]
+  HapticComposerKit:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: Sources/Kit
+      - path: Runtime/hc.c
+    settings:
+      base:
+        SKIP_INSTALL: YES
+        PRODUCT_MODULE_NAME: HapticComposerKit
+        DEFINES_MODULE: YES
+  HapticComposerCLI:
+    type: tool
+    productName: "haptic-composer"
+    platform: macOS
+    sources: [Sources/CLI]
+    dependencies:
+      - target: HapticComposerKit
+    settings:
+      base:
+        PRODUCT_NAME: "haptic-composer"
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.hapticcomposer.cli
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        OTHER_SWIFT_FLAGS: "$(inherited) -module-alias StudioKit=HapticComposerKit"
+    scheme:
+      commandLineArguments:
+        '--help': true
+      testTargets: [HapticComposerTests]
+      gatherCoverageData: true
+      coverageTargets: [HapticComposerKit]
+  HapticComposerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/KitTests]
+    dependencies:
+      - target: HapticComposerKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.theisegoria.hapticcomposer.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        OTHER_SWIFT_FLAGS: "$(inherited) -module-alias StudioKit=HapticComposerKit"
+    scheme:
+      testTargets: [HapticComposerTests]
+      gatherCoverageData: true
+      coverageTargets: [HapticComposerKit]

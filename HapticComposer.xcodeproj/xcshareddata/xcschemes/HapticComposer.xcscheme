@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "D1C0FE412058E15815E6111A"
-               BuildableName = "HapticComposer.app"
+               BuildableName = "Haptic Composer.app"
                BlueprintName = "HapticComposer"
                ReferencedContainer = "container:HapticComposer.xcodeproj">
             </BuildableReference>
@@ -28,20 +28,41 @@
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
-      onlyGenerateCoverageForSpecifiedTargets = "NO">
+      codeCoverageEnabled = "YES"
+      onlyGenerateCoverageForSpecifiedTargets = "YES">
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "D1C0FE412058E15815E6111A"
-            BuildableName = "HapticComposer.app"
+            BuildableName = "Haptic Composer.app"
             BlueprintName = "HapticComposer"
             ReferencedContainer = "container:HapticComposer.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "7D814ACF1C6ADC6C58F50AE1"
+               BuildableName = "HapticComposerTests.xctest"
+               BlueprintName = "HapticComposerTests"
+               ReferencedContainer = "container:HapticComposer.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>
+      <CodeCoverageTargets>
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "5E15E6386FA7A555850129B3"
+            BuildableName = "libHapticComposerKit.a"
+            BlueprintName = "HapticComposerKit"
+            ReferencedContainer = "container:HapticComposer.xcodeproj">
+         </BuildableReference>
+      </CodeCoverageTargets>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -58,7 +79,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "D1C0FE412058E15815E6111A"
-            BuildableName = "HapticComposer.app"
+            BuildableName = "Haptic Composer.app"
             BlueprintName = "HapticComposer"
             ReferencedContainer = "container:HapticComposer.xcodeproj">
          </BuildableReference>
@@ -77,7 +98,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "D1C0FE412058E15815E6111A"
-            BuildableName = "HapticComposer.app"
+            BuildableName = "Haptic Composer.app"
             BlueprintName = "HapticComposer"
             ReferencedContainer = "container:HapticComposer.xcodeproj">
          </BuildableReference>

@@ -1,0 +1,4 @@
+module HapticRuntime {
+    header "../Runtime/hc.h"
+    export *
+}

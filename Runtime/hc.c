@@ -44,14 +44,14 @@ int hc_fire(hc_director *d, uint32_t kind, float hz, float decay, float level,
     v->level = level;
     v->pan = pan;
     v->grains = grains;
-    v->frames = (uint32_t)lroundf(duration * HC_RATE);
+    v->frames = (uint32_t)lroundf(duration * (float)HC_RATE);
     uniform(&d->random);
     v->random = d->random;
     return active == HC_VOICES ? 2 : 1;
 }
 static float sample(hc_voice *v) {
     const float tau = 6.28318530718f;
-    float t = (float)v->age / HC_RATE;
+    float t = (float)v->age / (float)HC_RATE;
     float phase = tau * t * v->frequency;
     float signal;
     if (v->kind == HC_IMPACT || v->kind == HC_DETENT) {
@@ -60,16 +60,16 @@ static float sample(hc_voice *v) {
         /* Excite a damped resonator with stochastic surface grains or periodic contacts. */
         float impulse = 0;
         if (v->kind == HC_ROLL) {
-            float period = HC_RATE / v->grains;
+            float period = (float)HC_RATE / v->grains;
             if (fmodf((float)v->age, period) < 1) impulse = .8f + .2f*uniform(&v->random);
         } else {
-            float density = v->grains / HC_RATE;
+            float density = v->grains / (float)HC_RATE;
             if (v->kind == HC_FRACTURE) density *= expf(-t/(v->decay*2));
             if (v->age == 0 || uniform(&v->random) < density)
                 impulse = .25f + .75f*uniform(&v->random);
         }
-        float w = tau * v->frequency / HC_RATE;
-        float r = expf(-1 / (HC_RATE * fminf(v->decay, .035f)));
+        float w = tau * v->frequency / (float)HC_RATE;
+        float r = expf(-1 / ((float)HC_RATE * fminf(v->decay, .035f)));
         float next = impulse * sinf(w) + 2*r*cosf(w)*v->resonator - r*r*v->prior;
         v->prior = v->resonator;
         v->resonator = next;

@@ -94,7 +94,17 @@ struct Editor: View {
             if active, let i = event.object as? Int, ComposerSpace(rawValue: i) != nil { index = i }
         }
         .sheet(isPresented: $batch) { LibrarySheet(project: document.project) { output = $0 } }
-        .sheet(isPresented: $calibration) { CalibrationSheet(project: document.project) }
+        .sheet(isPresented: $calibration) {
+            CalibrationSheet(project: document.project) { original, next in
+                guard document.project == original else {
+                    throw StudioError(String(localized: "The project changed. Review the preferences again."))
+                }
+                document.change(next, undo: undo, name: String(localized: "Apply Calibration Preferences"))
+                guard document.project == next else {
+                    throw StudioError(document.historyIssue ?? String(localized: "Could not update project history."))
+                }
+            }
+        }
         .sheet(isPresented: $profiles) { ProfileSheet(project: document.project) { output = $0 } }
         .task(id: document.project) { await refresh(document.project) }
         .task(id: playing) { if playing { await play() } }

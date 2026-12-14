@@ -221,6 +221,12 @@ extension Engine {
                 case "--step-um":
                     guard !seen.contains("--depths-um"), let step = Double(arguments[i+1]) else { throw StudioError(help) }
                     press.travelToDepthM = step/1e6
+                case "--full-force-n":
+                    guard let force = Double(arguments[i+1]) else { throw StudioError(help) }
+                    press.calibrationForceN = force
+                case "--click-level":
+                    guard let level = Double(arguments[i+1]) else { throw StudioError(help) }
+                    press.clickLevel = level
                 case "--yield-n":
                     guard let force = Double(arguments[i+1]),force.isFinite,force>=0 else { throw StudioError(help) }
                     press.yieldForceN = force==0 ? nil:force
@@ -264,7 +270,7 @@ extension Engine {
         throw StudioError(help)
     }
 
-    /// Creates a state project, or copies one with edited proximity curves.
+    /// Creates a state project, or copies one with edited heartbeat or proximity settings.
     static func stateCommand(_ arguments: [String]) throws -> String {
         var options = Array(arguments.dropFirst())
         var project = Project()
@@ -289,6 +295,12 @@ extension Engine {
         for i in stride(from: 0, to: options.count, by: 2) {
             guard seen.insert(options[i]).inserted else { throw StudioError(help) }
             switch options[i] {
+            case "--carrier-hz":
+                guard let hz = Double(options[i+1]) else { throw StudioError(help) }
+                mix.carrierHz = hz
+            case "--gap-fraction":
+                guard let fraction = Double(options[i+1]) else { throw StudioError(help) }
+                mix.gapFraction = fraction
             case "--proximity-rates":
                 var curve = mix.proximityCurve ?? ProximityCurve()
                 curve.rateHz = try table(options[i+1])
@@ -306,7 +318,7 @@ extension Engine {
         }
         // Restoring the fixed mapping excludes supplying a table in the same call.
         guard let output, URL(fileURLWithPath: output).pathExtension == Studio.projectExtension,
-              !fixed || seen.count == 2 else { throw StudioError(help) }
+              !fixed || seen.isDisjoint(with:["--proximity-rates","--proximity-strengths"]) else { throw StudioError(help) }
         if fixed { mix.proximityCurve = nil }
         project.bench.states = mix
         try project.encoded().write(to: URL(fileURLWithPath: output), options: .withoutOverwriting)

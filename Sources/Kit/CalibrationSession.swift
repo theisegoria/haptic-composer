@@ -6,7 +6,7 @@ import CryptoKit
 public struct CalibrationSession: Sendable {
     public enum Choice: String, Codable, Sendable, CaseIterable { case a = "A", b = "B", tie, skip }
 
-    private struct Answer: Codable, Sendable {
+    private struct Answer: Codable, Equatable, Sendable {
         let number: Int
         let mode: CalibrationPlan.Mode
         let planHash, pairHash: String
@@ -167,6 +167,7 @@ public struct CalibrationSession: Sendable {
               pairNames.count <= min(schedule.count,answerNames.count+1) else { throw invalid }
         var records = [Answer]()
         var cached = [CalibrationPlan.Axis:(Data,Data)]()
+        var triedGain: Double?
         for i in 0..<pairNames.count {
             let pairName = Self.index("pair",i+1)
             guard pairNames.contains(pairName) else { throw invalid }
@@ -185,9 +186,21 @@ public struct CalibrationSession: Sendable {
             guard response.mode == plan.mode, response.planHash == hash, response.number == i+1,
                   response.pairHash == pairDigest, response.date >= (records.last?.date ?? plan.createdAt),
                   response.date.timeIntervalSinceNow <= 60,
-                  response.feltBoth == (plan.mode == .operatorReported && response.choice != .skip),
-                  response.host.map({ $0.fidelity == Self.fidelity(axis) && (0...1).contains($0.gain) }) ?? true
+                  response.feltBoth == (plan.mode == .operatorReported && response.choice != .skip)
             else { throw invalid }
+            if let host = response.host {
+                guard host.app == Self.hostApp, host.fidelity == Self.fidelity(axis),
+                      host.mode == (host.fidelity == .faithful ? "trigger" : "rendered"),
+                      host.feltBoth == (response.choice != .skip),
+                      host.skipReason == nil || response.choice == .skip,
+                      host.answeredAt >= plan.createdAt.addingTimeInterval(-300),
+                      host.answeredAt.timeIntervalSince(response.date) <= 300,
+                      (0...1).contains(host.gain) else { throw invalid }
+                if response.choice != .skip {
+                    if let triedGain, host.gain != triedGain { throw invalid }
+                    triedGain = host.gain
+                }
+            }
             records.append(response)
         }
         self.folder = folder
@@ -199,9 +212,31 @@ public struct CalibrationSession: Sendable {
 
     private func checkCursor() throws {
         let saved = try Self(opening:folder)
-        guard saved.planHash == planHash, saved.completed == completed, saved.prepared == prepared else {
-            throw StudioError("The session advanced. Reopen it before continuing.")
+        guard saved.planHash == planHash, saved.answers == answers, saved.prepared == prepared else {
+            throw StudioError("The session or its answers changed. Reopen it before continuing.")
         }
+    }
+
+    /// Validate again at commit time. The document stores the chosen numbers,
+    /// never the session ID, model, host reports, votes or folder URL.
+    public func applying(_ axes: Set<CalibrationPlan.Axis>, to project: Project) throws -> Project {
+        guard !axes.isEmpty else { throw StudioError("Select at least one preference.") }
+        try checkCursor()
+        let rows = try adjustments(for: project)
+        var updated = project
+        for row in rows where axes.contains(row.axis) {
+            guard row.blockedReason == nil, let value = row.chosen else {
+                throw StudioError(row.blockedReason ?? "This comparison has no preference.")
+            }
+            switch row.axis {
+            case .materialForce: updated.bench.press?.calibrationForceN = value
+            case .yieldClick: updated.bench.press?.clickLevel = value
+            case .heartbeatCarrier: updated.bench.states?.carrierHz = value
+            case .pulseGap: updated.bench.states?.gapFraction = value
+            }
+        }
+        try updated.bench.validate()
+        return updated
     }
 
     public func preparePair() throws -> Self {

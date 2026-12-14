@@ -173,6 +173,8 @@ struct Bake {
         var director = hc_director()
         hc_init(&director, 789)
         try settings.states?.start(&director, master: project["gain"], only: isolatedState)
+        let carrier = Float(settings.states?.carrierHz ?? StateMix.defaultCarrierHz)
+        let gap = settings.states?.gapFraction ?? StateMix.defaultGap
         gains = source.busGains ?? [:]
         for bus in Contact.allCases {
             _ = hc_gain(&director, bus.bus, Float(gains[bus.rawValue] ?? 1))
@@ -182,13 +184,16 @@ struct Bake {
         try trace.withUnsafeMutableBufferPointer { scope in
         try output.withUnsafeMutableBufferPointer { buffer in
             var cursor = 0
-            func advance(to frame: Int) {
+            func advance(to frame: Int) throws {
                 while cursor < frame {
                     let release = stateEnd - 15
                     if cursor == release { settings.states?.stop(&director) }
                     let next = cursor < release ? min(frame, release) : frame
                     let n = min(next - cursor, Int(HC_REPORT_FRAMES))
-                    hc_render_scope(&director, buffer.baseAddress! + 2 * cursor, scope.baseAddress! + 2 * cursor, UInt32(n))
+                    guard hc_render_pulses(&director, buffer.baseAddress! + 2 * cursor,
+                                           scope.baseAddress! + 2 * cursor, UInt32(n), carrier, gap) == 1 else {
+                        throw StudioError("The director rejected the heartbeat settings.")
+                    }
                     cursor += n
                 }
             }
@@ -196,14 +201,14 @@ struct Bake {
             // zero-frame render applies queued entries without advancing time.
             var none = [Int8](repeating: 0, count: 2)
             for r in ordered {
-                advance(to: r.start)
+                try advance(to: r.start)
                 if director.queued == UInt32(HC_QUEUE_CAPACITY) { hc_render(&director, &none, 0) }
                 guard hc_director_post_contact(&director, r.kind.bus, Float(r.hz), Float(r.decay), Float(r.level),
                                                Float(r.pan), Float(r.duration), Float(r.grains)) == 1 else {
                     throw StudioError("Failed to admit \(r.kind.rawValue) voice.")
                 }
             }
-            advance(to: count)
+            try advance(to: count)
             hc_render(&director, &none, 0)
         }
         }
@@ -237,10 +242,12 @@ public enum Engine {
       render <project.hapticrules> --out <stereo.s8>
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--step-um <value> | --depths-um <ten comma-separated values>]
-           [--yield-n <force or 0 to disable>] [--on-yield break|hold] [--out <new.hapticrules>]
+           [--full-force-n <force>] [--yield-n <force or 0 to disable>] [--on-yield break|hold]
+           [--click-level <0.01–1>] [--out <new.hapticrules>]
       press-sweep <project.hapticrules> [same press options except --out]
       The sweep uses an offline 1 kHz host with no controller connection.
-      states [<project.hapticrules>] [--proximity-rates <five pulses per second>]
+      states [<project.hapticrules>] [--carrier-hz <40–60>] [--gap-fraction <0.15–0.35>]
+           [--proximity-rates <five pulses per second>]
            [--proximity-strengths <five values in 0–1>] [--proximity-curve fixed] --out <new.hapticrules>
       Proximity tables apply at 0, 25, 50, 75 and 100 percent closeness and never decrease.
       calibrate start <project.hapticrules> [--material <id>] [--seed <u32>] [--repetitions 2|4|6|8]
@@ -250,6 +257,9 @@ public enum Engine {
       calibrate answer <session> --trial <number> --choice A|B|tie|skip [--felt-both]
       calibrate answer <session> --from-file <answer.json from Haptic Preview>
       calibrate finish <session> --out <new report folder>
+      calibrate review <session> --rules <project.hapticrules>
+      calibrate apply <session> --rules <project.hapticrules> --axes <comma-separated choices> --out <new.hapticrules>
+      Choices: materialForce, yieldClick, heartbeatCarrier, pulseGap. Only eligible operator preferences apply.
       Calibration defaults to rehearsal. Commands only create local files and never drive a controller.
     Import a version 1 events JSON file or use the built-in material bench.
     """

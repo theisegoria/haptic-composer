@@ -66,16 +66,25 @@ struct PressSettings: View {
             ParameterRow(label:"Depth per zone",value:scaled(\.travelToDepthM,by:1e6),
                          range:min(0.1,action.travelToDepthM*1e6)...max(100,action.travelToDepthM*1e6),unit:"µm")
         }
-        ParameterRow(label: "Full resistance", value: $action.calibrationForceN, range: 1...10000, unit: "N")
+        ParameterRow(label: "Full resistance", value: $action.calibrationForceN,
+                     range: min(1,action.calibrationForceN)...max(10000,action.calibrationForceN), unit: "N")
         Toggle("Yield threshold", isOn: Binding(get: { action.yieldForceN != nil }, set: { enabled in
-            action.yieldForceN = enabled ? action.calibrationForceN / 2 : nil
+            action.yieldForceN = enabled ? max(0.001,action.calibrationForceN / 2) : nil
         }))
         if let force = Binding($action.yieldForceN) {
-            ParameterRow(label: "Yield force", value: force, range: 0.1...10000, unit: "N")
+            ParameterRow(label: "Yield force", value: force,
+                         range: min(0.1,force.wrappedValue)...max(10000,force.wrappedValue), unit: "N")
             Picker("At yield", selection: $action.onYield) {
                 Text("Break").tag(PressAction.Response.break)
                 Text("Hold").tag(PressAction.Response.hold)
             }.pickerStyle(.segmented)
+            if action.onYield == .break {
+                ParameterRow(label: "Yield click", value: $action.clickLevel, range: PressAction.clickRange)
+                Button("Reset Click Level") { action.clickLevel = PressAction.defaultClick }
+                    .controlSize(.small).disabled(action.clickLevel == PressAction.defaultClick)
+                Text("Changes the detent in baked yield clips. The resistance test only drives the trigger.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         Text("Editing stays offline. Use Test resistance to try the right trigger.").font(.caption).foregroundStyle(.secondary)
     }

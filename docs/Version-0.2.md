@@ -28,13 +28,13 @@ Add a bounded host event ring, overflow counters and ducking to `Runtime/hc.c` b
 
 ### 0.2-P1-1 · Preview and bake
 
-**Source preview available.** The [profile batch](Profiles.md) exports isolated state clips at fixed parameters and static trigger curves per material. Equal requests reproduced all 24 sample files byte for byte. CTactile loaded each pattern and trigger offline. An optional [yield clip](Profiles.md#tactile-library-contents) per breaking material carries the fracture and click from the offline sweep. CTactile has not loaded a yield clip. Physical calibration and trigger switching on a controller remain open.
+**Source preview available.** The [profile batch](Profiles.md) exports isolated state clips at fixed parameters and static trigger curves per material. Equal requests reproduced all 24 sample files byte for byte. CTactile loaded each pattern and trigger offline. An optional [yield clip](Profiles.md#tactile-library-contents) per breaking material carries the fracture and click from the offline sweep. The offline SDK also decoded the tuned example’s trigger, 6,603-frame yield clip and 12,000-frame heartbeat. Physical calibration and trigger switching on a controller remain open.
 
 Once both runtime paths work, add **Press** in Mechanisms for material, indenter, yield, force, compiled effect and residual. Add **States** in Bench for live scalars, waveforms and spectra. Extend `haptic-composer bake` with per-material `.tactiletrigger` profiles and fixed `.tactilepattern` samples including 60, 90 and 140 BPM. Use only validated format fields and label finite clips if looping is unavailable. Require byte-identical repeat bakes, file validation and working panels without the optional SDK. Report SDK checks and physical playback separately.
 
 ### 0.2-P2-1 · Human calibration
 
-**Preparation and recording are available.** [Paired calibration](Calibration.md) uses deterministic balanced order for all four comparisons. Rehearsal remains separate from operator reports with a date, controller model and explicit confirmation. The sheet and CLI emit static trigger curves and signed actuator data for a compatible host. Neither performs device I/O. Physical playback, actual comparisons by people and device measurements remain open.
+**Preparation, recording and selective application are available.** [Paired calibration](Calibration.md) uses deterministic balanced order for all four comparisons. Rehearsal remains separate from operator reports with a date, controller model and explicit confirmation. The sheet and CLI emit static trigger curves and signed actuator data for a compatible host. Authors can [apply individual preferences](Calibration.md#apply-a-preference) to matching settings in a single edit. Neither performs device I/O. Physical playback, actual comparisons by people and device measurements remain open.
 
 ## Shared suite work
 

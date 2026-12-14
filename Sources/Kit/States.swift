@@ -75,10 +75,28 @@ public struct StateMix: Codable, Sendable, Equatable {
     public var duckMS = 150.0
     /// Absent for the fixed mapping, which keeps earlier documents and exports unchanged.
     public var proximityCurve: ProximityCurve?
+    /// Omit defaults on disk to preserve the original v2 project encoding.
+    private var heartbeatCarrierHz: Double?
+    private var pulseGapFraction: Double?
+    public static let defaultCarrierHz = 48.0
+    public static let defaultGap = 0.21
+    public static let carrierRange = 40.0...60.0
+    public static let gapRange = 0.15...0.35
+    public var carrierHz: Double {
+        get { heartbeatCarrierHz ?? Self.defaultCarrierHz }
+        set { heartbeatCarrierHz = newValue == Self.defaultCarrierHz ? nil : newValue }
+    }
+    public var gapFraction: Double {
+        get { pulseGapFraction ?? Self.defaultGap }
+        set { pulseGapFraction = newValue == Self.defaultGap ? nil : newValue }
+    }
 
     public init() {}
 
     func validate() throws {
+        guard Self.carrierRange.contains(carrierHz), Self.gapRange.contains(gapFraction) else {
+            throw StudioError("Use a heartbeat carrier of 40–60 Hz and a pulse gap of 0.15–0.35 beats.")
+        }
         guard (0.1...60).contains(duration), (30...220).contains(bpm),
               (0...1).contains(heartbeat), (0...0.25).contains(irregularity),
               (4...60).contains(breaths), (0...1).contains(depth),

@@ -46,6 +46,24 @@ extension CalibrationSession {
         }
         let run = try Self(opening:url(args[2]))
         switch args[1] {
+        case "review", "apply":
+            let review = args[1] == "review"
+            guard flags.isEmpty, options.count == (review ? 1 : 3),
+                  let source = options["--rules"] else { throw usage }
+            var history = try HistoryTimeline(data:Data(contentsOf:url(source)),tool:Studio.cli)
+            let project = try Project.read(history.current)
+            if review {
+                return String(decoding:try encode(run.adjustments(for:project)),as:UTF8.self)
+            }
+            guard let list = options["--axes"], let out = options["--out"],
+                  url(out).pathExtension == Studio.projectExtension else { throw usage }
+            let names = list.split(separator:",",omittingEmptySubsequences:false)
+            let axes = Set(names.compactMap { CalibrationPlan.Axis(rawValue:String($0)) })
+            guard axes.count == names.count else { throw usage }
+            let updated = try run.applying(axes,to:project)
+            try history.record(updated.encoded(),op:"Apply Calibration Preferences")
+            try history.encoded().write(to:url(out),options:.withoutOverwriting)
+            return "Applied \(axes.count) operator preferences to \(out). The source and session are unchanged."
         case "pair" where args.count == 3: return try run.preparePair().status
         case "status" where args.count == 3: return run.status
         case "answer":

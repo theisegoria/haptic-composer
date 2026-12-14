@@ -202,6 +202,11 @@ private func phoneAnswer(_ session: CalibrationSession, choice: String, feltBoth
     }
     let reopened = try CalibrationSession(opening:folder)
     #expect(reopened.isComplete && reopened.approximateAnswers == 6)
+    var matching = Project()
+    matching.bench.states = StateMix()
+    let adjustments = try reopened.adjustments(for:matching)
+    #expect(adjustments.filter { $0.axis != .materialForce }.allSatisfy { $0.blockedReason != nil })
+    #expect(throws:StudioError.self) { try reopened.applying([.heartbeatCarrier],to:matching) }
     for row in try reopened.results() where row.axis != .materialForce {
         // Approximate answers never select a setting, even in operator mode.
         #expect(row.chosen == nil && row.approximate == 2 && row.lowVotes+row.highVotes == 0)
@@ -209,6 +214,11 @@ private func phoneAnswer(_ session: CalibrationSession, choice: String, feltBoth
     // A stored host record that contradicts its trial is refused on reopening.
     let first = folder.appendingPathComponent("answer-01.json")
     let text = try String(contentsOf:first,encoding:.utf8)
+    let head = try #require(text.range(of:"\"host\""))
+    let noConfirmation = text.replacingOccurrences(of:"\"feltBoth\" : true",with:"\"feltBoth\" : false",
+                                                    range:head.upperBound..<text.endIndex)
+    try Data(noConfirmation.utf8).write(to:first)
+    #expect(throws:StudioError.self) { try CalibrationSession(opening:folder) }
     let swapped = text.contains("\"faithful\"") ? text.replacingOccurrences(of:"\"faithful\"",with:"\"approximate\"")
                                                : text.replacingOccurrences(of:"\"approximate\"",with:"\"faithful\"")
     try Data(swapped.utf8).write(to:first)

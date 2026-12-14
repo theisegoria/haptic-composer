@@ -10,6 +10,7 @@ A `.hapticrules` project uses integer version 2 when `workbench.states`, `workbe
 | --- | --- | --- |
 | `duration` | State duration in seconds, including the final 5 ms release | 0.1–60 |
 | `bpm`, `heartbeat`, `irregularity` | Heart rate per minute, amplitude and fractional jitter | 30–220, 0–1, 0–0.25 |
+| `heartbeatCarrierHz`, `pulseGapFraction` | Optional primary frequency and time to the second pulse, as a fraction of the beat | 40–60 Hz, 0.15–0.35 beats |
 | `breaths`, `depth` | Breaths per minute and depth | 4–60, 0–1 |
 | `closeness`, `bearing` | Proximity and left-to-right placement | 0–1, −1–1 |
 | `gain` | State bus level before master gain | 0–1 |
@@ -47,5 +48,7 @@ The test suite compares 32, 64, 256 and 480 frame calls with three state channel
 The optional CTactile validation script decoded 12,000 frames from the finite library example. It also checks the contact fixture and static material press. No physical device was used. The original contact-only preview retained its 4,235 frames byte for byte.
 
 ## Compare heartbeat parameters
+
+Use **Bench → Continuous states → Heartbeat** to edit the carrier and pulse gap. The gap readout shows the equivalent milliseconds at the selected rate before jitter. **Reset Pulse Shape** restores 48 Hz and 0.21 of a beat and removes both optional fields. Use `states --carrier-hz 54 --gap-fraction 0.18 --out build/Pulse.hapticrules` to author them from the CLI. The bench, sampled export and profile batch use the same settings. A profile requested at another BPM keeps the fraction and scales the gap in milliseconds.
 
 [Paired calibration](Calibration.md) isolates primary carrier frequency and the secondary pulse gap. A C host can use `hc_render_pulses` with a 40–60 Hz primary carrier and a 0.15–0.35 beat fraction. Invalid parameters leave state and output untouched. Keep the settings constant across a clip. Existing `hc_render` and `hc_render_scope` callers retain 48 Hz and 0.21. No controller response has been measured.

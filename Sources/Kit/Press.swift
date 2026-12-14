@@ -33,7 +33,7 @@ public struct PressAction: Codable, Equatable, Sendable {
         }
     }
     private enum CodingKeys: String, CodingKey {
-        case kind, material, indenterRadiusM, calibrationForceN, yieldForceN, onYield
+        case kind, material, indenterRadiusM, calibrationForceN, yieldForceN, onYield, yieldClickLevel
         case travel = "travelToDepthM"
     }
     private var travel: Travel = .step(0.000020)
@@ -62,6 +62,14 @@ public struct PressAction: Codable, Equatable, Sendable {
     public var calibrationForceN = 3000.0
     public var yieldForceN: Double?
     public var onYield = Response.break
+    /// Only the detent of a breaking press changes. The static trigger curve is independent.
+    private var yieldClickLevel: Double?
+    public static let defaultClick = 0.45
+    public static let clickRange = 0.01...1.0
+    public var clickLevel: Double {
+        get { yieldClickLevel ?? Self.defaultClick }
+        set { yieldClickLevel = newValue == Self.defaultClick ? nil : newValue }
+    }
 
     public init(material: String) { self.material = material }
 
@@ -75,6 +83,9 @@ public struct PressAction: Codable, Equatable, Sendable {
         guard depths.count == 10, depths.first == 0, forceFraction(at:1)==1,
               (1e-9...0.01).contains(travelToDepthM) else {
             throw StudioError("Use ten nondecreasing depths starting at zero, with a positive final depth up to 90 mm.")
+        }
+        guard Self.clickRange.contains(clickLevel) else {
+            throw StudioError("Use a yield click level from 0.01 to 1.")
         }
         guard (0.0001...1).contains(indenterRadiusM),
               (0.001...1e9).contains(calibrationForceN),

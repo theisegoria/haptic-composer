@@ -69,7 +69,11 @@ Run `./script/check_press_host.sh` for the standalone C99 mock. It exercises 100
 
 ## Compare settings
 
-[Paired calibration](Calibration.md) compares two material force scales and two isolated detent levels. A host can call `hc_fire_yield_click` once on `HC_PRESS_CLICK`. It affects the haptic stream only. A host still needs its own verified implementation of adaptive-trigger switching and release.
+Set **Full resistance** with `press --full-force-n` and **Yield click** with `--click-level`. The optional `workbench.press.yieldClickLevel` is a detent level from 0.01 to 1 with a default of 0.45. It affects a breaking press in the offline sweep and a [baked yield clip](Profiles.md#tactile-library-contents). The static trigger has no actuator waveform and the timed controller trial only requests resistance.
+
+For a custom detent in the integrated C host, use `hc_press_dispatch_tuned`. Pass the level after the report interval and before the callback. It schedules the detent once. `hc_press_dispatch` remains available with its original 0.45 level.
+
+[Paired calibration](Calibration.md) compares two material force scales and two isolated detent levels. A host using the lower-level `hc_press_update` can call `hc_fire_yield_click` once on `HC_PRESS_CLICK`. It affects the haptic stream only. A host still needs its own verified implementation of adaptive-trigger switching and release.
 
 ## Review recorded travel
 

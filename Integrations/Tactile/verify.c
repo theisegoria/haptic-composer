@@ -3,8 +3,9 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-static int verify_pattern(const char *path) {
+static int verify_pattern(const char *path, int expected_frames) {
     tactile_pattern *pattern = NULL;
     int status = tactile_pattern_load_file(path, &pattern);
     if (status != 0 || !pattern) {
@@ -12,7 +13,8 @@ static int verify_pattern(const char *path) {
         return 1;
     }
     int count = tactile_pattern_render(pattern, NULL, NULL, 0);
-    if (count < 1 || count > 1800000) {
+    if (count < 1 || count > 1800000 || (expected_frames && count != expected_frames)) {
+        fprintf(stderr, "Unexpected frame count %d for %s\n", count, path);
         tactile_pattern_free(pattern);
         return 1;
     }
@@ -34,8 +36,10 @@ static int verify_pattern(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 5) return 2;
-    if (verify_pattern(argv[1]) || verify_pattern(argv[2])) return 1;
+    int tuned = argc == 6 && strcmp(argv[5], "--tuned") == 0;
+    if (argc != 5 && !tuned) return 2;
+    if (verify_pattern(argv[1], tuned ? 12000 : 0) ||
+        verify_pattern(argv[2], tuned ? 6603 : 0)) return 1;
     tactile_trigger_effect effect;
     int32_t side = -1;
     int status = tactile_trigger_from_document_file(argv[3], "dial", &effect, &side);

@@ -4,6 +4,7 @@ Examples/History.hapticrules
 Examples/Press.hapticrules
 Examples/Sample.hapticrules
 Examples/States.hapticrules
+Examples/Tuned.hapticrules
 Examples/receiver.c
 LICENSE
 NOTICE

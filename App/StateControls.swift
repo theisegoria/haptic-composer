@@ -11,6 +11,19 @@ struct StateControls: View {
                 ParameterRow(label: "Rate", value: $mix.bpm, range: 30...220, unit: "bpm")
                 ParameterRow(label: "Strength", value: $mix.heartbeat, range: 0...1)
                 ParameterRow(label: "Irregularity", value: $mix.irregularity, range: 0...0.25)
+                ParameterRow(label: "Primary carrier", value: $mix.carrierHz, range: StateMix.carrierRange, unit: "Hz")
+                ParameterRow(label: "Pulse gap", value: $mix.gapFraction, range: StateMix.gapRange, unit: "beats")
+                LabeledContent("At this rate") {
+                    Text(verbatim: (60_000 * mix.gapFraction / mix.bpm).formatted(.number.precision(.fractionLength(1))) + " ms")
+                        .monospacedDigit()
+                }
+                Button("Reset Pulse Shape") {
+                    var updated = mix
+                    updated.carrierHz = StateMix.defaultCarrierHz
+                    updated.gapFraction = StateMix.defaultGap
+                    mix = updated
+                }.controlSize(.small)
+                    .disabled(mix.carrierHz == StateMix.defaultCarrierHz && mix.gapFraction == StateMix.defaultGap)
             }
             DisclosureGroup("Breathing") {
                 ParameterRow(label: "Rate", value: $mix.breaths, range: 4...60, unit: "/min")

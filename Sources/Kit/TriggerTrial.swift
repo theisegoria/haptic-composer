@@ -152,9 +152,9 @@ import HapticRuntime
         // The callback accepts the report into this synchronous main-thread
         // bridge. A GameController command provides no delivery receipt.
         let result = depths.withUnsafeBufferPointer { table in
-            hc_press_dispatch(&host,&director,now,travel,table.isEmpty ? nil : table.baseAddress,
-                              zones,force,action.yieldForceN ?? 0,action.onYield == .break ? 1:0,
-                              Self.intervalMS,{ _,_,_ in 1 },nil)
+            hc_press_dispatch_tuned(&host,&director,now,travel,table.isEmpty ? nil : table.baseAddress,
+                                    zones,force,action.yieldForceN ?? 0,action.onYield == .break ? 1:0,
+                                    Self.intervalMS,Float(action.clickLevel),{ _,_,_ in 1 },nil)
         }
         guard result >= 0 else { finish(.invalidInput); return }
         if result & Int32(HC_PRESS_CURVE) != 0 {

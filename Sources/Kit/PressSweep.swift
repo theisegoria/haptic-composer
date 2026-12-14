@@ -44,9 +44,9 @@ public extension PressAction {
             if t.isMultiple(of:128) { try Task.checkCancellation() }
             let travel = min(1,Double(min(t,max(0,2100-t)))/1000)
             let result = depths.withUnsafeBufferPointer { table in
-                hc_press_dispatch(&host,&director,UInt64(t),travel,table.isEmpty ? nil:table.baseAddress,
-                                  strengths,end,yieldForceN ?? 0,onYield == .break ? 1:0,UInt32(interval),
-                                  { _,_,_ in 1 },nil)
+                hc_press_dispatch_tuned(&host,&director,UInt64(t),travel,table.isEmpty ? nil:table.baseAddress,
+                                        strengths,end,yieldForceN ?? 0,onYield == .break ? 1:0,UInt32(interval),
+                                        Float(clickLevel),{ _,_,_ in 1 },nil)
             }
             guard result >= 0 else { throw StudioError("The host rejected these press inputs.") }
             if result != 0 {

@@ -12,7 +12,55 @@ A separate compatible controller host is required to try the alternatives. The s
 4. After personally trying both alternatives on the specified controller, confirm this in the sheet. Choose A, B or **No preference**. **Skip** records no observation. Each answer is final and saved immediately. Use **Resume Session** to continue from a folder after closing the sheet.
 5. After the last pair choose **Export Results**. The report gives settings in their own units. A setting is selected only in operator mode when decisive votes cover both presentation orders equally and one setting wins more votes. Equal votes, skipped trials that leave the orders unbalanced, or no decisive responses give no selection. Rehearsal never selects settings.
 
-The model and confirmation are self-reported. These choices describe preferences on the stated setup. They establish neither device identity nor force delivered to a hand. The app does not change the current project or publish a session through Studio Link.
+The model and confirmation are self-reported. These choices describe preferences on the stated setup. They establish neither device identity nor force delivered to a hand. Exporting results leaves the project unchanged.
+
+## Apply a preference
+
+Open the intended rules document and choose **Bake → Paired Calibration → Resume Session…**. Select the completed session folder containing `plan.json`, the pairs and their answers. Composer regenerates the trials and checks the saved answers. A detached `results.json` file alone cannot apply changes.
+
+The sheet shows each current and proposed value side by side. Each choice starts unchecked. Select the changes you want and choose **Apply to Project**. Use **Edit → Undo** to revert the group. Only the numeric settings enter the rules. The model, votes, host details and session folder stay private. A subsequent save or Send to Game carries the edited settings like any other project change.
+
+| Choice | When the setting is available |
+| --- | --- |
+| `materialForce` | Enable Material press and match the material ID, modulus, Poisson’s ratio, radius and travel, including any custom table. A hold threshold must leave the trial curve uncapped. |
+| `yieldClick` | Use the matching press with Break selected and a reachable yield threshold. The detent changes in the baked yield clip. |
+| `heartbeatCarrier` | Enable Continuous states and match the trial rate in beats per minute. |
+| `pulseGap` | Use the same rate. The fraction scales with the period if you later edit BPM. |
+
+A setting also needs balanced, decisive operator votes. A disabled row explains why it cannot change. A press mismatch leaves independent heartbeat choices available. A trial isolates a single parameter. Review the combined effect separately before relying on it. Adjusting the click keeps the trigger strength table and release timing intact.
+
+With a completed operator session, inspect its JSON comparison first. This example applies just the two heartbeat preferences when both are available. Replace the example paths with your own.
+
+```sh
+cli=.build/release/haptic-composer
+session=/path/to/finished-session
+rules=/path/to/working.hapticrules
+"$cli" calibrate review "$session" --rules "$rules"
+"$cli" calibrate apply "$session" --rules "$rules" \
+  --axes heartbeatCarrier,pulseGap --out build/Selected.hapticrules
+```
+
+The command requires a new filename. If any requested choice is unavailable, the entire edit fails. Existing project history is preserved with one additional operation, subject to the document's history budget. As with any new edit after undo, a pending redo branch is replaced in the new copy. A document with history disabled stays unenrolled.
+
+## Try the controls offline
+
+Recreate [Tuned.hapticrules](../Examples/Tuned.hapticrules) with hand-authored starting values and no recorded votes. This writes a 54 Hz primary pulse with a 0.18-beat gap (120 ms at 90 bpm), a hardwood press and a 0.52 detent level. The break occurs at 587 ms in the synthetic 1 kHz sweep and the off request follows at 588 ms.
+
+```sh
+cli=.build/release/haptic-composer
+mkdir -p build
+work=$(mktemp -d "$PWD/build/tuning.XXXXXXXX")
+"$cli" states Examples/Press.hapticrules --carrier-hz 54 --gap-fraction 0.18 \
+  --out "$work/Heartbeat.hapticrules"
+"$cli" press "$work/Heartbeat.hapticrules" --yield-n 1400 --full-force-n 3300 \
+  --click-level 0.52 --out "$work/Tuned.hapticrules"
+cmp "$work/Tuned.hapticrules" Examples/Tuned.hapticrules
+"$cli" press-sweep "$work/Tuned.hapticrules"
+"$cli" bake --rules "$work/Tuned.hapticrules" --profiles --materials wood \
+  --bpm 90 --breaths none --proximity none --yield clips --library "$work/Profiles"
+```
+
+The two sampled actuator clips are for a haptic host only. The static trigger file describes resistance. Older readers may ignore or discard the optional tuning fields on save.
 
 ## Command line
 

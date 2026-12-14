@@ -123,6 +123,13 @@ int hc_press_dispatch(hc_press_host *host, hc_director *director, uint64_t now_m
                       double position, const double depths_m[10], const uint8_t strengths[10],
                       double end_force_n, double yield_n, int break_on_yield,
                       uint32_t interval_ms, hc_press_submit submit, void *context);
+/* Same scheduling, fracture and retry semantics. The click level applies only
+   to HC_PRESS_CLICK. Use 0.45 for the original response. A level outside
+   (0,1] returns -1 before mutating the host or submitting any report. */
+int hc_press_dispatch_tuned(hc_press_host *host, hc_director *director, uint64_t now_ms,
+                            double position, const double depths_m[10], const uint8_t strengths[10],
+                            double end_force_n, double yield_n, int break_on_yield,
+                            uint32_t interval_ms, float click_level, hc_press_submit submit, void *context);
 #ifdef __cplusplus
 }
 #endif

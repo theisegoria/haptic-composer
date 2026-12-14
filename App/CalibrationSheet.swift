@@ -2,10 +2,11 @@ import SwiftUI
 import StudioKit
 import UniformTypeIdentifiers
 
-/// All output is written to the chosen folder. Device transport is deliberately
+/// Only an explicit selection can change the document. Device transport is
 /// outside this sheet, including in a build with the optional controller SDK.
 struct CalibrationSheet: View {
     let project: Project
+    let onApply: (Project, Project) throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var material: String
     @State private var mode = CalibrationPlan.Mode.rehearsal
@@ -17,9 +18,11 @@ struct CalibrationSheet: View {
     @State private var failure: String?
     @State private var saved: URL?
     @State private var working = false
+    @State private var selection = Set<CalibrationPlan.Axis>()
 
-    init(project: Project) {
+    init(project: Project, onApply: @escaping (Project, Project) throws -> Void) {
         self.project = project
+        self.onApply = onApply
         _material = State(initialValue:project.bench.press?.material ?? project.bench.b)
     }
 
@@ -53,6 +56,9 @@ struct CalibrationSheet: View {
                 if session == nil {
                     Button("Create Session…",action:create).buttonStyle(.borderedProminent)
                         .disabled(mode == .operatorReported && model.trimmingCharacters(in:.whitespaces).isEmpty)
+                } else if let session, session.isComplete, session.plan.mode == .operatorReported {
+                    Button("Apply to Project") { apply(session) }
+                        .buttonStyle(.borderedProminent).disabled(selection.isEmpty)
                 }
             }.disabled(working)
         }.padding(24).frame(width:540).interactiveDismissDisabled(working)
@@ -156,16 +162,11 @@ struct CalibrationSheet: View {
                 "Rehearsal complete. No settings were selected." :
                 "Operator preferences only. The controller and physical response were not verified."))
                 .font(.headline).fixedSize(horizontal:false,vertical:true)
-            if let rows = try? run.results() {
-                ForEach(rows,id:\.axis) { item in
-                    HStack {
-                        Text(LocalizedStringKey(item.axis.label))
-                        Spacer()
-                        if let v = item.chosen {
-                            Text(verbatim:v.formatted(.number.precision(.significantDigits(1...5))))
-                            Text(LocalizedStringKey(item.unit))
-                        } else { Text("No selection").foregroundStyle(.secondary) }
-                    }
+            if run.plan.mode == .operatorReported {
+                if let rows = try? run.adjustments(for: project) {
+                    PreferenceList(rows: rows, selection: $selection)
+                } else {
+                    Text("Cannot evaluate preferences for this project.").foregroundStyle(.secondary)
                 }
             }
             if let saved {
@@ -176,6 +177,24 @@ struct CalibrationSheet: View {
                     update(report:url) { try run.exportResults(to:url); return run }
                 }
             }
+        }
+    }
+
+    private func apply(_ run: CalibrationSession) {
+        guard !working, !selection.isEmpty else { return }
+        let original = project
+        let axes = selection
+        failure = nil
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                let next = try await Task.detached(priority: .userInitiated) {
+                    try run.applying(axes, to: original)
+                }.value
+                try onApply(original, next)
+                dismiss()
+            } catch { failure = error.localizedDescription }
         }
     }
 
@@ -226,6 +245,44 @@ struct CalibrationSheet: View {
                 feltBoth = false
                 saved = report
             } catch { failure = error.localizedDescription }
+        }
+    }
+}
+
+private struct PreferenceList: View {
+    let rows: [CalibrationSession.Adjustment]
+    @Binding var selection: Set<CalibrationPlan.Axis>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Choose which settings to change. Each pair tested one setting in isolation.")
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
+            ForEach(rows, id: \.axis) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Toggle(isOn: Binding(get: { selection.contains(row.axis) }, set: { enabled in
+                            if enabled { selection.insert(row.axis) } else { selection.remove(row.axis) }
+                        })) { Text(LocalizedStringKey(row.axis.label)) }
+                        .disabled(row.blockedReason != nil)
+                        Spacer()
+                        if let chosen = row.chosen {
+                            if let current = row.current {
+                                Text(current, format: .number.precision(.significantDigits(1...5)))
+                                    .foregroundStyle(.secondary)
+                                Image(systemName: "arrow.right").accessibilityLabel("Changes to")
+                            }
+                            Text(chosen, format: .number.precision(.significantDigits(1...5)))
+                            Text(LocalizedStringKey(row.unit))
+                        }
+                    }.monospacedDigit()
+                    if let reason = row.blockedReason {
+                        Text(LocalizedStringKey(reason)).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Text("Only the selected values enter the project. You can undo them together.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

@@ -16,7 +16,11 @@ Drag to orbit, use the zoom slider to inspect details, and double-click to reset
 
 ## Paired calibration
 
-Choose **Bake → Paired Calibration** to [prepare blinded A/B controller files](docs/Calibration.md) for material resistance, yield click, heartbeat carrier and pulse gap. Offline rehearsal is the default. The app and CLI can resume the same folder. An operator report requires a model and personal confirmation after trying both alternatives on a separate compatible host. Nothing in this workflow activates a controller or changes your rules. The Haptic Preview iPhone companion can host the trials. Record its answer files with `calibrate answer --from-file` and its review bundles with `import-review`.
+Choose **Bake → Paired Calibration** to [prepare blinded A/B controller files](docs/Calibration.md) for material resistance, yield click, heartbeat carrier and pulse gap. Offline rehearsal is the default. The app and CLI can resume the same folder. An operator report requires a model and personal confirmation after trying both alternatives on a separate compatible host. The Haptic Preview iPhone companion can host the trials. Record its answer files with `calibrate answer --from-file` and its review bundles with `import-review`.
+
+After a completed operator session, [review the proposed settings](docs/Calibration.md#apply-a-preference) and select individual values to apply as one undoable edit. The CLI equivalent is `calibrate review` followed by `calibrate apply`. Practice trials and approximate playback cannot select a setting. The calibration sheet never starts a controller.
+
+For an offline example, open [Tuned.hapticrules](Examples/Tuned.hapticrules). In **Bench → Heartbeat**, adjust the primary carrier and pulse gap. In **Mechanisms**, adjust the yield click. Bake profiles with **Include yield clips** to compare the effects separately. These settings are hand-authored starting values.
 
 ## Inspect an iPhone trigger sweep
 

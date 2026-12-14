@@ -176,6 +176,7 @@ mkdir "$work/cli-check"
     "$tool" --help | grep -F "bench report" >/dev/null || fail "Missing benchmark CLI."
     "$tool" inspect "$stage/$sample" >/dev/null
     "$tool" preview "$stage/$sample" >/dev/null
+    "$tool" inspect-review "$stage/Tests/KitTests/Fixtures/replay.hapticreview" --json >/dev/null
 )
 [[ -z "$(ls -A "$work/cli-check")" ]] || fail "Unexpected files created by the installed CLI."
 diskutil image create from --format UDZO --volumeName "$name $version" "$stage" "$work/$stem.dmg"

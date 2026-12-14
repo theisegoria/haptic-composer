@@ -79,9 +79,12 @@ For a custom detent in the integrated C host, use `hc_press_dispatch_tuned`. Pas
 
 Choose **File → Review Trigger Sweeps…** to open an iPhone `.hapticreview` bundle without updating benchmark history. The app and CLI validate the manifest, listed files, hashes and sample ranges before showing any records. Neither starts a trial or searches for controllers.
 
+Run from the mounted disk image. When working in a source checkout, set `cli` to the path of the built `haptic-composer` executable instead.
+
 ```sh
-swift run haptic-composer inspect-review Tests/KitTests/Fixtures/replay.hapticreview
-swift run haptic-composer inspect-review Tests/KitTests/Fixtures/replay.hapticreview --json
+cli="Command Line/haptic-composer"
+"$cli" inspect-review Tests/KitTests/Fixtures/replay.hapticreview
+"$cli" inspect-review Tests/KitTests/Fixtures/replay.hapticreview --json
 ```
 
 Select a sweep to see its controller, trigger side, gain, number of populated zones and longest interval between samples. Sweeps are sorted by start time and then by ID. The table assigns each sample to the nearest design point on the same 0/9 through 9/9 scale used in the press editor. Midpoints go to the higher zone. A held position contributes each recorded sample, so the averages describe samples rather than elapsed time.

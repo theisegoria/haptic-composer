@@ -14,6 +14,9 @@ Runtime/hc.c
 Runtime/hc.h
 Runtime/studiolink.h
 THIRD_PARTY_NOTICES.md
+Tests/KitTests/Fixtures/replay.hapticreview/manifest.json
+Tests/KitTests/Fixtures/replay.hapticreview/ratings.json
+Tests/KitTests/Fixtures/replay.hapticreview/sweeps/sweep-01.json
 docs/Benchmarks.md
 docs/Calibration.md
 docs/Engine.md

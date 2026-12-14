@@ -12,6 +12,10 @@ cleanup() {
 trap cleanup EXIT
 read_release_files
 stage_release_files "$work/checkout"
+for member in manifest.json ratings.json sweeps/sweep-01.json; do
+    test -s "$work/checkout/Tests/KitTests/Fixtures/replay.hapticreview/$member" ||
+        fail "Missing synthetic review member: $member"
+done
 mkdir "$work/checkout/script"
 cp "$root/script/release-files.txt" "$work/checkout/script/"
 root="$work/checkout"

@@ -26,7 +26,13 @@ For an offline example, open [Tuned.hapticrules](Examples/Tuned.hapticrules). In
 
 Choose **File → Review Trigger Sweeps…** and select a Haptic Preview `.hapticreview` bundle. The [travel table](docs/Press.md#review-recorded-travel) groups finger and arm positions at ten design points. It opens a local read-only view. **Import Device Review…** is the separate command that adds records to your benchmark history.
 
-Try the bundled synthetic recording with `swift run haptic-composer inspect-review Tests/KitTests/Fixtures/replay.hapticreview --json`.
+Try [the synthetic recording](Tests/KitTests/Fixtures/replay.hapticreview) in the app, or run the following from the mounted disk image. The review is read-only and needs no controller.
+
+```sh
+"Command Line/haptic-composer" inspect-review Tests/KitTests/Fixtures/replay.hapticreview --json
+```
+
+From a source checkout, use `swift run haptic-composer` in place of `"Command Line/haptic-composer"`.
 
 ## Continuous haptic states
 

@@ -17,6 +17,7 @@ extension DeviceReview {
         public let sampleCount: Int
         public let spanSeconds, longestGapSeconds, peakAbsoluteDifference: Double
         public let zones: [TravelZone]
+        public let directional: DirectionReport?
         public var coveredZones: Int { zones.filter { $0.samples > 0 }.count }
     }
 
@@ -24,11 +25,18 @@ extension DeviceReview {
         public let captureID: UUID
         public let phoneModel, systemVersion: String
         public let sweeps: [TravelSweep]
+        public var predicted: PressComparison?
+
+        public func json() throws -> String {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted,.sortedKeys,.withoutEscapingSlashes]
+            return String(decoding:try encoder.encode(self),as:UTF8.self)
+        }
     }
 
     /// Input is already range-checked by read(_:). Assign samples to the nearest
     /// design position. Preserve gaps instead of interpolating unobserved zones.
-    static func travel(_ sweep: Sweep) -> TravelSweep {
+    static func travel(_ sweep: Sweep, directions: Bool) -> TravelSweep {
         struct Bin {
             var count = 0
             var finger = 0.0, arm = 0.0, peak = 0.0
@@ -56,28 +64,44 @@ extension DeviceReview {
                            side:sweep.side,controllerModel:sweep.controllerModel,effectType:sweep.effectType,
                            triggerGain:sweep.triggerGain,sampleCount:sweep.samples.count,
                            spanSeconds:previous-first,longestGapSeconds:gap,
-                           peakAbsoluteDifference:bins.map(\.peak).max() ?? 0,zones:zones)
+                           peakAbsoluteDifference:bins.map(\.peak).max() ?? 0,zones:zones,
+                           directional:directions ? directionReport(sweep) : nil)
     }
 
     /// Read the validated bundle without opening a controller or a benchmark history.
-    public static func inspect(_ bundle: URL) throws -> TravelReport {
+    public static func inspect(_ bundle: URL, directions: Bool = false) throws -> TravelReport {
         let review = try read(bundle)
         let sorted = review.sweeps.sorted { ($0.startedAt,$0.id.uuidString) < ($1.startedAt,$1.id.uuidString) }
         return TravelReport(captureID:review.manifest.captureId,phoneModel:review.manifest.device.model,
-                            systemVersion:review.manifest.device.systemVersion,sweeps:sorted.map(travel))
+                            systemVersion:review.manifest.device.systemVersion,
+                            sweeps:sorted.map { travel($0,directions:directions) })
     }
 
-    public static let inspectionUsage = "  \(Studio.cli) inspect-review <bundle.\(fileExtension)> [--json]"
+    public static let inspectionUsage = "  \(Studio.cli) inspect-review <bundle.\(fileExtension)> [--directions] [--rules <project.hapticrules> [--session <folder>]] [--json]"
 
     public static func inspectCommand(_ arguments:[String]) throws -> String {
-        guard arguments.count == 1 || (arguments.count == 2 && arguments[1] == "--json"),
-              let bundle = arguments.first, !bundle.hasPrefix("--") else { throw StudioError(inspectionUsage) }
-        let report = try inspect(URL(fileURLWithPath:bundle))
-        if arguments.count == 2 {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted,.sortedKeys,.withoutEscapingSlashes]
-            return String(decoding:try encoder.encode(report),as:UTF8.self)
+        let usage = StudioError(inspectionUsage)
+        var args = arguments[...]
+        guard let bundle = args.popFirst(), !bundle.isEmpty, !bundle.hasPrefix("--") else { throw usage }
+        var flags = Set<String>(), paths = [String:URL]()
+        while let option = args.popFirst() {
+            guard flags.insert(option).inserted else { throw usage }
+            switch option {
+            case "--json", "--directions": continue
+            case "--rules","--session":
+                guard let path = args.popFirst(), !path.isEmpty, !path.hasPrefix("--") else { throw usage }
+                paths[option] = URL(fileURLWithPath:path)
+            default: throw usage
+            }
         }
+        guard paths["--session"] == nil || paths["--rules"] != nil else { throw usage }
+        var report = try inspect(URL(fileURLWithPath:bundle),directions:flags.contains("--directions") || paths["--rules"] != nil)
+        if let rules = paths["--rules"] {
+            let history = try HistoryTimeline(data:Data(contentsOf:rules),tool:Studio.cli)
+            let project = try Project.read(history.current)
+            report.predicted = try comparePress(project,session:paths["--session"])
+        }
+        if flags.contains("--json") { return try report.json() }
         let label = report.sweeps.count == 1 ? "trigger sweep" : "trigger sweeps"
         var lines = ["\(report.sweeps.count) \(label) · \(report.phoneModel) · iOS \(report.systemVersion)",
                      "Travel is normalized. Difference = finger minus arm. Empty zones have no samples."]
@@ -91,7 +115,12 @@ extension DeviceReview {
                               number(zone.meanFinger),number(zone.meanArm),number(zone.meanDifference),
                               number(zone.peakAbsoluteDifference)].joined(separator:"\t"))
             }
+            if let direction = sweep.directional { lines.append(direction.table) }
+            if let predicted = report.predicted {
+                lines.append("Current trigger file SHA-256 vs sweep clip · \(predicted.current.match(sweep).rawValue)")
+            }
         }
+        if let predicted = report.predicted { lines.append(predicted.summary) }
         return lines.joined(separator:"\n")
     }
 }

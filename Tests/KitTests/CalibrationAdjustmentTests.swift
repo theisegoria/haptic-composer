@@ -34,6 +34,83 @@ private func simulation(_ project: Project, at root: URL, rehearsal: Bool = fals
     return run
 }
 
+@Test func directionalTravelPreviewsOnlyApplicableSavedPreferences() throws {
+    let root = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let project = rules()
+    let run = try simulation(project,at:root)
+    let compared = try DeviceReview.comparePress(project,session:run.folder)
+    let candidate = try #require(compared.proposed)
+    let applied = try run.applying([.materialForce],to:project)
+    #expect(compared.sessionMode == .operatorReported)
+    #expect(compared.preferences == (try run.adjustments(for:project)))
+    #expect(candidate == (try DeviceReview.comparePress(applied).current))
+    #expect(compared.current.fullResistanceN == 3000 && candidate.fullResistanceN != 3000)
+    #expect(compared.current.triggerSHA256 != candidate.triggerSHA256)
+    let changed = compared.current.strengths.indices.filter { compared.current.strengths[$0] != candidate.strengths[$0] }
+    #expect(!changed.isEmpty && compared.changedZones == changed)
+
+    // Already set, incompatible material geometry and clipped travel each have
+    // their own reason. None should draw a second predicted set of strengths.
+    var incompatible = project, capped = project
+    incompatible.bench.press?.indenterRadiusM = 0.004
+    capped.bench.press?.onYield = .hold
+    for other in [applied,incompatible,capped] {
+        let review = try DeviceReview.comparePress(other,session:run.folder)
+        #expect(review.proposed == nil && review.changedZones == nil)
+        let rows = try #require(review.preferences)
+        #expect(rows.first { $0.axis == .materialForce }?.blockedReason != nil)
+        #expect(rows.first { $0.axis == .pulseGap }?.chosen == 0.28)
+    }
+}
+
+@Test func directionalTravelCommandIsReadOnlyAndNeverUnblindsAPartialRun() throws {
+    let root = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let project = rules()
+    var history = try HistoryTimeline(data:project.encoded(),tool:Studio.cli)
+    history.enable()
+    var edited = project
+    edited.bench.press?.calibrationForceN = 5000
+    try history.record(edited.encoded(),op:"Change resistance")
+    let file = root.appendingPathComponent("Edited.hapticrules")
+    let original = try history.encoded()
+    try original.write(to:file)
+    let fixture = URL(fileURLWithPath:#filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples/Travel.hapticreview")
+    let run = try simulation(project,at:root)
+    let answer = run.folder.appendingPathComponent("answer-01.json")
+    let bytes = try Data(contentsOf:answer)
+    let args = [fixture.path,"--rules",file.path,"--session",run.folder.path]
+    let output = try DeviceReview.inspectCommand(args+["--json"])
+    #expect(!output.contains(root.path) && !output.contains("Synthetic validation") && !output.contains("feltBoth"))
+    let report = try JSONDecoder().decode(DeviceReview.TravelReport.self,from:Data(output.utf8))
+    #expect(report.predicted?.current.fullResistanceN == 5000)
+    #expect(report.predicted == (try DeviceReview.comparePress(edited,session:run.folder)))
+    #expect(try DeviceReview.inspectCommand(args).contains("With saved material preference"))
+    #expect(try Data(contentsOf:file) == original)
+    #expect(try Data(contentsOf:answer) == bytes)
+    #expect(try FileManager.default.contentsOfDirectory(atPath:root.path).sorted() == ["Edited.hapticrules","Session"])
+    let partial = try CalibrationSession.create(CalibrationPlan(project:project,seed:4),at:root.appendingPathComponent("Partial"))
+    #expect(throws:StudioError.self) { try DeviceReview.comparePress(project,session:partial.folder) }
+    try Data("{}".utf8).write(to:answer)
+    #expect(throws:(any Error).self) { try DeviceReview.inspectCommand(args) }
+}
+
+@Test func directionalTravelDoesNotPromotePracticeOrTiedMaterialVotes() throws {
+    for rehearsal in [false,true] {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at:root) }
+        let project = rules()
+        let run = try simulation(project,at:root,rehearsal:rehearsal,tie:rehearsal ? nil:.materialForce)
+        let compared = try DeviceReview.comparePress(project,session:run.folder)
+        let rows = try #require(compared.preferences)
+        #expect(compared.proposed == nil && compared.changedZones == nil)
+        #expect(rows.first { $0.axis == .materialForce }?.chosen == nil)
+        #expect(rows.filter { $0.blockedReason == nil }.count == (rehearsal ? 0 : 3))
+    }
+}
+
 @Test func calibrationApplyIsAnExplicitUndoableEditWithNoSessionMetadata() throws {
     let root = try temporaryDirectory()
     defer { try? FileManager.default.removeItem(at:root) }

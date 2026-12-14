@@ -26,6 +26,8 @@ For an offline example, open [Tuned.hapticrules](Examples/Tuned.hapticrules). In
 
 Choose **File → Review Trigger Sweeps…** and select a Haptic Preview `.hapticreview` bundle. The [travel table](docs/Press.md#review-recorded-travel) groups finger and arm positions at ten design points. It opens a local read-only view. **Import Device Review…** is the separate command that adds records to your benchmark history.
 
+Use **Pull & release** to find offsets that disappear in the combined average. Open [Press.hapticrules](Examples/Press.hapticrules), choose **Bake → Compare Trigger Sweeps…** and select [Travel.hapticreview](Examples/Travel.hapticreview) for a [synthetic comparison](docs/Press.md#compare-pull-and-release). See how the saved design differs from your project's predicted strengths. An optional completed calibration session previews the effect of an eligible preference without changing any settings.
+
 Try [the synthetic recording](Tests/KitTests/Fixtures/replay.hapticreview) in the app, or run the following from the mounted disk image. The review is read-only and needs no controller.
 
 ```sh

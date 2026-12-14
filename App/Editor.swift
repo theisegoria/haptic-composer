@@ -33,6 +33,7 @@ struct Editor: View {
     @State private var batch = false
     @State private var profiles = false
     @State private var calibration = false
+    @State private var comparingTravel = false
     @State private var busy = false
     private var space: ComposerSpace { ComposerSpace(rawValue: index) ?? .bench }
     private var project: Binding<Project> {
@@ -79,6 +80,8 @@ struct Editor: View {
                         .keyboardShortcut("e", modifiers: .command)
                     Button("Bake Profiles…") { playing = false; profiles = true }
                     Button("Paired Calibration…") { playing = false; calibration = true }
+                    Button("Compare Trigger Sweeps…") { playing = false; comparingTravel = true }
+                        .disabled(document.project.bench.press == nil)
                     Divider()
                     Button("Editable Pattern…") { save("tactilepattern") }
                         .disabled(document.project.bench.states != nil)
@@ -94,6 +97,10 @@ struct Editor: View {
             if active, let i = event.object as? Int, ComposerSpace(rawValue: i) != nil { index = i }
         }
         .sheet(isPresented: $batch) { LibrarySheet(project: document.project) { output = $0 } }
+        .sheet(isPresented: $comparingTravel) {
+            ReviewTravelView(project:document.project)
+                .frame(width:900,height:620)
+        }
         .sheet(isPresented: $calibration) {
             CalibrationSheet(project: document.project) { original, next in
                 guard document.project == original else {

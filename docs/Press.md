@@ -93,6 +93,38 @@ Select a sweep to see its controller, trigger side, gain, number of populated zo
 
 The recorded arm position describes controller state. These differences cannot establish resistance in newtons, physical actuation delay or a user preference. The included recording is synthetic. Actual pull and release tests remain outstanding.
 
+## Compare pull and release
+
+Open [Press.hapticrules](../Examples/Press.hapticrules). Choose **Bake → Compare Trigger Sweeps…** and select [Travel.hapticreview](../Examples/Travel.hapticreview). Other projects need **Material press** enabled in Mechanisms. To examine travel on its own, choose **File → Review Trigger Sweeps…**.
+
+1. In **Recorded travel**, inspect zones 1 through 8. Each has two samples with a mean difference of zero.
+2. In **Pull & release**, the very same zones have a mean of +0.0625 on the pull and −0.0625 on release. The signed separation is +0.125. Opposite offsets cancelled in the combined mean. Zones 0 and 9 only have one direction, so their separation is missing.
+3. **Predicted strengths** shows the recorded design next to the open project's static right-trigger settings before gain. The values 1–8 are the same integers as the compiled trigger file. They predict requested settings only. The phone's recorded travel, gain and pre-gain design remain separate. No comparison infers a physical force from a position.
+4. Optionally use **Choose Session…** to read a [completed calibration folder](Calibration.md#apply-a-preference) containing `plan.json`, its digest, numbered pairs and answers. **Saved preferences** compares all four choices with the project. It shows which settings are unavailable and why. A rehearsal, tie or incomplete comparison cannot supply a candidate. Approximate host votes are excluded. An unfinished session cannot reveal the alternatives.
+5. Return to **Predicted strengths** to preview only a compatible material-resistance change. The difference column subtracts the project's compiled strength from the proposed strength at each zone. Different full-resistance settings can round to the same integer. Yield clicks, heartbeat carrier and pulse gap leave this static curve unchanged.
+
+Opening a new review clears the loaded session. The comparison uses the project snapshot from when the sheet opened. Reopen it after editing. **Copy Report JSON** copies the whole review, including its capture ID, phone description and clip metadata. Check those fields before sharing. The session folder, individual votes and operator model are omitted. Use **Paired Calibration…** separately to apply any eligible choices.
+
+### Command line
+
+```sh
+cli=.build/release/haptic-composer
+review=Examples/Travel.hapticreview
+rules=Examples/Press.hapticrules
+"$cli" inspect-review "$review" --directions
+"$cli" inspect-review "$review" --rules "$rules" --json
+```
+
+To compare a completed session, append `--session /path/to/session` to the last command. This reads the original folder, not an exported results summary. The rules file may include project history. The comparison uses its current revision. All commands above are read-only and never connect to a controller.
+
+- Without `--directions` or `--rules`, the original text and JSON stay unchanged. With either flag, each sweep includes a `directional` report. Use the zone IDs to join it with the pooled statistics.
+- The first sample has unknown direction. Each following sample uses the change in recorded finger position from the preceding sample. A positive change counts as pull, a negative change as release and exact equality as held. No noise filter is applied. A repeated timestamp or gap over 100 ms marks the arriving sample unknown. Classification resumes from it. The 100 ms cutoff is an analysis convention, not a device timing measurement.
+- Each sample enters exactly one direction in its arrival zone. The example contains nine pull samples, nine release samples, one held sample and three unknowns, including a duplicate time and a 250 ms gap. `pullMinusRelease` is available only if both means exist. This compares sample means at nearby positions, without speed matching or a claim of physical hysteresis.
+- `--rules` adds `predicted.current`. Compare `triggerSHA256` with any nonempty `clipSHA256` to check whether the referenced file bytes match the current static trigger export. A matching hash cannot prove how a device performed. The bundled exercise has no source clip hash. A different or absent hash leaves the project usable as a separate reference.
+- `predicted.preferences` comes from the separate session. Only an applicable material choice adds `predicted.proposed` and zero-based `changedZones`. An empty array means that quantization produced identical strengths. An absent array means no change was proposed.
+
+**Example check.** With the bundled rules, the ten predicted strengths are `[1, 1, 1, 2, 2, 3, 5, 6, 7, 8]`. A direct `trigger` export matched these values and the reported SHA-256. The SwiftPM debug and release tools, standalone Xcode tool and app's embedded tool produced byte-identical comparison JSON. A completed rehearsal blocked all four choices. These checks used synthetic data without a controller.
+
 ## Trigger trial signal report
 
 The optional saved JSON keeps the `haptic.trigger-trial.v1` event and setting fields. Additional timing fields are additive. Readers may ignore them. No record is written until the operator explicitly saves an ended test. No serial number, player ID or absolute controller clock is stored.

@@ -4,6 +4,8 @@ Examples/History.hapticrules
 Examples/Press.hapticrules
 Examples/Sample.hapticrules
 Examples/States.hapticrules
+Examples/Travel.hapticreview/manifest.json
+Examples/Travel.hapticreview/travel.json
 Examples/Tuned.hapticrules
 Examples/receiver.c
 LICENSE

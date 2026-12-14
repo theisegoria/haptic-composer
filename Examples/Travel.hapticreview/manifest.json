@@ -1,0 +1,34 @@
+{
+  "app": {
+    "build": "1",
+    "name": "Synthetic exercise",
+    "version": "1.0"
+  },
+  "captureId": "0F13659A-9671-4816-875D-AA8389E153A9",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "device": {
+    "model": "Synthetic",
+    "systemVersion": "27.0"
+  },
+  "files": [
+    {
+      "bytes": 2344,
+      "path": "travel.json",
+      "role": "trigger-sweep",
+      "sha256": "7d1507e557cd4e7f50ff847f5b6e36fd6c6edf8af089bdbc65dbdd8c11ce4bda"
+    }
+  ],
+  "format": "io.github.theisegoria.hapticreview",
+  "formatVersion": 1,
+  "notes": "Artificial pull, hold, release, repeated timestamp and gap. No hardware or operator data.",
+  "studio": {
+    "clipHashes": {
+      "Synthetic material press": ""
+    },
+    "controllerModel": "Synthetic",
+    "hapticGain": 1,
+    "ratingCount": 0,
+    "sweepCount": 1,
+    "triggerGain": 0.25
+  }
+}

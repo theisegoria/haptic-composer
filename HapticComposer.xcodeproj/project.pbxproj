@@ -61,6 +61,7 @@
 		C8B31E761DBC198CDC57F83D /* ThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C7F5A22C4815353E1EAB74 /* ThemeTests.swift */; };
 		CADAD491622687D951722728 /* Workbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ECE92F6B730177F011117A9 /* Workbench.swift */; };
 		CB316819183A1B00DC282C6B /* PressEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33C6C7705F41FBA512885CBD /* PressEditor.swift */; };
+		CE5ED15B8066C83EC272F55C /* ReviewDirections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F62EE55786FBCCA310BAC5B /* ReviewDirections.swift */; };
 		CF2FED3BE08B5E954FA4420D /* Viewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E29E0536FA8F2CC076769FD /* Viewport.swift */; };
 		D09DE7CE0150E9B414CE4F28 /* DeviceReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F82C060EF61EAD2F9F276AA7 /* DeviceReview.swift */; };
 		D15F8EBBBB77FB1ABAA94C90 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */; };
@@ -73,6 +74,7 @@
 		E66B3A904B1DAEA9AFDA1837 /* ReferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7FD968A0BBB2544709F1A1 /* ReferenceTests.swift */; };
 		E9FAD4CB76409BABA80F0CB5 /* StateControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C847F8FC72F00C3F2B967C02 /* StateControls.swift */; };
 		EC976519EC2309117D514F9C /* HistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E081EAC536CA8E7FB5B992 /* HistoryTests.swift */; };
+		F4F9504C03F34D07B9908C51 /* ReviewComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A692ACEC5DF051C98A92B03 /* ReviewComparison.swift */; };
 		F749BDE8180F2B65A3440558 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38DF0D76505A86C70322314B /* Types.swift */; };
 		F84DE3AE3982421EE12659E6 /* StudioPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = F04CE6129BCA65E67E3A0B5F /* StudioPalette.swift */; };
 		FBE4F085B07BBD4755CDDF60 /* HistoryTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6576A84ADA83CE49849CC71 /* HistoryTimeline.swift */; };
@@ -132,6 +134,7 @@
 		06EA49B23F7AA1A0DF63385D /* studio-project-1.0.sha256 */ = {isa = PBXFileReference; path = "studio-project-1.0.sha256"; sourceTree = "<group>"; };
 		08C548A56C82344A097D808C /* BenchPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchPreview.swift; sourceTree = "<group>"; };
 		0A37D655B538CDDEAA27FAA2 /* studio-link-1.0.sha256 */ = {isa = PBXFileReference; path = "studio-link-1.0.sha256"; sourceTree = "<group>"; };
+		0A692ACEC5DF051C98A92B03 /* ReviewComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewComparison.swift; sourceTree = "<group>"; };
 		0C2B8324837ED4CA5E338554 /* hc.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = hc.c; sourceTree = "<group>"; };
 		0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libHapticComposerKit.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		0E7FD968A0BBB2544709F1A1 /* ReferenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceTests.swift; sourceTree = "<group>"; };
@@ -142,6 +145,7 @@
 		1A6513CCABA580878BA56ACA /* receiver.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = receiver.c; sourceTree = "<group>"; };
 		1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		222B52CDD630E0BD00EC33EF /* Roadmap.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Roadmap.md; sourceTree = "<group>"; };
+		25AEB6DF02EC56E1E89B6DB4 /* travel.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = travel.json; sourceTree = "<group>"; };
 		25D83E1A54BFD26E1DA1B735 /* verify.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = verify.c; sourceTree = "<group>"; };
 		268F420310874604930D73AC /* ProjectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectTests.swift; sourceTree = "<group>"; };
 		2A0AB03AEB7DA10EEC97FF15 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
@@ -195,9 +199,11 @@
 		87F489FDAF4FE30C18E77813 /* ProfileSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSheet.swift; sourceTree = "<group>"; };
 		885779C34A61F4E346EB4150 /* check_link.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = check_link.sh; sourceTree = "<group>"; };
 		8E29E0536FA8F2CC076769FD /* Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewport.swift; sourceTree = "<group>"; };
+		8F62EE55786FBCCA310BAC5B /* ReviewDirections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDirections.swift; sourceTree = "<group>"; };
 		8F795A254CFA3D5C4595CE8A /* StudioLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioLink.swift; sourceTree = "<group>"; };
 		978DB6FE92636041A720AE27 /* test_tactile.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test_tactile.sh; sourceTree = "<group>"; };
 		9B59427C4F453F70318AA37A /* TriggerTrialTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TriggerTrialTests.swift; sourceTree = "<group>"; };
+		9E2479C7838EBC8D592C5A20 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
 		A1060E970CACD82B267FAD76 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
 		A145CCCAF12753DCE0541982 /* States.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = States.swift; sourceTree = "<group>"; };
 		A32A4EE5D943C2FD9ADCF165 /* test_history.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = test_history.sh; sourceTree = "<group>"; };
@@ -332,6 +338,7 @@
 				B35EAC52A44A8918B52273B2 /* Press.swift */,
 				F8200EEC1F671273A1BFF3C2 /* PressSweep.swift */,
 				6F9C2A17FED77016C819BE41 /* Profiles.swift */,
+				8F62EE55786FBCCA310BAC5B /* ReviewDirections.swift */,
 				B24178A382F544A841617437 /* ReviewTravel.swift */,
 				A145CCCAF12753DCE0541982 /* States.swift */,
 				6AF272C32F5737CBBF502F56 /* Studio.swift */,
@@ -448,6 +455,7 @@
 				1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */,
 				33C6C7705F41FBA512885CBD /* PressEditor.swift */,
 				87F489FDAF4FE30C18E77813 /* ProfileSheet.swift */,
+				0A692ACEC5DF051C98A92B03 /* ReviewComparison.swift */,
 				DB6B49B457BFD7996F0C8B03 /* ReviewTravelView.swift */,
 				048B7F80E4EC2B918A790F3B /* Scene.metal */,
 				C847F8FC72F00C3F2B967C02 /* StateControls.swift */,
@@ -472,6 +480,7 @@
 				126AB91D72643A37BC9C84DA /* Sample.hapticrules */,
 				CBA8F0C4C4F00C9CC42D87A0 /* States.hapticrules */,
 				D493F735B1C147E7426CAC41 /* Tuned.hapticrules */,
+				D381A9711530F1030E61E6E0 /* Travel.hapticreview */,
 			);
 			path = Examples;
 			sourceTree = "<group>";
@@ -482,6 +491,15 @@
 				8A348B0664C00DB574B16F48 /* KitTests */,
 			);
 			path = Tests;
+			sourceTree = "<group>";
+		};
+		D381A9711530F1030E61E6E0 /* Travel.hapticreview */ = {
+			isa = PBXGroup;
+			children = (
+				9E2479C7838EBC8D592C5A20 /* manifest.json */,
+				25AEB6DF02EC56E1E89B6DB4 /* travel.json */,
+			);
+			path = Travel.hapticreview;
 			sourceTree = "<group>";
 		};
 		D5E104B80F457CE0F4B03D43 /* Config */ = {
@@ -683,6 +701,7 @@
 				AB698B1E0A45EDD2BA59D57A /* Press.swift in Sources */,
 				352D70FE71A5B3136B03F7E0 /* PressSweep.swift in Sources */,
 				5A7CB2985A74282A6B5D99FF /* Profiles.swift in Sources */,
+				CE5ED15B8066C83EC272F55C /* ReviewDirections.swift in Sources */,
 				8C33C99FED0875575F565AC7 /* ReviewTravel.swift in Sources */,
 				1C8CAB93386D766FE589D52C /* States.swift in Sources */,
 				55C1969C5920D0188D012F06 /* Studio.swift in Sources */,
@@ -741,6 +760,7 @@
 				B45FED38BDE0DBC8FC02EB89 /* GameLinkButton.swift in Sources */,
 				CB316819183A1B00DC282C6B /* PressEditor.swift in Sources */,
 				DDB589865C4381C8FA2848C1 /* ProfileSheet.swift in Sources */,
+				F4F9504C03F34D07B9908C51 /* ReviewComparison.swift in Sources */,
 				3695DDD04C0A395DB08CC402 /* ReviewTravelView.swift in Sources */,
 				52C5034BB9637E14C42AE1CD /* Scene.metal in Sources */,
 				E9FAD4CB76409BABA80F0CB5 /* StateControls.swift in Sources */,

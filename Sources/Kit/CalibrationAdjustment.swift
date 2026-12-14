@@ -2,7 +2,7 @@ import Foundation
 
 public extension CalibrationSession {
     /// One independent comparison against the author's current document.
-    struct Adjustment: Encodable, Sendable {
+    struct Adjustment: Codable, Sendable, Equatable {
         public let axis: CalibrationPlan.Axis
         public let unit: String
         public let current, chosen: Double?

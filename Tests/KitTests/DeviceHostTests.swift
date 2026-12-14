@@ -230,6 +230,114 @@ private func phoneAnswer(_ session: CalibrationSession, choice: String, feltBoth
 private let fixture = URL(fileURLWithPath:#filePath).deletingLastPathComponent()
     .appendingPathComponent("Fixtures/replay.hapticreview")
 
+private let exampleFolder = URL(fileURLWithPath:#filePath).deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples")
+
+@Test func directionalTravelRevealsOppositeOffsetsWithoutInventingPairedSamples() throws {
+    let source = exampleFolder.appendingPathComponent("Travel.hapticreview")
+    let legacy = try DeviceReview.inspectCommand([source.path,"--json"])
+    #expect(!legacy.contains("directional") && !legacy.contains("predicted"))
+    let report = try DeviceReview.inspect(source,directions:true)
+    let sweep = try #require(report.sweeps.first)
+    let analysis = try #require(sweep.directional)
+    #expect(analysis.pairedZones == 8 && analysis.gaps == 1 && analysis.duplicateTimes == 1)
+    #expect(analysis.gapLimitSeconds == 0.1 && analysis.zones.count == 10)
+    #expect(sweep.sampleCount == 22 && sweep.longestGapSeconds == 0.25)
+    #expect(analysis.zones.map(\.pull.samples).reduce(0,+) == 9)
+    #expect(analysis.zones.map(\.release.samples).reduce(0,+) == 9)
+    #expect(analysis.zones.map(\.hold.samples).reduce(0,+) == 1)
+    #expect(analysis.zones.map(\.unknown.samples).reduce(0,+) == 3)
+    for zone in analysis.zones {
+        let original = sweep.zones[zone.id]
+        let total = zone.pull.samples + zone.release.samples + zone.hold.samples + zone.unknown.samples
+        #expect(total == original.samples)
+        if (1...8).contains(zone.id) {
+            #expect(original.meanDifference == 0)
+            #expect(zone.pull.meanDifference == 0.0625 && zone.release.meanDifference == -0.0625)
+            #expect(zone.pullMinusRelease == 0.125 && zone.release.peakAbsoluteDifference == 0.0625)
+        } else {
+            #expect(zone.pullMinusRelease == nil)
+        }
+    }
+    #expect(analysis.zones[9].release.meanDifference == nil)
+    #expect(analysis.zones[0].pull.peakAbsoluteDifference == nil)
+    #expect(try DeviceReview.inspectCommand([source.path,"--directions","--json"]) == report.json())
+    #expect(try DeviceReview.inspectCommand([source.path,"--directions"]).contains("8/10 zones with both directions"))
+}
+
+@Test func directionalTravelClassifiesArrivalAndRestartsAtDiscontinuities() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let bundle = root.appendingPathComponent("direction.hapticreview")
+    try FileManager.default.copyItem(at:exampleFolder.appendingPathComponent("Travel.hapticreview"),to:bundle)
+    let path = "travel.json"
+    let original = try Data(contentsOf:bundle.appendingPathComponent(path))
+    var sweep = try #require(JSONSerialization.jsonObject(with:original) as? [String:Any])
+    sweep["samples"] = [
+        ["time":4.0,"value":0.0,"armPosition":0.4],
+        ["time":4.1,"value":0.5,"armPosition":0.75],  // Pull despite a negative offset. Midpoint rounds up.
+        ["time":4.1,"value":0.25,"armPosition":0.25], // Unknown. Next sample starts a fresh segment.
+        ["time":4.15,"value":0.5,"armPosition":0.5],
+        ["time":4.2501,"value":1.0,"armPosition":0.9],
+        ["time":4.3,"value":1.0,"armPosition":0.3],   // Finger held despite arm movement.
+        ["time":4.31,"value":0.5,"armPosition":0.25]
+    ]
+    try replace(path,in:bundle,with:JSONSerialization.data(withJSONObject:sweep))
+    let result = try #require(DeviceReview.inspect(bundle,directions:true).sweeps.first?.directional)
+    #expect(result.gaps == 1 && result.duplicateTimes == 1 && result.pairedZones == 1)
+    let middle = result.zones[5]
+    #expect(middle.pull.samples == 2 && middle.pull.meanDifference == -0.125)
+    #expect(middle.release.samples == 1 && middle.release.meanDifference == 0.25)
+    #expect(middle.pullMinusRelease == -0.375)
+    #expect(result.zones[9].unknown.samples == 1 && result.zones[9].hold.samples == 1)
+    #expect(result.zones[2].unknown.samples == 1 && result.zones[2].release.samples == 0)
+    #expect(result.zones[4].hold.meanDifference == nil && result.zones[4].unknown.samples == 0)
+    try Data("[]".utf8).write(to:bundle.appendingPathComponent(path))
+    #expect(throws:StudioError.self) { try DeviceReview.inspectCommand([bundle.path,"--directions"]) }
+}
+
+@Test func directionalTravelComparesTheExactExportAndRejectsAmbiguousArguments() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let source = exampleFolder.appendingPathComponent("Travel.hapticreview")
+    let rules = exampleFolder.appendingPathComponent("Press.hapticrules")
+    let project = try Project.read(Data(contentsOf:rules))
+    let comparison = try DeviceReview.comparePress(project)
+    let exported = try Engine.trigger(project)
+    #expect(comparison.current.triggerSHA256 == hex(exported))
+    #expect(comparison.current.strengths == (try project.bench.press?.compile(project.bench.materials).map(\.strength)))
+    #expect(comparison.preferences == nil && comparison.proposed == nil && comparison.changedZones == nil)
+    let args = [source.path,"--rules",rules.path]
+    let json = try DeviceReview.inspectCommand(args+["--json"])
+    let report = try JSONDecoder().decode(DeviceReview.TravelReport.self,from:Data(json.utf8))
+    #expect(report.predicted == comparison && report.sweeps.first?.directional != nil)
+    #expect(try DeviceReview.inspectCommand([source.path,"--json","--rules",rules.path,"--directions"]) == json)
+    let first = try #require(report.sweeps.first)
+    #expect(comparison.current.match(first) == .unavailable)
+    let bundle = root.appendingPathComponent("clip.hapticreview")
+    try FileManager.default.copyItem(at:source,to:bundle)
+    let data = try Data(contentsOf:bundle.appendingPathComponent("travel.json"))
+    var sweep = try #require(JSONSerialization.jsonObject(with:data) as? [String:Any])
+    for digest in [hex(exported),hex(Data())] {
+        sweep["clipSHA256"] = digest
+        try replace("travel.json",in:bundle,with:JSONSerialization.data(withJSONObject:sweep))
+        var manifest = try manifestObject(bundle)
+        var studio = try #require(manifest["studio"] as? [String:Any])
+        studio["clipHashes"] = [first.clipName:digest]
+        manifest["studio"] = studio
+        try write(manifest,to:bundle)
+        let checked = try #require(DeviceReview.inspect(bundle,directions:true).sweeps.first)
+        let expected: DeviceReview.PredictedPress.ClipMatch = digest == hex(exported) ? .matches : .differs
+        #expect(comparison.current.match(checked) == expected)
+        #expect(try DeviceReview.inspectCommand([bundle.path,"--rules",rules.path]).contains("vs sweep clip · \(expected.rawValue)"))
+    }
+    for extra in [["--session",root.path],["--directions","--directions"],["--rules"],
+                  ["--json","--json"],["--rules","--json"],["--rules",rules.path,"--rules",rules.path],
+                  ["--session",""],["--apply"],["--rules",exampleFolder.appendingPathComponent("Sample.hapticrules").path]] {
+        #expect(throws:StudioError.self) { try DeviceReview.inspectCommand([source.path]+extra) }
+    }
+}
+
 private func manifestObject(_ bundle: URL) throws -> [String:Any] {
     let data = try Data(contentsOf:bundle.appendingPathComponent("manifest.json"))
     return try #require(JSONSerialization.jsonObject(with:data) as? [String:Any])

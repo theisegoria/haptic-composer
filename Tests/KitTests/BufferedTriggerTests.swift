@@ -46,6 +46,55 @@ import Testing
     }
 }
 
+/// Synthetic input timestamps and host readbacks. Only the absolute start date
+/// is normalized. The stored bytes follow the editor's actual report writer.
+@MainActor @Test func triggerReviewSyntheticFixtureMatchesTheTrialWriter() throws {
+    let mock = SignalFixture()
+    var action = PressAction(material:"wood")
+    action.yieldForceN = 1400
+    let trial = try mock.start(action:action)
+    func mode(_ feedback: Bool, at ms: UInt64) {
+        mock.feedbackObserved = feedback
+        mock.ready = !feedback
+        mock.service(trial,ms)
+    }
+    mock.push(0.3,100,age:0.005)
+    mock.service(trial,8)
+    mode(true,at:19)
+    mock.push(0.9,100.015625,age:0.002)
+    mock.service(trial,28)
+    mock.service(trial,63)
+    mode(false,at:87)
+    mock.push(0,100.09375,age:0.008)
+    mock.push(0.3,100.09765625,age:0.004)
+    mock.service(trial,105)
+    mock.service(trial,121)
+    mock.push(0,100.125,age:0.003)
+    mock.service(trial,138)
+    mock.service(trial,183)
+    // Feedback changed only after an off request superseded it.
+    mode(true,at:192)
+    mode(false,at:204)
+    mock.clock = 220
+    mock.owner.stop(trial)
+    mock.service(trial,470)
+    let data = try trial.encodedReport()
+    let calls = mock.output.count
+    let result = try TriggerReview.inspect(data)
+    #expect(mock.output.count == calls && mock.owner.active == nil)
+    #expect(result.recorded.timing?.observed == 3 && result.recorded.timing?.superseded == 1)
+    #expect(result.recorded.timing?.resetCheck == .offTransition)
+    #expect(result.recorded.events.map(\.ms) == [8,19,28,63,121,183])
+    #expect(result.modeledOriginal?.events.map(\.ms) == [8,28,58,108,158])
+    #expect(result.modeledOriginal?.yields == 1)
+    var fields = try #require(JSONSerialization.jsonObject(with:data) as? [String:Any])
+    fields["started"] = "2026-12-15T00:00:00Z"
+    let normalized = try JSONSerialization.data(withJSONObject:fields,options:[.sortedKeys,.prettyPrinted,.withoutEscapingSlashes])
+    let file = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("Examples/Right-trigger.json")
+    #expect(try normalized == Data(contentsOf:file))
+}
+
 @MainActor @Test func queuedTriggerSeesSubTickChangesAndKeepsTheReportInterval() async throws {
     let mock = SignalFixture()
     let s = try mock.start()
@@ -74,6 +123,10 @@ import Testing
     #expect(throws:StudioError.self) { try mock.start() }
     mock.service(s,357)
     #expect(mock.owner.active == nil && s.report.resetCheck == .unconfirmed)
+    let replay = try TriggerReview.inspect(s.encodedReport())
+    #expect(replay.modeledOriginal?.events.map(\.ms) == [7,57,107,107])
+    #expect(replay.modeledOriginal?.events.last?.kind == .resetRequested)
+    #expect(replay.recorded.timing?.unobserved == 1 && replay.recorded.timing?.superseded == 3)
     print("Simulated R2 · three edges 2 ms apart · dispatch 7 / 57 / 107 ms · immediate stop at 107 ms")
 }
 
@@ -102,6 +155,11 @@ import Testing
     #expect(mock.owner.active == nil && s.report.verifiedOffTransition)
     #expect(s.report.resetCheck == .offTransition && s.report.lastReadbackMS == 291)
     #expect(s.report.requests.compactMap(\.observedAfterMS) == [31,55])
+    let replay = try TriggerReview.inspect(s.encodedReport())
+    #expect(replay.recorded.timing?.medianReadbackMS == 43)
+    #expect(replay.recorded.timing?.maximumReadbackMS == 55)
+    #expect(replay.recorded.timing?.lastReadbackMS == 291)
+    #expect(replay.modeledOriginal?.durationMS == 41)
     #expect(s.report.modeChanges.map(\.ms) == [0,32,96])
     #expect(s.report.elapsedMS == 41 && s.report.inputSource == .buffered)
     let fields = try #require(JSONSerialization.jsonObject(with:s.encodedReport()) as? [String:Any])

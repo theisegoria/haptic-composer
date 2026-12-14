@@ -48,6 +48,8 @@ In Mechanisms, turn on **Material press** to inspect ten zones of contact force 
 
 To try a connected DualSense, choose **Test resistance…** and review the selected device before starting the [12-second R2 test](docs/Press.md#test-right-trigger-resistance). It uses Apple's Game Controller framework and needs no additional SDK. Tests use a simulated port. Physical feedback and release behaviour remain unverified.
 
+To review a finished test offline, open [Press.hapticrules](Examples/Press.hapticrules), choose **Bake → Review Saved Trigger Test…** and select [Right-trigger.json](Examples/Right-trigger.json). Compare [recorded mode changes and predicted press events](docs/Press.md#review-a-saved-trigger-test) using the saved settings and the open project. The synthetic example needs no controller.
+
 ## Xcode
 
 Open [HapticComposer.xcodeproj](HapticComposer.xcodeproj) directly. Select **My Mac** on Apple silicon. XcodeGen and a development team are unnecessary for local builds.

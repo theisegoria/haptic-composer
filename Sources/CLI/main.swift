@@ -11,6 +11,7 @@ let usage = """
 \(Engine.help)
 \(DeviceReview.usage)
 \(DeviceReview.inspectionUsage)
+\(TriggerReview.usage)
 \(StudioBench.usage)
 \(StudioLink.usage)
 \(HistoryCommand.usage)
@@ -30,6 +31,7 @@ func execute() throws -> String {
     if args.first == "link" { return try StudioLink.run(Array(args.dropFirst()),tool:Studio.cli) }
     if args.first == "import-review" { return try DeviceReview.run(Array(args.dropFirst())) }
     if args.first == "inspect-review" { return try DeviceReview.inspectCommand(Array(args.dropFirst())) }
+    if args.first == "inspect-trial" { return try TriggerReview.command(Array(args.dropFirst())) }
     if args.first == "bench" { return try StudioBench.run(Array(args.dropFirst())) }
     switch args.first {
     case nil, "-h", "help", "--help":

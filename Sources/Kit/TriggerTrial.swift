@@ -16,32 +16,33 @@ import HapticRuntime
 /// A finite, explicit test of the right trigger. This does not stream the bench
 /// or play the director's click. The director supplies the press event flags.
 @MainActor public final class TriggerTrial {
-    public static let durationMS: UInt64 = 12_000
-    public static let intervalMS: UInt32 = 50
-    public static let maximumGapMS: UInt64 = 250
+    public nonisolated static let durationMS: UInt64 = 12_000
+    public nonisolated static let intervalMS: UInt32 = 50
+    public nonisolated static let maximumGapMS: UInt64 = 250
+    public nonisolated static let maximumRecordedChanges = 16_384
     public enum End: String, Codable, Sendable {
         case stopped, timeout, inactive, disconnected, interrupted, invalidInput, settingsChanged
         case queueFull, staleInput, ownershipLost
     }
-    public struct Event: Encodable, Sendable {
+    public struct Event: Codable, Sendable {
         public let ms: UInt64
         public let travel: Double
         public let kind: String
     }
     public enum Mode: String, Codable, Sendable { case off, feedback, other }
     public enum Source: String, Codable, Sendable { case direct, buffered, recovery }
-    public struct Input: Encodable, Sendable {
+    public struct Input: Codable, Sendable {
         public let ms: UInt64
         public let travel: Double
         public let source: Source
         public let inputElapsedMS, reportedAgeMS: Double?
     }
-    public struct Request: Encodable, Sendable {
+    public struct Request: Codable, Sendable {
         public let ms: UInt64
         public let mode: Mode
         public fileprivate(set) var observedAfterMS: UInt64?
     }
-    public struct Readback: Encodable, Sendable {
+    public struct Readback: Codable, Sendable {
         public let ms: UInt64
         public let mode: Mode
     }
@@ -141,7 +142,7 @@ import HapticRuntime
         if previous != travel {
             if previous == 0 { report.pressedEdges += 1 }
             if travel == 0 { report.releasedEdges += 1 }
-            if report.inputs.count < 16_384 {
+            if report.inputs.count < Self.maximumRecordedChanges {
                 report.inputs.append(Input(ms:now,travel:travel,source:source,
                                            inputElapsedMS:inputElapsedMS,reportedAgeMS:reportedAgeMS))
             } else { report.omittedInputs += 1 }

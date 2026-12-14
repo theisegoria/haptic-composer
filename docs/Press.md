@@ -125,6 +125,39 @@ To compare a completed session, append `--session /path/to/session` to the last 
 
 **Example check.** With the bundled rules, the ten predicted strengths are `[1, 1, 1, 2, 2, 3, 5, 6, 7, 8]`. A direct `trigger` export matched these values and the reported SHA-256. The SwiftPM debug and release tools, standalone Xcode tool and app's embedded tool produced byte-identical comparison JSON. A completed rehearsal blocked all four choices. These checks used synthetic data without a controller.
 
+## Review a saved trigger test
+
+The Mac writes `Right-trigger.json` when you choose **Save last test…** after a test ends. This differs from the iPhone's `.hapticreview` bundle. You can inspect a saved test offline without connecting a controller, importing benchmark history or changing your project.
+
+1. Open [Press.hapticrules](../Examples/Press.hapticrules) and choose **Bake → Review Saved Trigger Test…**. Use **Choose Test…** to open the [synthetic test](../Examples/Right-trigger.json) or your own report.
+2. **Recorded requests** shows the original host times. The example has four requests. Three have an observed mode change, with readbacks of 11, 24 and 21 ms. The request at 121 ms was superseded at 183 ms. A change at 192 ms was too late to count toward it. The off transition at 204 ms belongs to the request at 183 ms.
+3. **Model · saved settings** replays the five input changes using the original material and press. The predicted off request after yield is at 58 ms. The original host serviced the request at 63 ms. The model's regular ticks illustrate how service cadence affects event timing.
+4. **Model · current project** uses the same input with the settings from when the sheet opened. In the example the saved 1,400 N yield threshold produces one modeled yield. The project has no yield threshold. Edit the project and reopen the sheet to compare another setup. Without Material press enabled, the saved model remains available.
+5. **Copy Report JSON** copies a `haptic.trigger-review.v1` summary containing the recorded event times and travel, available readback information, modeled events and material identifiers. The input report remains unchanged. The summary omits the controller product, absolute start date, raw input stream and file paths. Review it before sharing.
+
+### Command line
+
+```sh
+cli=.build/release/haptic-composer
+trial=Examples/Right-trigger.json
+"$cli" inspect-trial "$trial"
+"$cli" inspect-trial "$trial" --rules Examples/Press.hapticrules --require-replay --json
+```
+
+`--rules` uses the current history revision and requires a material press. `--json` emits the same summary as the sheet. Without that flag, the command prints recorded events and simulated timelines. `--require-replay` exits unsuccessfully if the file is valid for inspection but cannot support a replay. Neither form starts a trial or writes a history entry.
+
+**Timing and limits.** A readback interval ends at a recorded matching mode change while the request was current. A later request without an intervening match supersedes the earlier one. A final unmatched request remains unobserved. The median and maximum exclude both categories. A mode change is a software observation. It does not establish actuation delay, applied force or how the trigger felt.
+
+The input file must be a regular JSON file no larger than 8 MiB. The reader checks its header, physical settings, normalized strengths, counts, chronology, input ranges and readback attribution. A partially written timing block is invalid. Earlier v1 reports without any timing block still show recorded events. Replay is withheld for truncated input, invalid service coverage, interruption, queue saturation, an unfinished reset check or an out-of-bounds duration. A normal timeout may arrive up to one 250 ms service interval late. The model never runs past 12,000 ms. A long interval between changes alone can represent a steady hold.
+
+The model starts released and retains each position until the next change. Multiple changes in one host millisecond are processed in their original order, including brief releases. It uses the saved host times, without trying to reconstruct the controller clock. Strengths are the ten compiled values before gain. With an active request still outstanding, stopping the model emits a reset event. The original readbacks are never treated as model results.
+
+For the same behavior in a portable host, start with a zeroed `hc_press_state` and call `hc_press_predict` on each tick or same-tick input change. Pass ten depth samples for custom travel or `NULL` for the linear case. It returns the same press flags used by the integrated host with an accepting transport. It has no director, output callback or device access. The host chooses how to handle those flags and remains responsible for release.
+
+### Offline repeatability
+
+The synthetic host covered 48,004 decisions across four 12-second sequences with linear and quadratic travel, each using both hold and break. All predicted flags matched the integrated host with an accepting sink. Both breaking sequences yielded six times. The first crossing occurred at 630 ms for linear depth and 793 ms for the interpolated quadratic table. Neither hold sequence yielded. No samples were sent to a physical controller. The mock recording produced identical review JSON through the SwiftPM debug and release builds, standalone Xcode command and embedded command.
+
 ## Trigger trial signal report
 
 The optional saved JSON keeps the `haptic.trigger-trial.v1` event and setting fields. Additional timing fields are additive. Readers may ignore them. No record is written until the operator explicitly saves an ended test. No serial number, player ID or absolute controller clock is stored.

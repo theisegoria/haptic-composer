@@ -61,6 +61,15 @@ int hc_press_update(hc_press_state *s, uint64_t now, double position,
     return press_event(s,now,position,position,zones,end_force,yield_force,break_on_yield,interval_ms);
 }
 
+int hc_press_predict(hc_press_state *s, uint64_t now, double position,
+                     const double depths[10], const uint8_t zones[10],
+                     double end_force, double yield_force, int breaks, uint32_t interval) {
+    if (breaks!=0 && breaks!=1) return -1;
+    double depth = depth_fraction(position,depths);
+    if (depth<0) return -1;
+    return press_event(s,now,position,depth,zones,end_force,yield_force,breaks,interval);
+}
+
 int hc_press_dispatch(hc_press_host *host, hc_director *director, uint64_t now,
                       double position, const double depths[10], const uint8_t zones[10],
                       double end_force, double yield_force, int breaks, uint32_t interval,
@@ -75,10 +84,8 @@ int hc_press_dispatch_tuned(hc_press_host *host, hc_director *director, uint64_t
                             float click_level, hc_press_submit submit, void *context) {
     if (!host || !director || !submit || (breaks!=0 && breaks!=1)
         || !(click_level>0 && click_level<=1)) return -1;
-    double depth = depth_fraction(position,depths);
-    if (depth<0) return -1;
     hc_press_state next=host->state;
-    int flags=press_event(&next,now,position,depth,zones,end_force,yield_force,breaks,interval);
+    int flags=hc_press_predict(&next,now,position,depths,zones,end_force,yield_force,breaks,interval);
     if (flags<0) return -1;
     if (flags & (HC_PRESS_CURVE | HC_PRESS_OFF)) {
         ++host->attempts;

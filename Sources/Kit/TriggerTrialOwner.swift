@@ -24,7 +24,7 @@ public struct TriggerSignal: Sendable {
 /// One instance shared by all editor windows. The watchdog and input callbacks
 /// check session identity before accessing a device, including after reconnect.
 @MainActor public final class TriggerTrialOwner {
-    public static let capacity = 64
+    public nonisolated static let capacity = 64
     public static let resetWindowMS: UInt64 = 250
     public private(set) var active: TriggerTrial?
     private var source: (any BufferedTriggerPort)?

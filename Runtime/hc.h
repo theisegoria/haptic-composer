@@ -104,6 +104,13 @@ typedef struct {
 int hc_press_update(hc_press_state *state, uint64_t now_ms, double position,
                     const uint8_t strengths[10], double end_force_n, double yield_n,
                     int break_on_yield, uint32_t interval_ms);
+/* Predict the same press flags as the integrated host with an accepting sink.
+   This supports custom travel without a director, output callback or device.
+   Pass NULL for linear travel. The caller decides what to do with each flag. */
+int hc_press_predict(hc_press_state *state, uint64_t now_ms, double position,
+                     const double depths_m[10], const uint8_t strengths[10],
+                     double end_force_n, double yield_n, int break_on_yield,
+                     uint32_t interval_ms);
 /* Table depths in metres must have ten nondecreasing entries, starting at
    zero and ending above zero. NULL selects the original linear mapping.
    Returns force as a fraction of the zone-nine force, or -1 on error. */

@@ -1,0 +1,159 @@
+{
+  "action" : {
+    "calibrationForceN" : 3000,
+    "indenterRadiusM" : 0.0050000000000000001,
+    "kind" : "press",
+    "material" : "wood",
+    "onYield" : "break",
+    "travelToDepthM" : 2.0000000000000002e-05,
+    "yieldForceN" : 1400
+  },
+  "calibratedForce" : false,
+  "channel" : "right",
+  "elapsedMS" : 220,
+  "ended" : "stopped",
+  "events" : [
+    {
+      "kind" : "feedbackRequested",
+      "ms" : 8,
+      "travel" : 0.29999999999999999
+    },
+    {
+      "kind" : "feedbackObserved",
+      "ms" : 19,
+      "travel" : 0.29999999999999999
+    },
+    {
+      "kind" : "yield",
+      "ms" : 28,
+      "travel" : 0.90000000000000002
+    },
+    {
+      "kind" : "offRequested",
+      "ms" : 63,
+      "travel" : 0.90000000000000002
+    },
+    {
+      "kind" : "feedbackRequested",
+      "ms" : 121,
+      "travel" : 0.29999999999999999
+    },
+    {
+      "kind" : "offRequested",
+      "ms" : 183,
+      "travel" : 0
+    }
+  ],
+  "feedbackRequests" : 2,
+  "format" : "haptic.trigger-trial.v1",
+  "fractures" : 1,
+  "gain" : 0.25,
+  "inputs" : [
+    {
+      "inputElapsedMS" : 0,
+      "ms" : 8,
+      "reportedAgeMS" : 5,
+      "source" : "buffered",
+      "travel" : 0.29999999999999999
+    },
+    {
+      "inputElapsedMS" : 15.625,
+      "ms" : 28,
+      "reportedAgeMS" : 2,
+      "source" : "buffered",
+      "travel" : 0.90000000000000002
+    },
+    {
+      "inputElapsedMS" : 93.75,
+      "ms" : 105,
+      "reportedAgeMS" : 8,
+      "source" : "buffered",
+      "travel" : 0
+    },
+    {
+      "inputElapsedMS" : 97.65625,
+      "ms" : 105,
+      "reportedAgeMS" : 4,
+      "source" : "buffered",
+      "travel" : 0.29999999999999999
+    },
+    {
+      "inputElapsedMS" : 125,
+      "ms" : 138,
+      "reportedAgeMS" : 3,
+      "source" : "buffered",
+      "travel" : 0
+    }
+  ],
+  "inputSource" : "buffered",
+  "lastReadbackMS" : 470,
+  "maxServiceGapMS" : 45,
+  "modeChanges" : [
+    {
+      "mode" : "off",
+      "ms" : 0
+    },
+    {
+      "mode" : "feedback",
+      "ms" : 19
+    },
+    {
+      "mode" : "off",
+      "ms" : 87
+    },
+    {
+      "mode" : "feedback",
+      "ms" : 192
+    },
+    {
+      "mode" : "off",
+      "ms" : 204
+    }
+  ],
+  "modulusGPa" : 12,
+  "normalizedStrengths" : [
+    0.03125,
+    0.03125,
+    0.03125,
+    0.0625,
+    0.0625,
+    0.09375,
+    0.15625,
+    0.1875,
+    0.21875,
+    0.25
+  ],
+  "observedFeedback" : true,
+  "offRequests" : 2,
+  "omittedInputs" : 0,
+  "peakTravel" : 0.90000000000000002,
+  "poisson" : 0.34999999999999998,
+  "pressedEdges" : 2,
+  "product" : "Simulated trigger",
+  "queueHighWater" : 2,
+  "releasedEdges" : 2,
+  "requests" : [
+    {
+      "mode" : "feedback",
+      "ms" : 8,
+      "observedAfterMS" : 11
+    },
+    {
+      "mode" : "off",
+      "ms" : 63,
+      "observedAfterMS" : 24
+    },
+    {
+      "mode" : "feedback",
+      "ms" : 121
+    },
+    {
+      "mode" : "off",
+      "ms" : 183,
+      "observedAfterMS" : 21
+    }
+  ],
+  "resetCheck" : "offTransition",
+  "samples" : 12,
+  "started" : "2026-12-15T00:00:00Z"
+}

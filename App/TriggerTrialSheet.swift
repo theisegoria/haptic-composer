@@ -157,7 +157,7 @@ struct TriggerTrialSheet: View {
                         }
                         TriggerSignalSummary(report:summary)
                         if let end = summary.ended {
-                            Text(reason(end)).fontWeight(.medium)
+                            Text(end.displayedReason).fontWeight(.medium)
                         }
                     }
                     if running { ProgressView(value:progress).accessibilityLabel("Test duration") }
@@ -203,21 +203,6 @@ struct TriggerTrialSheet: View {
                 selected = nil
             }
             ports.removeAll { $0.controller === device }
-        }
-    }
-
-    private func reason(_ end: TriggerTrial.End) -> LocalizedStringKey {
-        switch end {
-        case .stopped: "Test stopped"
-        case .timeout: "Test finished"
-        case .inactive: "Stopped when the window became inactive"
-        case .disconnected: "Controller disconnected"
-        case .interrupted: "Stopped after a gap in input sampling"
-        case .invalidInput: "Stopped after invalid controller input"
-        case .settingsChanged: "Stopped because the press settings changed"
-        case .queueFull: "Stopped because input changes may have been lost"
-        case .staleInput: "Stopped because trigger input was delayed"
-        case .ownershipLost: "Controller input is no longer available"
         }
     }
 
@@ -321,5 +306,22 @@ private struct TriggerSignalSummary: View {
             }
         }
         .font(.callout).frame(maxWidth:.infinity,alignment:.leading)
+    }
+}
+
+extension TriggerTrial.End {
+    var displayedReason: LocalizedStringKey {
+        switch self {
+        case .stopped: "Test stopped"
+        case .timeout: "Test finished"
+        case .inactive: "Stopped when the window became inactive"
+        case .disconnected: "Controller disconnected"
+        case .interrupted: "Stopped after a gap in input sampling"
+        case .invalidInput: "Stopped after invalid controller input"
+        case .settingsChanged: "Stopped because the press settings changed"
+        case .queueFull: "Stopped because input changes may have been lost"
+        case .staleInput: "Stopped because trigger input was delayed"
+        case .ownershipLost: "Controller input is no longer available"
+        }
     }
 }

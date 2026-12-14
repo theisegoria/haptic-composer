@@ -2,6 +2,7 @@ CONTRIBUTING.md
 Examples/ContactBench.json
 Examples/History.hapticrules
 Examples/Press.hapticrules
+Examples/Right-trigger.json
 Examples/Sample.hapticrules
 Examples/States.hapticrules
 Examples/Travel.hapticreview/manifest.json

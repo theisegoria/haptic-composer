@@ -24,6 +24,7 @@
 		329ABF89599B236EEC822AC3 /* Pattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D9A53871B6A3C6329257958 /* Pattern.swift */; };
 		352D70FE71A5B3136B03F7E0 /* PressSweep.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8200EEC1F671273A1BFF3C2 /* PressSweep.swift */; };
 		362F5576E8FF8796ECA220D6 /* hc.c in Sources */ = {isa = PBXBuildFile; fileRef = 0C2B8324837ED4CA5E338554 /* hc.c */; };
+		3695DDD04C0A395DB08CC402 /* ReviewTravelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB6B49B457BFD7996F0C8B03 /* ReviewTravelView.swift */; };
 		3CF091F4DA07799163A7E4E3 /* BenchPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C548A56C82344A097D808C /* BenchPreview.swift */; };
 		428A55A4354C881024314E9D /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB9739B4C26D9D1BC009AE50 /* Editor.swift */; };
 		43AA194084FB0575B44E213A /* ProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 443AFC577989F3C4F5C3B235 /* ProfileTests.swift */; };
@@ -42,6 +43,7 @@
 		740E00FBA5C956D915A3AC67 /* libHapticComposerKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E69D46ABB53CF5A9E6063ED /* libHapticComposerKit.a */; };
 		79BAD8B52C6690B2D89562C9 /* ProjectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 268F420310874604930D73AC /* ProjectTests.swift */; };
 		883761C56D588399472192DD /* HapticComposer.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2AF1A5E1D9F2C31F9A52B897 /* HapticComposer.icon */; };
+		8C33C99FED0875575F565AC7 /* ReviewTravel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24178A382F544A841617437 /* ReviewTravel.swift */; };
 		8F9153DF117EBFB529055458 /* TriggerTrialSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01FC793F5F84DBDD95CE1CCC /* TriggerTrialSheet.swift */; };
 		95414E1EA37C5D8F646B2C89 /* BenchMeasurements.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5270F6280251EA84AC5DA3B6 /* BenchMeasurements.swift */; };
 		9A4A3D86D6701270712852A4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EE307DF4EEC96E81726BF0FA /* Assets.xcassets */; };
@@ -198,6 +200,7 @@
 		A5CF9CA69682463FEA90D099 /* events.schema.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = events.schema.json; sourceTree = "<group>"; };
 		AC0896572F0AF92961C8E52C /* StudioBench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioBench.swift; sourceTree = "<group>"; };
 		B1CCF1EF367E39B5F4E90FC6 /* release.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = release.sh; sourceTree = "<group>"; };
+		B24178A382F544A841617437 /* ReviewTravel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewTravel.swift; sourceTree = "<group>"; };
 		B35EAC52A44A8918B52273B2 /* Press.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Press.swift; sourceTree = "<group>"; };
 		B49C7D75842EF6B115D230C9 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		B4AAC6A16B1FA2CE80B44F98 /* StateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateTests.swift; sourceTree = "<group>"; };
@@ -210,6 +213,7 @@
 		D719B040BAED5C0EF0E41691 /* States.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = States.md; sourceTree = "<group>"; };
 		D8C7F5A22C4815353E1EAB74 /* ThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeTests.swift; sourceTree = "<group>"; };
 		D9F48C075E379D0DBA9D639D /* BufferedTriggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BufferedTriggerTests.swift; sourceTree = "<group>"; };
+		DB6B49B457BFD7996F0C8B03 /* ReviewTravelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewTravelView.swift; sourceTree = "<group>"; };
 		DB9899EDA1B4D196CD109994 /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
 		DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioApp.swift; sourceTree = "<group>"; };
 		DDEFCBFF03590060383A4789 /* Bench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bench.swift; sourceTree = "<group>"; };
@@ -322,6 +326,7 @@
 				B35EAC52A44A8918B52273B2 /* Press.swift */,
 				F8200EEC1F671273A1BFF3C2 /* PressSweep.swift */,
 				6F9C2A17FED77016C819BE41 /* Profiles.swift */,
+				B24178A382F544A841617437 /* ReviewTravel.swift */,
 				A145CCCAF12753DCE0541982 /* States.swift */,
 				6AF272C32F5737CBBF502F56 /* Studio.swift */,
 				AC0896572F0AF92961C8E52C /* StudioBench.swift */,
@@ -436,6 +441,7 @@
 				1EFFBB204D7F290739325EE6 /* Localizable.xcstrings */,
 				33C6C7705F41FBA512885CBD /* PressEditor.swift */,
 				87F489FDAF4FE30C18E77813 /* ProfileSheet.swift */,
+				DB6B49B457BFD7996F0C8B03 /* ReviewTravelView.swift */,
 				048B7F80E4EC2B918A790F3B /* Scene.metal */,
 				C847F8FC72F00C3F2B967C02 /* StateControls.swift */,
 				DC4D375AB1DF5D18F7BE8768 /* StudioApp.swift */,
@@ -668,6 +674,7 @@
 				AB698B1E0A45EDD2BA59D57A /* Press.swift in Sources */,
 				352D70FE71A5B3136B03F7E0 /* PressSweep.swift in Sources */,
 				5A7CB2985A74282A6B5D99FF /* Profiles.swift in Sources */,
+				8C33C99FED0875575F565AC7 /* ReviewTravel.swift in Sources */,
 				1C8CAB93386D766FE589D52C /* States.swift in Sources */,
 				55C1969C5920D0188D012F06 /* Studio.swift in Sources */,
 				D6AB84E0C481B664F223D552 /* StudioBench.swift in Sources */,
@@ -724,6 +731,7 @@
 				B45FED38BDE0DBC8FC02EB89 /* GameLinkButton.swift in Sources */,
 				CB316819183A1B00DC282C6B /* PressEditor.swift in Sources */,
 				DDB589865C4381C8FA2848C1 /* ProfileSheet.swift in Sources */,
+				3695DDD04C0A395DB08CC402 /* ReviewTravelView.swift in Sources */,
 				52C5034BB9637E14C42AE1CD /* Scene.metal in Sources */,
 				E9FAD4CB76409BABA80F0CB5 /* StateControls.swift in Sources */,
 				12ADA7AC016DCD00DEFE051C /* StudioApp.swift in Sources */,

@@ -47,6 +47,7 @@ enum Theme {
 
 struct StudioCommands: Commands {
     @Environment(\.newDocument) private var makeDocument
+    @Environment(\.openWindow) private var openWindow
     var body: some Commands {
         CommandGroup(after: .newItem) {
             Button("Open Demo") { makeDocument(StudioDocument()) }
@@ -54,6 +55,7 @@ struct StudioCommands: Commands {
         }
         CommandGroup(after: .importExport) {
             Button("Import Device Review…") { DeviceReviewImport.choose() }
+            Button("Review Trigger Sweeps…") { openWindow(id:ReviewTravelView.windowID) }
         }
         CommandGroup(after: .sidebar) {
             Menu("Workspace") {

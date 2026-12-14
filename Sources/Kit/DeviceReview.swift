@@ -174,10 +174,10 @@ public enum DeviceReview {
             guard file.bytes >= 0, isDigest(file.sha256) else {
                 throw StudioError("The manifest entry for \(file.path) is not valid.")
             }
-            total += file.bytes
-            guard total <= maximumBundleBytes else {
+            guard file.bytes <= maximumBundleBytes - total else {
                 throw StudioError("The bundle is larger than the limit of \(maximumBundleBytes) bytes.")
             }
+            total += file.bytes
             let (url,size) = try locate(file.path,in:bundle)
             guard size == file.bytes else {
                 throw StudioError("\(file.path) is \(size) bytes; the manifest says \(file.bytes).")

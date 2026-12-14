@@ -18,6 +18,12 @@ Drag to orbit, use the zoom slider to inspect details, and double-click to reset
 
 Choose **Bake → Paired Calibration** to [prepare blinded A/B controller files](docs/Calibration.md) for material resistance, yield click, heartbeat carrier and pulse gap. Offline rehearsal is the default. The app and CLI can resume the same folder. An operator report requires a model and personal confirmation after trying both alternatives on a separate compatible host. Nothing in this workflow activates a controller or changes your rules. The Haptic Preview iPhone companion can host the trials. Record its answer files with `calibrate answer --from-file` and its review bundles with `import-review`.
 
+## Inspect an iPhone trigger sweep
+
+Choose **File → Review Trigger Sweeps…** and select a Haptic Preview `.hapticreview` bundle. The [travel table](docs/Press.md#review-recorded-travel) groups finger and arm positions at ten design points. It opens a local read-only view. **Import Device Review…** is the separate command that adds records to your benchmark history.
+
+Try the bundled synthetic recording with `swift run haptic-composer inspect-review Tests/KitTests/Fixtures/replay.hapticreview --json`.
+
 ## Continuous haptic states
 
 Choose **Bake → Bake Profiles** for a [reproducible Tactile library](docs/Profiles.md) with one press curve per selected material and independent, finite heartbeat, breathing and proximity clips.

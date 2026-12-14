@@ -9,7 +9,7 @@ In **Mechanisms**, turn on **Material press**. Pick a material and set the effec
 3. Squeeze and release. A breaking press records the crossing and requests off at the next eligible update. A held press keeps the capped resistance. The test sends no stereo vibration or click waveform. Try **Stop test** or Escape during a squeeze. Check that the trigger actually releases.
 4. After the test, **Save last test…** writes JSON with the controller product category, date, settings, sampled peak travel, timed events and termination reason. The previous test stays labelled with its original controller, material, gain and time until a new test starts. No report is saved automatically. Feedback mode is read back separately from software requests and can lag. An observed mode supplies no force, latency or tactile preference measurement. Use [paired calibration](Calibration.md) for operator judgments.
 
-The sheet polls at a nominal 8 ms interval on the main actor. Travel at or below 2% counts as released. A brief input between polls can be missed. The runtime rate limit is 50 ms. A stop, lost window focus, disconnect, changed press, invalid input or gap over 250 ms ends the trial. A stop with an outstanding resistance request calls off immediately on the original controller. A disconnected controller, suspended app or stalled event loop can prevent a timely reset. Reconnection never restarts a trial. Only one trial or optional CTactile bench player can run in this app at a time.
+The sheet drains a queue of up to 64 controller snapshots when input changes. An 8 ms watchdog also services delayed transitions and checks for missed notifications. Travel at or below 2% counts as released. The 50 ms limit controls feedback requests independently of input sampling. A full queue, delayed input, lost ownership, stop, lost window focus, disconnect, changed press, invalid input or service gap over 250 ms ends the trial. A stop with an outstanding resistance request calls off immediately on the original controller. A disconnected controller, suspended app or stalled event loop can prevent a timely reset. Reconnection never restarts a trial. Only one trial or optional CTactile bench player can run in this app at a time.
 
 **Validation scope.** Seven tests in `TriggerTrialTests.swift` use a simulated port to cover gating, normalization, short releases, yield on the first sample followed by a second press, cancellation, disconnect, stalled polling, timeout and report contents. A physical DualSense run remains outstanding.
 
@@ -70,6 +70,21 @@ Run `./script/check_press_host.sh` for the standalone C99 mock. It exercises 100
 ## Compare settings
 
 [Paired calibration](Calibration.md) compares two material force scales and two isolated detent levels. A host can call `hc_fire_yield_click` once on `HC_PRESS_CLICK`. It affects the haptic stream only. A host still needs its own verified implementation of adaptive-trigger switching and release.
+
+## Review recorded travel
+
+Choose **File → Review Trigger Sweeps…** to open an iPhone `.hapticreview` bundle without updating benchmark history. The app and CLI validate the manifest, listed files, hashes and sample ranges before showing any records. Neither starts a trial or searches for controllers.
+
+```sh
+swift run haptic-composer inspect-review Tests/KitTests/Fixtures/replay.hapticreview
+swift run haptic-composer inspect-review Tests/KitTests/Fixtures/replay.hapticreview --json
+```
+
+Select a sweep to see its controller, trigger side, gain, number of populated zones and longest interval between samples. Sweeps are sorted by start time and then by ID. The table assigns each sample to the nearest design point on the same 0/9 through 9/9 scale used in the press editor. Midpoints go to the higher zone. A held position contributes each recorded sample, so the averages describe samples rather than elapsed time.
+
+**Design** is the requested resistance before gain. Finger and arm columns are mean normalized positions. **Mean difference** is the signed finger position minus arm position. **Peak difference** is the largest absolute difference for any one sample. An empty zone displays a dash and its JSON object omits the optional travel fields. Empty zones never contribute invented zeros.
+
+The recorded arm position describes controller state. These differences cannot establish resistance in newtons, physical actuation delay or a user preference. The included recording is synthetic. Actual pull and release tests remain outstanding.
 
 ## Trigger trial signal report
 

@@ -11,6 +11,10 @@ import StudioKit
         } makeDocument: { configuration, _ in StudioDocument(configuration: configuration) }
         .defaultSize(width: 1000, height: 640)
         .commands { InspectorCommands(); StudioCommands() }
+        Window("Trigger Sweep Review", id:ReviewTravelView.windowID) {
+            ReviewTravelView()
+        }
+        .defaultSize(width:890,height:590)
         Settings {
             Form {
                 Toggle("Show viewport metrics", isOn: $showMetrics)

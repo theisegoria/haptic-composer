@@ -242,6 +242,67 @@ private func replace(_ path: String, in bundle: URL, with data: Data) throws {
     try write(manifest,to:bundle)
 }
 
+@Test func triggerSweepInspectionSharesThePhoneValidationWithoutWritingHistory() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let bundle = root.appendingPathComponent("test.hapticreview")
+    try FileManager.default.copyItem(at:fixture,to:bundle)
+    let report = try DeviceReview.inspect(bundle)
+    let first = try #require(report.sweeps.first)
+    #expect(report.sweeps.count == 1 && first.sampleCount == 120)
+    #expect(first.coveredZones == 10 && first.zones.map(\.samples).reduce(0,+) == 120)
+    #expect(abs(first.spanSeconds - 1.19) < 1e-10 && abs(first.longestGapSeconds - 0.01) < 1e-10)
+    #expect(first.triggerGain == 0.25 && first.zones[2].requestedResistance == 1)
+    #expect(first.zones[0].requestedResistance == 0)
+    let output = try DeviceReview.inspectCommand([bundle.path,"--json"])
+    #expect(try JSONDecoder().decode(DeviceReview.TravelReport.self,from:Data(output.utf8)) == report)
+    #expect(try DeviceReview.inspectCommand([bundle.path,"--json"]) == output)
+    #expect(try DeviceReview.inspectCommand([bundle.path]).contains("10/10 zones"))
+    #expect(throws:StudioError.self) { try DeviceReview.inspectCommand([]) }
+    #expect(throws:StudioError.self) { try DeviceReview.inspectCommand([bundle.path,"--out"]) }
+    #expect(try FileManager.default.contentsOfDirectory(atPath:root.path) == ["test.hapticreview"])
+    try Data("[]".utf8).write(to:bundle.appendingPathComponent("ratings.json"))
+    #expect(throws:StudioError.self) { try DeviceReview.inspect(bundle) }
+}
+
+@Test func triggerSweepInspectionKeepsMissingZonesAndSignedDifferences() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let bundle = root.appendingPathComponent("sparse.hapticreview")
+    try FileManager.default.copyItem(at:fixture,to:bundle)
+    let path = "sweeps/sweep-01.json"
+    let original = try Data(contentsOf:bundle.appendingPathComponent(path))
+    var sweep = try #require(JSONSerialization.jsonObject(with:original) as? [String:Any])
+    sweep["samples"] = [
+        ["time":4.0,"value":0.0,"armPosition":0.2],
+        ["time":4.0,"value":0.0,"armPosition":0.0],
+        ["time":4.2,"value":1.0,"armPosition":0.7]
+    ]
+    try replace(path,in:bundle,with:JSONSerialization.data(withJSONObject:sweep))
+    let first = try #require(DeviceReview.inspect(bundle).sweeps.first)
+    #expect(first.coveredZones == 2 && first.zones.count == 10)
+    #expect(first.zones[0].samples == 2 && first.zones[0].meanDifference == -0.1)
+    #expect(first.zones[0].peakAbsoluteDifference == 0.2)
+    #expect(first.zones[9].samples == 1 && first.zones[9].meanFinger == 1)
+    #expect(first.zones[5].samples == 0 && first.zones[5].meanFinger == nil && first.zones[5].meanArm == nil)
+    #expect(first.zones[5].meanDifference == nil && first.zones[5].peakAbsoluteDifference == nil)
+    #expect(abs(first.spanSeconds - 0.2) < 1e-10 && first.longestGapSeconds == first.spanSeconds)
+    #expect(abs(first.peakAbsoluteDifference - 0.3) < 1e-10)
+}
+
+@Test func triggerSweepInspectionRejectsOversizedManifestTotals() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let bundle = root.appendingPathComponent("oversized.hapticreview")
+    try FileManager.default.copyItem(at:fixture,to:bundle)
+    var manifest = try manifestObject(bundle)
+    var files = try #require(manifest["files"] as? [[String:Any]])
+    files[1]["bytes"] = Int.max
+    manifest["files"] = files
+    try write(manifest,to:bundle)
+    #expect(throws:StudioError.self) { try DeviceReview.inspect(bundle) }
+}
+
 @Test func deviceReviewImportsThePhoneFixtureAsBenchRecords() throws {
     let root = try scratch()
     defer { try? FileManager.default.removeItem(at:root) }

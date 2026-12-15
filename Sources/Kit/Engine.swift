@@ -33,6 +33,7 @@ struct Event: Codable {
     var gain: Double?
     /// Optional host label. Rules with a tag condition match it exactly.
     var tag: String?
+    var stickSlip: Bool?
 }
 
 struct Bench: Codable {
@@ -59,6 +60,9 @@ struct Bench: Codable {
                   (0.1...100).contains(m.grainMM) else { throw StudioError("Invalid material \(name).") }
         }
         for event in events {
+            guard event.stickSlip != true || event.kind == .slide else {
+                throw StudioError("Stick-slip requires a slide event.")
+            }
             guard event.tag.map(ContactRule.isTag) ?? true else {
                 throw StudioError("Use event tags of 1 to 64 characters without surrounding spaces.")
             }
@@ -73,6 +77,7 @@ struct Bench: Codable {
 
 struct Recipe {
     let kind: Contact
+    let voice: UInt32
     let start: Int
     let duration: Double
     let hz: Double
@@ -105,6 +110,7 @@ struct Recipe {
             throw StudioError("Invalid physical descriptor on \(event.kind.rawValue) at \(event.time) s.")
         }
         kind = event.kind
+        voice = event.stickSlip == true ? UInt32(HC_STICK_SLIP) : event.kind.bus
         start = Int((event.time * 3000).rounded())
         let stiffness = 2 * a.stiffness * b.stiffness / (a.stiffness + b.stiffness)
         let loss = (a.loss + b.loss) * 0.5
@@ -155,7 +161,8 @@ struct Bake {
             source = Bench(schemaVersion: 1, events: [])
         } else if settings.singleEvent {
             source = Bench(schemaVersion: 1, events: [Event(kind: settings.kind == "impact" ? .impact : .slide,
-                time: 0, materialA: settings.a, materialB: settings.b, speedMps: settings.speed, tag: settings.eventTag)])
+                time: 0, materialA: settings.a, materialB: settings.b, speedMps: settings.speed, tag: settings.eventTag,
+                stickSlip: settings.kind == "slide" ? settings.stickSlip : nil)])
         } else {
             source = try project.input.map { try JSONDecoder().decode(Bench.self, from: $0) } ?? Bench.demo
         }
@@ -203,7 +210,7 @@ struct Bake {
             for r in ordered {
                 try advance(to: r.start)
                 if director.queued == UInt32(HC_QUEUE_CAPACITY) { hc_render(&director, &none, 0) }
-                guard hc_director_post_contact(&director, r.kind.bus, Float(r.hz), Float(r.decay), Float(r.level),
+                guard hc_director_post_contact(&director, r.voice, Float(r.hz), Float(r.decay), Float(r.level),
                                                Float(r.pan), Float(r.duration), Float(r.grains)) == 1 else {
                     throw StudioError("Failed to admit \(r.kind.rawValue) voice.")
                 }

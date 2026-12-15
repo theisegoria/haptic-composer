@@ -52,6 +52,53 @@ private func project(_ bench: Bench) throws -> Project {
     }
 }
 
+@Test func stickSlipSharesSlideRulesAndGainAndPreservesOldSlides() throws {
+    var slide = Event(kind: .slide, time: 0, speedMps: 0.2, duration: 0.45)
+    func render(_ event: Event, gain: Double = 1) throws -> [Int8] {
+        try Bake(project(Bench(schemaVersion: 1, busGains: ["slide": gain], events: [event]))).samples
+    }
+    let original = try render(slide)
+    slide.stickSlip = false
+    #expect(try render(slide) == original)
+    slide.stickSlip = true
+    let bursts = try render(slide)
+    #expect(bursts != original && bursts.contains { $0 != 0 })
+    #expect(try render(slide) == bursts)
+    #expect(try render(slide, gain: 0).allSatisfy { $0 == 0 })
+    slide.speedMps = 0
+    #expect(try render(slide).allSatisfy { $0 == 0 })
+    #expect(throws: StudioError.self) { try render(Event(kind: .roll, time: 0, stickSlip: true)) }
+    var p = Project()
+    p.bench.kind = "slide"
+    p.bench.singleEvent = true
+    p.bench.stickSlip = true
+    let loaded = try Project.read(JSONEncoder().encode(p))
+    #expect(try Bake(loaded).recipes.first?.voice == UInt32(HC_STICK_SLIP))
+    p.bench.kind = "impact"
+    #expect(try Bake(p).recipes.first?.voice == UInt32(HC_IMPACT))
+}
+
+@Test func stickSlipBurstsAreIndependentOfQueueAndRenderBlockSize() {
+    func render(_ block: Int, queued: Bool) -> [Int8] {
+        var d = hc_director()
+        hc_init(&d, 29)
+        let kind = UInt32(HC_STICK_SLIP)
+        let ok = queued ? hc_director_post_contact(&d, kind, 145, 0.02, 0.75, 0, 0.4, 133)
+                        : hc_fire(&d, kind, 145, 0.02, 0.75, 0, 0.4, 133)
+        #expect(ok == 1)
+        var result = [Int8](repeating: 0, count: 2560)
+        result.withUnsafeMutableBufferPointer { samples in
+            for i in stride(from: 0, to: 1280, by: block) {
+                hc_render(&d, samples.baseAddress! + 2*i, UInt32(min(block,1280-i)))
+            }
+        }
+        return result
+    }
+    let direct = render(1280, queued: false)
+    #expect(direct.suffix(160).allSatisfy { $0 == 0 })
+    for block in [1, 31, 32, 127] { #expect(render(block, queued: true) == direct) }
+}
+
 @Test func nativeRenderingIsBlockIndependent() {
     func render(block: Int) -> [Int8] {
         var d = hc_director()

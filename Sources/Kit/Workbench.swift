@@ -64,6 +64,7 @@ public struct Workbench: Codable, Sendable, Equatable {
     public var a = "steel"
     public var b = "wood"
     public var kind = "impact"
+    public var stickSlip: Bool?
     public var speed = 0.55
     public var force = 5.0
     public var width = 1.0
@@ -84,7 +85,7 @@ public struct Workbench: Codable, Sendable, Equatable {
 
     /// Readers without tag conditions would apply a tagged rule to every event, so tags need version 2.
     var formatVersion: Int {
-        press == nil && states == nil && eventTag == nil && !rules.contains { $0.tag != nil } ? 1 : 2
+        press == nil && states == nil && eventTag == nil && stickSlip != true && !rules.contains { $0.tag != nil } ? 1 : 2
     }
 
     func validate() throws {

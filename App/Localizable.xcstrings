@@ -2698,6 +2698,23 @@
         }
       }
     },
+    "Stick-slip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stick-slip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "スティックスリップ"
+          }
+        }
+      }
+    },
     "Slide speed": {
       "extractionState": "manual",
       "localizations": {

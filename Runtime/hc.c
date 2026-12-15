@@ -165,7 +165,8 @@ int hc_director_post_state(hc_director *d, uint32_t kind, float rate,
 }
 static int contact_valid(uint32_t kind, float hz, float decay, float level,
                          float pan, float duration, float grains) {
-    return kind < HC_STATE && hz >= 20 && hz <= 500 && decay >= .001f && decay <= 5 &&
+    return (kind < HC_STATE || kind == HC_STICK_SLIP) &&
+        hz >= 20 && hz <= 500 && decay >= .001f && decay <= 5 &&
         level >= 0 && level <= 1 && pan >= -1 && pan <= 1 &&
         duration >= .001f && duration <= 60 && grains >= 1 && grains <= 600;
 }
@@ -286,7 +287,16 @@ static float sample(hc_voice *v) {
     } else {
         /* Excite a damped resonator with stochastic surface grains or periodic contacts. */
         float impulse = 0;
-        if (v->kind == HC_ROLL) {
+        if (v->kind == HC_STICK_SLIP) {
+            /* Build strain over four grains, then release it as a short burst.
+               Derive phase from absolute voice age so block splits cannot
+               restart a burst. A minimum 20-sample cycle separates releases. */
+            float period = fmaxf(20.f, 4.f * (float)HC_RATE / v->grains);
+            float age = fmodf((float)v->age, period);
+            if (age < 1.f) impulse = 1.f;
+            else if (age < fminf(16.f, .25f * period))
+                impulse = .45f * expf(-age * .2f) * (2.f * uniform(&v->random) - 1.f);
+        } else if (v->kind == HC_ROLL) {
             float period = (float)HC_RATE / v->grains;
             if (fmodf((float)v->age, period) < 1) impulse = .8f + .2f*uniform(&v->random);
         } else {
@@ -333,7 +343,8 @@ int hc_render_pulses(hc_director *d, int8_t *stereo, float *scope, uint32_t fram
         for (int i = 0; i < HC_VOICES; ++i) {
             hc_voice *v = &d->voices[i];
             if (v->age >= v->frames) continue;
-            float s = sample(v) * d->bus[v->kind];
+            uint32_t bus = v->kind == HC_STICK_SLIP ? HC_SLIDE : v->kind;
+            float s = sample(v) * d->bus[bus];
             left += s * sqrtf(.5f*(1-v->pan));
             right += s * sqrtf(.5f*(1+v->pan));
         }

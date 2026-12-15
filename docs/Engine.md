@@ -71,6 +71,8 @@ A `.hapticrules` project saves numeric controls in `values` and stores any impor
 
 ## Response model
 
+Choose **Slide → Stick-slip** on the bench or add `"stickSlip": true` to a `slide` event. The option models a brief release every four surface grains, with at least 20 samples between releases. Grain spacing and slide speed govern the spacing of the bursts. This is a tactile approximation. Existing slide rules, gain, pan and zero-speed silence still apply. A native host can send `HC_STICK_SLIP` as the contact kind and adjust its gain on `HC_SLIDE`. The sampled library and signed drive preserve the bursts. An editable Tactile texture retains the slide parameters only.
+
 The contact frequency in Hz is `175 × sqrt(k × stiffnessScale / massKg)`, clamped to 35–450 Hz. Here `k` is the harmonic mean of both material stiffnesses. Drop velocity comes from `sqrt(2gh)`. Surface contacts substitute four times the tangential speed for the impulse estimate. The model compresses the resulting impulse `j` with `(j / (1 + j))^gamma`. These are perceptual mappings, with no claim of calibrated physical units at the actuator.
 
 The impact voice combines the carrier with a half-frequency component at 40% amplitude and an exponential decay. The surface voices drive a damped resonator with stochastic or periodic contacts. Fracture uses a decaying stochastic contact rate. Equal-power pan feeds two soft limiters with deterministic triangular dither. Silent input produces exact digital silence. The spectrum view uses up to 384 samples, a Hann window and bins through 500 Hz.

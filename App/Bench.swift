@@ -34,6 +34,12 @@ struct BenchView: View {
                         Text("Impact").tag("impact")
                         Text("Slide").tag("slide")
                     }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 180)
+                    if project.bench.kind == "slide" {
+                        Toggle("Stick-slip", isOn: Binding(
+                            get: { project.bench.stickSlip == true },
+                            set: { edit(\.stickSlip).wrappedValue = $0 ? true : nil }
+                        )).controlSize(.small)
+                    }
                     Spacer()
                     Toggle("Single contact", isOn: $project.bench.singleEvent).toggleStyle(.switch).controlSize(.small)
                         .help("Switch between the card settings and the complete input sequence.")

@@ -7,6 +7,9 @@ extern "C" {
 
 enum { HC_RATE = 3000, HC_REPORT_FRAMES = 32, HC_PREFILL_FRAMES = 64, HC_VOICES = 16 };
 enum { HC_IMPACT, HC_SLIDE, HC_ROLL, HC_FRACTURE, HC_DETENT, HC_STATE, HC_BUSES };
+/* A slide excitation variant for hc_fire and hc_director_post_contact.
+   Set its level with HC_SLIDE. No new bus or director storage is required. */
+enum { HC_STICK_SLIP = 0x100 | HC_SLIDE };
 enum { HC_HEARTBEAT, HC_BREATH, HC_PROXIMITY, HC_STATES, HC_QUEUE_CAPACITY = 32 };
 enum { HC_CURVE_POINTS = 5 };
 

@@ -80,7 +80,11 @@ func releaseSurvivesFullQueues(_ count: Int) throws {
     #expect(try report.json() == json)
     #expect(!json.contains(fixture.path))
     #expect(try JSONDecoder().decode(TimingReview.self, from: Data(json.utf8)) == report)
-    #expect(try Engine.run(arguments).contains("3 state changes rejected"))
+    let summary = try Engine.run(arguments)
+    #expect(summary.contains("3 state changes rejected"))
+    #expect(summary.contains("1 overloaded block •") && summary.contains("1 extra drain •"))
+    let single = try Engine.run(Array(arguments.dropLast()) + ["1"])
+    #expect(single.contains("1 frame per callback"))
     #expect(report.updates == 38 && report.intraFrameDrains == 1)
     for bad in [["--block-frames", "0"], ["--block-frames", "4097"], ["--block-frames", "nan"],
                 ["--json", "--json"], ["--events"], ["--block-frames"], ["--out", states.path]] {

@@ -119,11 +119,14 @@ extension Engine {
         }
         let review = try TimingReview(project: project, blockFrames: blockSize)
         if options.contains("--json") { return try review.json() }
+        func count(_ n: Int, _ noun: String) -> String {
+            "\(n) \(noun)\(n == 1 ? "" : "s")"
+        }
         return """
-        Offline timing • \(review.renderFrames) frames at \(review.sampleRate) Hz • \(review.blockFrames) frames per callback
-        Preloaded FIFO model • \(review.overloadedBlocks) overloaded blocks • \(review.rejectedContacts) contacts and \(review.rejectedStates) state changes rejected
-        \(review.earlyUpdates) early updates • up to \(review.worstEarlyFrames) frames early
-        Timeline • \(review.updates) updates delivered • \(review.intraFrameDrains) extra drains • \(review.voiceSteals) voice steals
+        Offline timing • \(count(review.renderFrames,"frame")) at \(review.sampleRate) Hz • \(count(review.blockFrames,"frame")) per callback
+        Preloaded FIFO model • \(count(review.overloadedBlocks,"overloaded block")) • \(count(review.rejectedContacts,"contact")) and \(count(review.rejectedStates,"state change")) rejected
+        \(count(review.earlyUpdates,"early update")) • up to \(count(review.worstEarlyFrames,"frame")) early
+        Timeline • \(count(review.updates,"update")) delivered • \(count(review.intraFrameDrains,"extra drain")) • \(count(review.voiceSteals,"voice steal"))
         Single-frame comparison • \(review.matchesSingleFrame ? "matched" : "MISMATCH")
         """
     }

@@ -1,0 +1,10 @@
+haptic-composer $Format:%H$
+README.md HapticComposer.xcodeproj
+THIRD_PARTY_NOTICES.md Resources/IconArtwork/README.md
+docs/Benchmarks.md Sources/Kit/BenchMeasurements.swift
+docs/Benchmarks.md Sources/Kit/DeviceReview.swift
+docs/Benchmarks.md Sources/Kit/StudioBench.swift
+docs/Engine.md script/test_tactile.sh
+docs/Profiles.md Tests/KitTests/ProfileTests.swift
+docs/Release.md script/release-files.txt
+docs/Version-0.2.md script/studio-link-1.0.sha256

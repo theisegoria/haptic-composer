@@ -436,3 +436,74 @@ private func project(_ bench: Bench) throws -> Project {
     }
     #expect(expected == mix.samples && Int(d.stolen) == mix.stolen)
 }
+
+@Test func renderEventFileMatchesTheSampledStickSlipLibrary() throws {
+    let examples = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples")
+    let source = examples.appendingPathComponent("StickSlip.json")
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at:root, withIntermediateDirectories:false)
+    defer { try? FileManager.default.removeItem(at:root) }
+    let clip = root.appendingPathComponent("StickSlip.s8")
+    let library = root.appendingPathComponent("Library")
+    let settings = root.appendingPathComponent("Single.hapticrules")
+    var project = Project()
+    project.bench.singleEvent = true
+    try project.encoded().write(to:settings)
+    let command = ["render",settings.path,"--events",source.path,"--out",clip.path]
+    _ = try Engine.run(command)
+    let rendered = try Data(contentsOf:clip)
+    #expect(rendered.count == 5400)
+    #expect(rendered[2400..<3000].allSatisfy { $0 == 0 })
+    #expect(rendered[0..<2400] != rendered[3000..<5400])
+    _ = try Engine.run(["bake","--rules",settings.path,"--events",source.path,"--library",library.path])
+    let wav = try Data(contentsOf:library.appendingPathComponent("contact-0001.wav"))
+    try #require(wav.count == 44 + 2 * rendered.count)
+    let unpacked = Data(stride(from:45,to:wav.count,by:2).map { wav[$0] })
+    #expect(unpacked == rendered)
+    let inputs = root.appendingPathComponent("Local.json")
+    let alias = root.appendingPathComponent("Alias.s8")
+    try FileManager.default.copyItem(at:source,to:inputs)
+    try FileManager.default.createSymbolicLink(at:alias,withDestinationURL:inputs)
+    for out in [inputs,alias,settings] {
+        #expect(throws:StudioError.self) {
+            try Engine.run(["render",settings.path,"--events",inputs.path,"--out",out.path])
+        }
+    }
+    #expect(try Data(contentsOf:inputs) == Data(contentsOf:source))
+    #expect(try Project.read(Data(contentsOf:settings)).bench.singleEvent)
+}
+
+@Test func rejectedEventsIdentifyTheirFileAndOriginalArrayPositionBeforePublication() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let events = root.appendingPathComponent("Events")
+    try FileManager.default.createDirectory(at:events,withIntermediateDirectories:true)
+    defer { try? FileManager.default.removeItem(at:root) }
+    let file = events.appendingPathComponent("Broken.json")
+    let library = root.appendingPathComponent("Contacts")
+    let rules = root.appendingPathComponent("Source.hapticrules")
+    let drive = root.appendingPathComponent("Current.s8")
+    try Project().encoded().write(to:rules)
+    let previous = Data([1,2,3])
+    try previous.write(to:drive)
+    for (event,key) in [
+        (#"{"kind":"slide","time":0,"stickSlip":"yes"}"#,"events[1].stickSlip"),
+        (#"{"kind":"roll","time":0,"stickSlip":true}"#,"events[1].stickSlip"),
+        (#"{"kind":"slide"}"#,"events[1].time"),
+        (#"{"kind":"slide","time":0,"materialA":"missing"}"#,"events[1]")
+    ] {
+        let json = #"{"schemaVersion":1,"events":[{"kind":"slide","time":1},\#(event)]}"#
+        try Data(json.utf8).write(to:file)
+        for args in [["render",rules.path,"--events",file.path,"--out",drive.path],
+                     ["bake","--rules",rules.path,"--events",events.path,"--library",library.path]] {
+            do {
+                _ = try Engine.run(args)
+                Issue.record("Accepted invalid contact data")
+            } catch let error as StudioError {
+                #expect(error.message.contains("Broken") && error.message.contains(key))
+            }
+            #expect(try Data(contentsOf:drive) == previous)
+            #expect(!FileManager.default.fileExists(atPath:library.path))
+        }
+    }
+}

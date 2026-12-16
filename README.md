@@ -12,6 +12,8 @@ Open `HapticComposer.xcodeproj` with Xcode 27 and run the app, or use `./script/
 
 Adjust a contact parameter and compare its waveform and spectrum before testing on a controller.
 
+Import [StickSlip.json](Examples/StickSlip.json) to compare a regular slide with one that releases in bursts. The [offline replay check](docs/Engine.md#replay-a-slide-in-c99) compares every actuator sample with the C99 runtime. It needs no controller or Tactile installation.
+
 Drag to orbit, use the zoom slider to inspect details, and double-click to reset the camera. Save the project to preserve the inputs. Export creates a separate runtime artifact.
 
 ## Paired calibration

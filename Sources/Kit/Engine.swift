@@ -42,6 +42,22 @@ struct Bench: Codable {
     var busGains: [String: Double]?
     let events: [Event]
 
+    static func read(_ data: Data) throws -> Bench {
+        do { return try JSONDecoder().decode(Self.self, from: data) }
+        catch let error as DecodingError {
+            let keys: [any CodingKey]
+            switch error {
+            case .keyNotFound(let key, let context): keys = context.codingPath + [key]
+            case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
+                keys = context.codingPath
+            @unknown default: keys = []
+            }
+            guard !keys.isEmpty else { throw StudioError("Expected a contact bench JSON object.") }
+            let path = keys.map { key in key.intValue.map { "[\($0)]" } ?? "." + key.stringValue }.joined()
+            throw StudioError("Missing or invalid field \(path.dropFirst()).")
+        }
+    }
+
     static let demo = Bench(schemaVersion: 1, events: [
         Event(kind: .impact, time: 0),
         Event(kind: .impact, time: 0.21, materialB: "stone", dropM: 0.28),
@@ -59,12 +75,12 @@ struct Bench: Codable {
             guard !name.isEmpty, (0.01...1).contains(m.stiffness), (0...1).contains(m.loss),
                   (0.1...100).contains(m.grainMM) else { throw StudioError("Invalid material \(name).") }
         }
-        for event in events {
+        for (index,event) in events.enumerated() {
             guard event.stickSlip != true || event.kind == .slide else {
-                throw StudioError("Stick-slip requires a slide event.")
+                throw StudioError("events[\(index)].stickSlip requires a slide event.")
             }
             guard event.tag.map(ContactRule.isTag) ?? true else {
-                throw StudioError("Use event tags of 1 to 64 characters without surrounding spaces.")
+                throw StudioError("events[\(index)].tag needs 1 to 64 characters without surrounding spaces.")
             }
         }
         for (kind, level) in busGains ?? [:] {
@@ -164,7 +180,7 @@ struct Bake {
                 time: 0, materialA: settings.a, materialB: settings.b, speedMps: settings.speed, tag: settings.eventTag,
                 stickSlip: settings.kind == "slide" ? settings.stickSlip : nil)])
         } else {
-            source = try project.input.map { try JSONDecoder().decode(Bench.self, from: $0) } ?? Bench.demo
+            source = try project.input.map(Bench.read) ?? Bench.demo
         }
         var library = source.materials ?? [:]
         for material in settings.materials where library[material.id] == nil {
@@ -172,7 +188,10 @@ struct Bake {
         }
         source.materials = library
         if isolatedState == nil { try source.validate() }
-        let ordered = try source.events.map { try Recipe($0, source, project) }.sorted { $0.start < $1.start }
+        let ordered = try source.events.enumerated().map { index, event in
+            do { return try Recipe(event, source, project) }
+            catch let error as StudioError { throw StudioError("events[\(index)]: \(error.message)") }
+        }.sorted { $0.start < $1.start }
         recipes = ordered
         let contactEnd = ordered.map { $0.start + Int((Float($0.duration) * 3000).rounded()) }.max() ?? 0
         let stateEnd = Int(((settings.states?.duration ?? 0) * 3000).rounded())
@@ -246,7 +265,7 @@ public enum Engine {
            [--breaths 12,18,30] [--proximity 25,50,100] [--seconds 4] [--yield clips|none] --library <new folder>
       Use none to omit a profile group. Proximity is an integer percent.
       --yield clips adds a finite fracture and click clip for each material whose press breaks.
-      render <project.hapticrules> --out <stereo.s8>
+      render <project.hapticrules> [--events <file.json>] --out <stereo.s8>
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--step-um <value> | --depths-um <ten comma-separated values>]
            [--full-force-n <force>] [--yield-n <force or 0 to disable>] [--on-yield break|hold]

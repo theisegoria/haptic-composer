@@ -5,10 +5,12 @@ Examples/Press.hapticrules
 Examples/Right-trigger.json
 Examples/Sample.hapticrules
 Examples/States.hapticrules
+Examples/StickSlip.json
 Examples/Travel.hapticreview/manifest.json
 Examples/Travel.hapticreview/travel.json
 Examples/Tuned.hapticrules
 Examples/receiver.c
+Examples/replay_slide.c
 LICENSE
 NOTICE
 README.md

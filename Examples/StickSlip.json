@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "materials": {
+    "sample": { "stiffness": 0.5, "loss": 0.5, "grainMM": 2 }
+  },
+  "busGains": { "slide": 0.75 },
+  "events": [
+    { "kind": "slide", "time": 0, "duration": 0.4, "materialA": "sample", "materialB": "sample", "speedMps": 0.4, "pan": 0.24 },
+    { "kind": "slide", "time": 0.5, "duration": 0.4, "materialA": "sample", "materialB": "sample", "speedMps": 0.4, "pan": 0.24, "stickSlip": true }
+  ]
+}

@@ -73,6 +73,23 @@ A `.hapticrules` project saves numeric controls in `values` and stores any impor
 
 Choose **Slide → Stick-slip** on the bench or add `"stickSlip": true` to a `slide` event. The option models a brief release every four surface grains, with at least 20 samples between releases. Grain spacing and slide speed govern the spacing of the bursts. This is a tactile approximation. Existing slide rules, gain, pan and zero-speed silence still apply. A native host can send `HC_STICK_SLIP` as the contact kind and adjust its gain on `HC_SLIDE`. The sampled library and signed drive preserve the bursts. An editable Tactile texture retains the slide parameters only.
 
+### Replay a slide in C99
+
+Use `render --events` to render one event file with a project's material and mixing rules. The event sequence replaces the current bench for that render only, even if **Single contact** is enabled. Use `bake` for a folder of inputs. The [fixture](../Examples/StickSlip.json) starts with an ordinary 400 ms slide, waits 100 ms and repeats the same contact with stick-slip enabled. Both use a 0.4 m/s speed with 2 mm grain spacing.
+
+~~~sh
+cli=.build/release/haptic-composer
+work=$(mktemp -d)
+"$cli" render Examples/Sample.hapticrules --events Examples/StickSlip.json --out "$work/StickSlip.s8"
+"$cli" bake --rules Examples/Sample.hapticrules --events Examples/StickSlip.json --library "$work/Slides"
+cc -std=c99 -O2 -IRuntime Examples/replay_slide.c Runtime/hc.c -lm -o "$work/replay"
+"$work/replay" "$work/StickSlip.s8"
+~~~
+
+The [standalone checker](../Examples/replay_slide.c) reconstructs the two contacts with the sample rules and tests callback blocks of 1, 31, 32 and 127 frames. It reports the first mismatched frame and channel. On the development Mac the Release CLI, Xcode command and embedded app command returned identical 2,700-frame stereo drives. Every signed byte also matched the high byte of the corresponding library sample. This checks the sample and the host's callback timing. It does not measure physical controller response.
+
+When a field is invalid, the reported index is zero-based in the original file, before sorting by contact time. For example, `Broken: Missing or invalid field events[1].stickSlip.` points to the second event in `Broken.json`. The flag accepts a JSON Boolean. Only a slide may set it to true. A rejected input leaves the destination drive intact and publishes no partial library.
+
 The contact frequency in Hz is `175 × sqrt(k × stiffnessScale / massKg)`, clamped to 35–450 Hz. Here `k` is the harmonic mean of both material stiffnesses. Drop velocity comes from `sqrt(2gh)`. Surface contacts substitute four times the tangential speed for the impulse estimate. The model compresses the resulting impulse `j` with `(j / (1 + j))^gamma`. These are perceptual mappings, with no claim of calibrated physical units at the actuator.
 
 The impact voice combines the carrier with a half-frequency component at 40% amplitude and an exponential decay. The surface voices drive a damped resonator with stochastic or periodic contacts. Fracture uses a decaying stochastic contact rate. Equal-power pan feeds two soft limiters with deterministic triangular dither. Silent input produces exact digital silence. The spectrum view uses up to 384 samples, a Hann window and bins through 500 Hz.

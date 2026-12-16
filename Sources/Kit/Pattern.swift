@@ -159,7 +159,9 @@ extension Engine {
             var p = project
             let (name, input) = try item(index)
             p.input = input
-            let bake = try Bake(p)
+            let bake: Bake
+            do { bake = try Bake(p) }
+            catch let error as StudioError { throw StudioError("\(name): \(error.message)") }
             let id = String(format: "contact-%04d", index + 1)
             let clip = id + ".wav"
             let filename = id + ".tactilepattern"
@@ -257,13 +259,30 @@ extension Engine {
             let count = try library(project, events: url(4), output: url(6))
             return "Baked \(count) patterns and one mechanism in \(arguments[6])."
         }
-        if arguments.count == 4, arguments[2] == "--out", ["trigger", "render"].contains(arguments[0]) {
-            let p = try Project.read(Data(contentsOf: url(1)))
-            if arguments[0] == "render" {
-                let bake = try Bake(p)
-                try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: url(3), options: .atomic)
-                return "\(bake.frames) stereo frames, \(bake.peakVoices) peak voices, \(bake.stolen) steals."
+        if arguments.first == "render", arguments.count == 4 || arguments.count == 6,
+           arguments[arguments.count-2] == "--out" {
+            let destination = url(arguments.count - 1)
+            let inputs = arguments.count == 6 ? [url(1),url(3)] : [url(1)]
+            guard !inputs.contains(where: { $0.resolvingSymlinksInPath() == destination.resolvingSymlinksInPath() }) else {
+                throw StudioError("Choose a drive destination separate from the rules and event files.")
             }
+            var p = try Project.read(Data(contentsOf: url(1)))
+            if arguments.count == 6 {
+                guard arguments[2] == "--events" else { throw StudioError(help) }
+                p.bench.singleEvent = false
+                p.inputName = url(3).lastPathComponent
+                p.input = try Data(contentsOf: url(3))
+            }
+            let bake: Bake
+            do { bake = try Bake(p) }
+            catch let error as StudioError {
+                throw StudioError("\(p.inputName ?? url(1).lastPathComponent): \(error.message)")
+            }
+            try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: destination, options: .atomic)
+            return "\(bake.frames) stereo frames, \(bake.peakVoices) peak voices, \(bake.stolen) steals."
+        }
+        if arguments.count == 4, arguments[2] == "--out", arguments[0] == "trigger" {
+            let p = try Project.read(Data(contentsOf: url(1)))
             try trigger(p).write(to: url(3), options: .atomic)
             return "Wrote \(arguments[3])."
         }

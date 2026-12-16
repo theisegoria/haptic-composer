@@ -68,7 +68,18 @@
           "kind",
           "time"
         ],
+        "if": {
+          "required": ["stickSlip"],
+          "properties": { "stickSlip": { "const": true } }
+        },
+        "then": {
+          "properties": { "kind": { "const": "slide" } }
+        },
         "properties": {
+          "stickSlip": {
+            "type": "boolean",
+            "description": "Release accumulated strain every four grains. Only slides may enable this."
+          },
           "kind": {
             "enum": [
               "impact",

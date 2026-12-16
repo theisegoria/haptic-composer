@@ -182,6 +182,7 @@
 		5C842D3B3D632BF1D8FE5889 /* GameLinkButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameLinkButton.swift; sourceTree = "<group>"; };
 		5D9A53871B6A3C6329257958 /* Pattern.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pattern.swift; sourceTree = "<group>"; };
 		5ECE92F6B730177F011117A9 /* Workbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workbench.swift; sourceTree = "<group>"; };
+		6241EBC7A5591D618A5A454F /* replay_slide.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = replay_slide.c; sourceTree = "<group>"; };
 		63FDF88F35552E05D9137166 /* ContactBench.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ContactBench.json; sourceTree = "<group>"; };
 		6AF272C32F5737CBBF502F56 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		6B0B4CA49609009FDB02F646 /* Haptic Composer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Haptic Composer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -222,6 +223,7 @@
 		B35EAC52A44A8918B52273B2 /* Press.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Press.swift; sourceTree = "<group>"; };
 		B49C7D75842EF6B115D230C9 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		B4AAC6A16B1FA2CE80B44F98 /* StateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateTests.swift; sourceTree = "<group>"; };
+		B9D5D107400A976551948183 /* StickSlip.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = StickSlip.json; sourceTree = "<group>"; };
 		C5877EA42824CA5F01DA4334 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
 		C847F8FC72F00C3F2B967C02 /* StateControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateControls.swift; sourceTree = "<group>"; };
 		CA2AC3480BA8ECB1275DBDAC /* PressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PressTests.swift; sourceTree = "<group>"; };
@@ -490,9 +492,11 @@
 				15C9EFA4381EC81840A35551 /* History.hapticrules */,
 				535CC14FA6962F124A2FD94C /* Press.hapticrules */,
 				1A6513CCABA580878BA56ACA /* receiver.c */,
+				6241EBC7A5591D618A5A454F /* replay_slide.c */,
 				7F06F441B3AAFE85DBA714ED /* Right-trigger.json */,
 				126AB91D72643A37BC9C84DA /* Sample.hapticrules */,
 				CBA8F0C4C4F00C9CC42D87A0 /* States.hapticrules */,
+				B9D5D107400A976551948183 /* StickSlip.json */,
 				D493F735B1C147E7426CAC41 /* Tuned.hapticrules */,
 				D381A9711530F1030E61E6E0 /* Travel.hapticreview */,
 			);

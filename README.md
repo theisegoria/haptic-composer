@@ -44,6 +44,10 @@ Choose **Bake → Bake Profiles** for a [reproducible Tactile library](docs/Prof
 
 Open [States.hapticrules](Examples/States.hapticrules) and scrub the bench to inspect the mixed actuator stream. The [state guide](docs/States.md) describes how heartbeat, breathing and proximity interact with impacts and how to bake a sampled library. A physical controller is optional for development. No hardware calibration has been performed.
 
+## Find timing problems
+
+Open [States.hapticrules](Examples/States.hapticrules), import [ReleaseBurst.json](Examples/ReleaseBurst.json) in Bench and choose **Bake → Review Event Timing**. Change the callback size and select a bar to inspect a burst. Compare the modeled losses from queueing a whole block at once with the actual sample-by-sample result. **Copy Timing Report** gives you the same JSON as the [offline CLI and C99 check](docs/Engine.md#review-event-timing). No controller is needed.
+
 ## Material resistance preview
 
 In Mechanisms, turn on **Material press** to inspect ten zones of contact force and resistance. Choose **Custom travel** for nonlinear depths and **Run offline sweep** to check the 1 kHz host response. The [press guide](docs/Press.md) covers the opt-in project upgrade, CLI report, static Tactile export and host-side break and hold behaviour. These settings have no hardware calibration yet.

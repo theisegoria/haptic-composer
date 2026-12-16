@@ -2,6 +2,7 @@ CONTRIBUTING.md
 Examples/ContactBench.json
 Examples/History.hapticrules
 Examples/Press.hapticrules
+Examples/ReleaseBurst.json
 Examples/Right-trigger.json
 Examples/Sample.hapticrules
 Examples/States.hapticrules
@@ -11,6 +12,7 @@ Examples/Travel.hapticreview/travel.json
 Examples/Tuned.hapticrules
 Examples/receiver.c
 Examples/replay_slide.c
+Examples/replay_timing.c
 LICENSE
 NOTICE
 README.md

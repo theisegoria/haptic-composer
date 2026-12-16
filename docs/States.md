@@ -35,6 +35,8 @@ A C host copies the same ten numbers with `hc_director_proximity_curve`. Two NUL
 
 ## Runtime
 
+For a finite clip, the [event timeline](Engine.md#review-event-timing) schedules both contacts and state changes. The offline bench uses this path to preserve the 15-frame release even when a burst fills the queue at the release frame.
+
 Recompile the C99 director with the matching header. The director owns three state slots in addition to its 16 contact voices. Initialise with `hc_init`, then use `hc_director_post_state` to queue parameter changes before the next render call. Calls use a single owner thread. The 32-entry FIFO rejects an update on overflow and increments `stateDrops`. A zero strength releases a slot over 15 output frames. A new heartbeat rate is latched on the next beat. Proximity uses the closeness value as a monotone input to rate and strength, through the fixed mapping or the current tables. The host supplies all scalars. No physical input or sensor access is required.
 
 Contacts can use the same FIFO. `hc_director_post_contact` takes the arguments of `hc_fire` and queues the contact behind earlier state updates. The next render call applies every entry in post order before its first frame. Admission, voice stealing and impact ducking then behave as if `hc_fire` ran at that point. A full queue rejects the contact and increments `contactDrops`. Invalid input returns 0 without counting a drop. `queuePeak` records the largest occupancy. A render call of zero frames drains the queue without advancing time. `hc_fire` still acts immediately, ahead of anything queued, so use one path per host to keep a single order. The offline bench posts its contacts through this queue.

@@ -114,6 +114,31 @@ Retain the director between callbacks in a running game. To keep contacts in ord
 
 Run `swift test` for timing, pan, muting, overload, deterministic block boundaries, file layout and short previews. Validate output with Tactile's `tactile_pattern_load_file`, `tactile_pattern_render` and `tactile_trigger_from_document_file` before hardware review.
 
+## Review event timing
+
+Use **Bake → Review Event Timing** for the current bench. Choose a callback size, click the chart or step through nonempty blocks with the arrows. The first selection is the earliest busiest block. Orange bars exceed the 32-entry queue. The panel compares two dispatch strategies at 3,000 frames/s.
+
+* **Preloaded callback** models a host that submits every update in a block before rendering the first frame. The first 32 fit. Later entries in that block count as rejections. Only admitted updates scheduled after the start of the block count as early. This is a simulation of a possible integration mistake.
+* **Exact timeline** splits the block at every event frame. When another event arrives at the same frame and the queue is full, the director drains the queue without advancing time. The report compares the signed drive and pre-dither scope against a second render using one frame per call. Voice steals count replacement of an active contact when all 16 slots are occupied. A steal still delivers the new event.
+
+To reproduce the release boundary, start with [States.hapticrules](../Examples/States.hapticrules) and [32 silent detents](../Examples/ReleaseBurst.json). They coincide with three state releases 5 ms before the four-second stop. At 32 frames per callback the preloaded model rejects all three releases and starts the contacts 17 frames early. The exact timeline delivers all 38 updates, drains once within a frame and keeps every actuator value zero from frame 12,000 onward.
+
+~~~sh
+cli=.build/release/haptic-composer
+work=$(mktemp -d)
+"$cli" timing Examples/States.hapticrules --events Examples/ReleaseBurst.json --block-frames 32
+"$cli" timing Examples/States.hapticrules --events Examples/ReleaseBurst.json --json > "$work/timing.json"
+"$cli" render Examples/States.hapticrules --events Examples/ReleaseBurst.json --out "$work/burst.s8"
+cc -std=c99 -O2 -IRuntime Examples/replay_timing.c Runtime/hc.c -lm -o "$work/replay"
+"$work/replay" "$work/burst.s8"
+~~~
+
+`timing` accepts 1–4,096 frames per callback and defaults to 32. Omit `--events` to use the project's current input. JSON includes only nonempty blocks in `preloadedBlocks`, zero-based frame numbers, exact queue statistics and the SHA-256 of the signed drive. No input path or contact labels are included. The command still succeeds when the model predicts a rejection.
+
+For scheduled playback in a game, prepare a sorted array of `hc_timed_event` entries and call `hc_timeline_init` once. Keep that array alive and unchanged. Each entry needs a frame below the clip length and a valid state or contact. The bench orders startup, contacts in source order and releases on equal frames. Keep one initialized director and empty FIFO for the timeline. Call `hc_timeline_render` for each block with no more than `line.totalFrames - line.cursor` frames. A return value of 0 means the request failed. The scheduler needs no locks, allocations or additional output buffer. For live input with unknown future times, continue to use the direct posting API and check every return value.
+
+The [independent C host](../Examples/replay_timing.c) also runs without a drive file. It compares 60 seconds of direct one-frame firing against scheduled playback at 1, 31, 32, 127, 480 and 4,096 frames per call. The 4,102 updates include 65 extra drains and 3,072 steals. All 180,000 stereo frames and both scope channels matched on the development Mac. These checks cover event delivery and timing in memory. They do not measure device latency, callback deadlines or transport recovery.
+
 ## Optional controller playback
 
 The standard build has no controller dependency. To build the experimental controller variant, supply the macOS framework directory from a [Tactile](https://github.com/theisegoria/tactile) XCFramework with ABI 0.5. The build script copies that framework into an isolated, ignored build directory and enables `HC_ENABLE_CTACTILE` for the app. No SDK files are stored in this repository.

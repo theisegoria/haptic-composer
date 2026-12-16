@@ -12,4 +12,4 @@ These are targets for continued development. A passing demo covers only the incl
 
 1. Verify transport and timing on a physical controller.
 2. Calibrate response curves against measured events.
-3. Test longer sequences and overrun recovery.
+3. Test transport stalls and recovery on hardware. The [offline timing review](Engine.md#review-event-timing) covers 60-second mixed sequences and recovery from bursts that exceed the event queue.

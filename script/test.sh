@@ -8,6 +8,11 @@ swift build -j 3
 cli="$(swift build --show-bin-path)/haptic-composer"
 example="$PWD/Examples/Sample.hapticrules"
 work="$(mktemp -d "$PWD/build/check.XXXXXXXX")"
+trap 'rm -f "$work/timing-host" "$work/burst.s8"' EXIT
+"$cli" render Examples/States.hapticrules --events Examples/ReleaseBurst.json --out "$work/burst.s8"
+"$cli" timing Examples/States.hapticrules --events Examples/ReleaseBurst.json --json > "$work/timing.json"
+cc -std=c99 -O2 -Wall -Wextra -Werror -IRuntime Examples/replay_timing.c Runtime/hc.c -lm -o "$work/timing-host"
+"$work/timing-host" "$work/burst.s8"
 "$cli" demo --out "$work/Sample.hapticrules"
 cmp "$example" "$work/Sample.hapticrules"
 "$cli" inspect "$example"
@@ -17,6 +22,8 @@ cmp "$example" "$work/Sample.hapticrules"
 test -s "$work/Baked.tactilepattern" || test -d "$work/Baked.tactilepattern"
 ./script/build_and_run.sh --build
 app="$PWD/build/Build/Products/Debug/Haptic Composer.app"
+"$app/Contents/MacOS/haptic-composer" timing Examples/States.hapticrules --events Examples/ReleaseBurst.json --json > "$work/embedded-timing.json"
+cmp "$work/timing.json" "$work/embedded-timing.json"
 # Compare the independent SwiftPM and Xcode products before launching the app.
 "$cli" inspect "$example" > "$work/swiftpm.json"
 "$app/Contents/MacOS/haptic-composer" inspect "$example" > "$work/xcode.json"

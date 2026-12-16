@@ -202,6 +202,7 @@ extension Engine {
             return try profileCommand(arguments)
         }
         if arguments.first == "states" { return try stateCommand(arguments) }
+        if arguments.first == "timing" { return try timingCommand(arguments) }
         if ["press","press-sweep"].contains(arguments.first ?? ""), arguments.count >= 2, arguments.count.isMultiple(of: 2) {
             var project = try Project.read(Data(contentsOf: url(1)))
             let bench = project.bench

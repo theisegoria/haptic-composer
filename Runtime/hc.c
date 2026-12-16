@@ -148,13 +148,17 @@ static float curve_value(const float *table, float closeness) {
     if (i >= HC_CURVE_POINTS-1) return table[HC_CURVE_POINTS-1];
     return table[i] + (table[i+1]-table[i])*(x-(float)i);
 }
-int hc_director_post_state(hc_director *d, uint32_t kind, float rate,
-                           float strength, float jitter, float pan) {
-    if (!d || kind >= HC_STATES || !(pan >= -1 && pan <= 1) ||
+static int state_valid(uint32_t kind, float rate, float strength, float jitter, float pan) {
+    if (kind >= HC_STATES || !(pan >= -1 && pan <= 1) ||
         !(strength >= 0 && strength <= 1) || !(jitter >= 0 && jitter <= .25f)) return 0;
     if ((kind == HC_HEARTBEAT && !(rate >= 30 && rate <= 220)) ||
         (kind == HC_BREATH && !(rate >= 4 && rate <= 60)) ||
         (kind == HC_PROXIMITY && !(rate >= 0 && rate <= 1))) return 0;
+    return 1;
+}
+int hc_director_post_state(hc_director *d, uint32_t kind, float rate,
+                           float strength, float jitter, float pan) {
+    if (!d || !state_valid(kind,rate,strength,jitter,pan)) return 0;
     if (d->queued == HC_QUEUE_CAPACITY) { ++d->stateDrops; return 0; }
     hc_event *slot = d->queue + (d->readIndex+d->queued) % HC_QUEUE_CAPACITY;
     memset(slot, 0, sizeof *slot);
@@ -194,7 +198,7 @@ static void receive_events(hc_director *d) {
         hc_state_event event = entry->state;
         hc_state_voice *v = d->states+event.kind;
         if (event.strength == 0) {
-            if (v->active && !v->releaseFrames) v->releaseFrames = 15;
+            if (v->active && !v->releaseFrames) v->releaseFrames = HC_RELEASE_FRAMES;
             continue;
         }
         if (!v->active) { v->ticks = v->period = 0; v->filtered = v->envelope = 0; }
@@ -237,7 +241,7 @@ static float state_sample(hc_director *d, hc_state_voice *v, float primary_hz, d
     v->ticks += 16;
     if (v->releaseFrames) {
         --v->releaseFrames;
-        v->envelope = e.strength * (float)v->releaseFrames / 15.f;
+        v->envelope = e.strength * (float)v->releaseFrames / (float)HC_RELEASE_FRAMES;
         if (!v->releaseFrames) v->active = 0;
     } else v->envelope = e.strength;
     return value*v->envelope;
@@ -333,10 +337,12 @@ int hc_fire_yield_click(hc_director *d, float strength) {
     if (!(strength > 0 && strength <= 1)) return 0;
     return hc_fire(d, HC_DETENT, 175.f, .006f, strength, 0, .03f, 1);
 }
+static int pulses_valid(float primary_hz, double gap_fraction) {
+    return primary_hz >= 40 && primary_hz <= 60 && gap_fraction >= .15 && gap_fraction <= .35;
+}
 int hc_render_pulses(hc_director *d, int8_t *stereo, float *scope, uint32_t frames,
                      float primary_hz, double gap_fraction) {
-    if (!d || !stereo || !(primary_hz >= 40 && primary_hz <= 60)
-        || !(gap_fraction >= .15 && gap_fraction <= .35)) return 0;
+    if (!d || !stereo || !pulses_valid(primary_hz,gap_fraction)) return 0;
     receive_events(d);
     while (frames--) {
         float left = 0, right = 0;
@@ -361,6 +367,61 @@ int hc_render_pulses(hc_director *d, int8_t *stereo, float *scope, uint32_t fram
         if (scope) { *scope++ = tanhf(left); *scope++ = tanhf(right); }
         *stereo++ = quantize(d, left);
         *stereo++ = quantize(d, right);
+    }
+    return 1;
+}
+
+int hc_timeline_init(hc_timeline *line, const hc_timed_event *events, uint32_t count,
+                     uint32_t total_frames, float primary_hz, double gap_fraction) {
+    if (!line || (!events && count) || !total_frames || !pulses_valid(primary_hz,gap_fraction)) return 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (events[i].frame >= total_frames || (i && events[i].frame < events[i-1].frame)) return 0;
+        const hc_event *event = &events[i].event;
+        if (event->type == HC_EVENT_STATE) {
+            const hc_state_event *s = &event->state;
+            if (!state_valid(s->kind,s->rate,s->strength,s->jitter,s->pan)) return 0;
+        } else if (event->type == HC_EVENT_CONTACT) {
+            const hc_contact_event *c = &event->contact;
+            if (!contact_valid(c->kind,c->frequency,c->decay,c->level,c->pan,c->duration,c->grains)) return 0;
+        } else return 0;
+    }
+    *line = (hc_timeline){events,count,total_frames,0,0,0,primary_hz,gap_fraction};
+    return 1;
+}
+
+int hc_timeline_render(hc_timeline *line, hc_director *d, int8_t *stereo, float *scope, uint32_t frames) {
+    if (!line || !d || !stereo || d->queued || !frames || line->cursor > line->totalFrames ||
+        frames > line->totalFrames - line->cursor || line->next > line->count ||
+        (line->count && !line->events) || !pulses_valid(line->primaryHz,line->gapFraction)) return 0;
+    const uint32_t end = line->cursor + frames;
+    while (line->cursor < end) {
+        while (line->next < line->count && line->events[line->next].frame == line->cursor) {
+            /* Drain in order without consuming a sample, even if the next
+               entry is a state release at the end of a contact burst. */
+            if (d->queued == HC_QUEUE_CAPACITY) {
+                receive_events(d);
+                ++line->flushes;
+            }
+            const hc_event *event = &line->events[line->next].event;
+            if (event->type == HC_EVENT_STATE) {
+                const hc_state_event *s = &event->state;
+                if (!hc_director_post_state(d,s->kind,s->rate,s->strength,s->jitter,s->pan)) return 0;
+            } else {
+                const hc_contact_event *c = &event->contact;
+                if (!hc_director_post_contact(d,c->kind,c->frequency,c->decay,c->level,c->pan,c->duration,c->grains))
+                    return 0;
+            }
+            ++line->next;
+        }
+        uint32_t stop = end;
+        if (line->next < line->count && line->events[line->next].frame < stop)
+            stop = line->events[line->next].frame;
+        if (stop <= line->cursor) return 0;
+        const uint32_t span = stop - line->cursor;
+        if (!hc_render_pulses(d,stereo,scope,span,line->primaryHz,line->gapFraction)) return 0;
+        stereo += (size_t)span * 2;
+        if (scope) scope += (size_t)span * 2;
+        line->cursor = stop;
     }
     return 1;
 }

@@ -35,6 +35,7 @@ struct Editor: View {
     @State private var calibration = false
     @State private var comparingTravel = false
     @State private var reviewingTest = false
+    @State private var reviewingTiming = false
     @State private var busy = false
     private var space: ComposerSpace { ComposerSpace(rawValue: index) ?? .bench }
     private var project: Binding<Project> {
@@ -84,6 +85,7 @@ struct Editor: View {
                     Button("Compare Trigger Sweeps…") { playing = false; comparingTravel = true }
                         .disabled(document.project.bench.press == nil)
                     Button("Review Saved Trigger Test…") { playing = false; reviewingTest = true }
+                    Button("Review Event Timing…") { playing = false; reviewingTiming = true }
                     Divider()
                     Button("Editable Pattern…") { save("tactilepattern") }
                         .disabled(document.project.bench.states != nil)
@@ -104,6 +106,7 @@ struct Editor: View {
                 .frame(width:900,height:620)
         }
         .sheet(isPresented: $reviewingTest) { TriggerReviewSheet(project:document.project) }
+        .sheet(isPresented: $reviewingTiming) { TimingReviewSheet(project: document.project) }
         .sheet(isPresented: $calibration) {
             CalibrationSheet(project: document.project) { original, next in
                 guard document.project == original else {

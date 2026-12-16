@@ -161,10 +161,14 @@ struct Bake {
     let recipes: [Recipe]
     let peakVoices: Int
     let stolen: Int
+    let events: [hc_timed_event]
+    let queuePeak: Int
+    let queueFlushes: Int
     let gains: [String: Double]
     var frames: Int { samples.count / 2 }
 
-    init(_ project: Project, isolatedState: StateVoice? = nil) throws {
+    init(_ project: Project, isolatedState: StateVoice? = nil, blockFrames: Int = Int(HC_REPORT_FRAMES)) throws {
+        guard (1...4096).contains(blockFrames) else { throw StudioError("Choose a block size from 1 to 4,096 frames.") }
         for c in Engine.controls where !c.range.contains(project[c.key]) {
             throw StudioError("Out of range: \(c.title)")
         }
@@ -198,46 +202,55 @@ struct Bake {
         let count = max(contactEnd, stateEnd)
         var director = hc_director()
         hc_init(&director, 789)
-        try settings.states?.start(&director, master: project["gain"], only: isolatedState)
+        try settings.states?.configure(&director, master: project["gain"])
         let carrier = Float(settings.states?.carrierHz ?? StateMix.defaultCarrierHz)
         let gap = settings.states?.gapFraction ?? StateMix.defaultGap
         gains = source.busGains ?? [:]
         for bus in Contact.allCases {
             _ = hc_gain(&director, bus.bus, Float(gains[bus.rawValue] ?? 1))
         }
+        // State startup precedes frame-zero contacts. At the release frame,
+        // preserve the original contact order before ending all three states.
+        var schedule = settings.states?.events(at: 0, only: isolatedState, releasing: false) ?? []
+        for r in ordered {
+            var entry = hc_timed_event()
+            entry.frame = UInt32(r.start)
+            entry.event.type = UInt32(HC_EVENT_CONTACT)
+            entry.event.contact = hc_contact_event(kind: r.voice, frequency: Float(r.hz), decay: Float(r.decay),
+                level: Float(r.level), pan: Float(r.pan), duration: Float(r.duration), grains: Float(r.grains))
+            schedule.append(entry)
+        }
+        if let states = settings.states {
+            let release = stateEnd - Int(HC_RELEASE_FRAMES)
+            let index = schedule.firstIndex { Int($0.frame) > release } ?? schedule.endIndex
+            schedule.insert(contentsOf: states.events(at: release, only: isolatedState, releasing: true), at: index)
+        }
+        events = schedule
         var output = Array(repeating: Int8(0), count: count * 2)
         var trace = Array(repeating: Float(0), count: count * 2)
-        try trace.withUnsafeMutableBufferPointer { scope in
-        try output.withUnsafeMutableBufferPointer { buffer in
-            var cursor = 0
-            func advance(to frame: Int) throws {
-                while cursor < frame {
-                    let release = stateEnd - 15
-                    if cursor == release { settings.states?.stop(&director) }
-                    let next = cursor < release ? min(frame, release) : frame
-                    let n = min(next - cursor, Int(HC_REPORT_FRAMES))
-                    guard hc_render_pulses(&director, buffer.baseAddress! + 2 * cursor,
-                                           scope.baseAddress! + 2 * cursor, UInt32(n), carrier, gap) == 1 else {
-                        throw StudioError("The director rejected the heartbeat settings.")
+        queueFlushes = try schedule.withUnsafeBufferPointer { entries in
+            var line = hc_timeline()
+            guard hc_timeline_init(&line, entries.baseAddress, UInt32(entries.count), UInt32(count), carrier, gap) == 1 else {
+                throw StudioError("The director rejected an event or heartbeat setting.")
+            }
+            try trace.withUnsafeMutableBufferPointer { scope in
+                try output.withUnsafeMutableBufferPointer { buffer in
+                    while Int(line.cursor) < count {
+                        let frame = Int(line.cursor)
+                        let n = min(count - frame, blockFrames)
+                        guard hc_timeline_render(&line, &director, buffer.baseAddress! + 2 * frame,
+                                                 scope.baseAddress! + 2 * frame, UInt32(n)) == 1 else {
+                            throw StudioError("The director rejected the event schedule.")
+                        }
                     }
-                    cursor += n
                 }
             }
-            // Contacts share the director's bounded queue with state updates. A
-            // zero-frame render applies queued entries without advancing time.
-            var none = [Int8](repeating: 0, count: 2)
-            for r in ordered {
-                try advance(to: r.start)
-                if director.queued == UInt32(HC_QUEUE_CAPACITY) { hc_render(&director, &none, 0) }
-                guard hc_director_post_contact(&director, r.voice, Float(r.hz), Float(r.decay), Float(r.level),
-                                               Float(r.pan), Float(r.duration), Float(r.grains)) == 1 else {
-                    throw StudioError("Failed to admit \(r.kind.rawValue) voice.")
-                }
+            guard line.next == line.count, director.stateDrops == 0, director.contactDrops == 0 else {
+                throw StudioError("The director did not deliver every event.")
             }
-            try advance(to: count)
-            hc_render(&director, &none, 0)
+            return Int(line.flushes)
         }
-        }
+        queuePeak = Int(director.queuePeak)
         scope = trace
         samples = output
         peakVoices = Int(director.peakVoices)
@@ -266,6 +279,7 @@ public enum Engine {
       Use none to omit a profile group. Proximity is an integer percent.
       --yield clips adds a finite fracture and click clip for each material whose press breaks.
       render <project.hapticrules> [--events <file.json>] --out <stereo.s8>
+      timing <project.hapticrules> [--events <file.json>] [--block-frames <1…4096>] [--json]
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--step-um <value> | --depths-um <ten comma-separated values>]
            [--full-force-n <force>] [--yield-n <force or 0 to disable>] [--on-yield break|hold]

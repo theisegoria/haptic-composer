@@ -106,26 +106,30 @@ public struct StateMix: Codable, Sendable, Equatable {
         try proximityCurve?.validate()
     }
 
-    func start(_ director: inout hc_director, master: Double, only: StateVoice? = nil) throws {
-        func strength(_ kind: StateVoice, _ value: Double) -> Float {
-            only == nil || only == kind ? Float(value) : 0
-        }
+    func configure(_ director: inout hc_director, master: Double) throws {
         guard hc_gain(&director, UInt32(HC_STATE), Float(gain * master)) == 1,
               hc_state_duck(&director, Float(duckDB), Float(duckMS)) == 1,
-              proximityCurve?.apply(&director) ?? true,
-              hc_director_post_state(&director, UInt32(HC_HEARTBEAT), Float(bpm), strength(.heartbeat,heartbeat),
-                                     Float(irregularity), 0) == 1,
-              hc_director_post_state(&director, UInt32(HC_BREATH), Float(breaths), strength(.breathing,depth), 0, 0) == 1,
-              hc_director_post_state(&director, UInt32(HC_PROXIMITY), Float(closeness), strength(.proximity,1),
-                                     0, Float(bearing)) == 1 else {
-            throw StudioError("The state mix could not be queued.")
+              proximityCurve?.apply(&director) ?? true else {
+            throw StudioError("The state mix could not be configured.")
         }
     }
 
-    func stop(_ director: inout hc_director) {
-        // There are no other producers while rendering an offline bench.
-        hc_director_post_state(&director, UInt32(HC_HEARTBEAT), Float(bpm), 0, 0, 0)
-        hc_director_post_state(&director, UInt32(HC_BREATH), Float(breaths), 0, 0, 0)
-        hc_director_post_state(&director, UInt32(HC_PROXIMITY), Float(closeness), 0, 0, 0)
+    func events(at frame: Int, only: StateVoice?, releasing: Bool) -> [hc_timed_event] {
+        func strength(_ kind: StateVoice, _ value: Double) -> Float {
+            !releasing && (only == nil || only == kind) ? Float(value) : 0
+        }
+        func event(_ kind: Int, _ rate: Double, _ level: Float, jitter: Double = 0, pan: Double = 0) -> hc_timed_event {
+            var entry = hc_timed_event()
+            entry.frame = UInt32(frame)
+            entry.event.type = UInt32(HC_EVENT_STATE)
+            entry.event.state = hc_state_event(kind: UInt32(kind), rate: Float(rate), strength: level,
+                                               jitter: releasing ? 0 : Float(jitter), pan: releasing ? 0 : Float(pan))
+            return entry
+        }
+        return [
+            event(HC_HEARTBEAT, bpm, strength(.heartbeat, heartbeat), jitter: irregularity),
+            event(HC_BREATH, breaths, strength(.breathing, depth)),
+            event(HC_PROXIMITY, closeness, strength(.proximity, 1), pan: bearing)
+        ]
     }
 }

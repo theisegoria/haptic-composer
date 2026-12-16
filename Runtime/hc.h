@@ -11,7 +11,7 @@ enum { HC_IMPACT, HC_SLIDE, HC_ROLL, HC_FRACTURE, HC_DETENT, HC_STATE, HC_BUSES 
    Set its level with HC_SLIDE. No new bus or director storage is required. */
 enum { HC_STICK_SLIP = 0x100 | HC_SLIDE };
 enum { HC_HEARTBEAT, HC_BREATH, HC_PROXIMITY, HC_STATES, HC_QUEUE_CAPACITY = 32 };
-enum { HC_CURVE_POINTS = 5 };
+enum { HC_CURVE_POINTS = 5, HC_RELEASE_FRAMES = 15 };
 
 /* All storage belongs to the caller. Drive a director from one thread. */
 typedef struct {
@@ -92,6 +92,31 @@ void hc_render_scope(hc_director *d, int8_t *stereo, float *scope, uint32_t fram
    Invalid parameters return 0 without consuming events or touching output. */
 int hc_render_pulses(hc_director *d, int8_t *stereo, float *scope, uint32_t frames,
                      float primary_hz, double gap_fraction);
+
+/* Sample-accurate playback for a host with an arbitrary callback size. The
+   caller owns the sorted, immutable array until playback finishes. Frame
+   numbers start at zero. Equal-frame entries keep their array order. Init
+   validates the entire clip before changing the cursor. No heap allocation.
+   Use one initialized director with an empty FIFO for the entire timeline.
+   Do not post or render externally during playback. */
+typedef struct {
+    uint32_t frame;
+    hc_event event;
+} hc_timed_event;
+typedef struct {
+    const hc_timed_event *events;
+    uint32_t count, totalFrames, cursor, next, flushes;
+    float primaryHz;
+    double gapFraction;
+} hc_timeline;
+int hc_timeline_init(hc_timeline *line, const hc_timed_event *events, uint32_t count,
+                     uint32_t total_frames, float primary_hz, double gap_fraction);
+/* Request 1...totalFrames-cursor frames, with the same outputs as
+   hc_render_pulses. The last block may be short. flushes counts full FIFO
+   drains within a single frame, independent of the 16-voice steal policy.
+   Returns 1 on success or 0 for invalid input or a nonempty external FIFO. */
+int hc_timeline_render(hc_timeline *line, hc_director *d, int8_t *stereo, float *scope, uint32_t frames);
+
 /* Host may call once for HC_PRESS_CLICK. Admits an isolated detent voice and
    never accesses a controller. The strength range is (0,1]. */
 int hc_fire_yield_click(hc_director *d, float strength);

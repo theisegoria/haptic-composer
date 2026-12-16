@@ -1,7 +1,7 @@
 import Foundation
 import HapticRuntime
 
-enum Contact: String, Codable, CaseIterable {
+public enum Contact: String, Codable, CaseIterable, Sendable {
     case impact, slide, roll, fracture, detent
     var bus: UInt32 { UInt32(Self.allCases.firstIndex(of: self)!) }
 }
@@ -20,20 +20,20 @@ struct Material: Codable {
     ]
 }
 
-struct Event: Codable {
-    let kind: Contact
-    let time: Double
-    var materialA: String?
-    var materialB: String?
-    var massKg: Double?
-    var dropM: Double?
-    var speedMps: Double?
-    var duration: Double?
-    var pan: Double?
-    var gain: Double?
+public struct Event: Codable, Sendable, Equatable {
+    public var kind: Contact
+    public var time: Double
+    public var materialA: String?
+    public var materialB: String?
+    public var massKg: Double?
+    public var dropM: Double?
+    public var speedMps: Double?
+    public var duration: Double?
+    public var pan: Double?
+    public var gain: Double?
     /// Optional host label. Rules with a tag condition match it exactly.
-    var tag: String?
-    var stickSlip: Bool?
+    public var tag: String?
+    public var stickSlip: Bool?
 }
 
 struct Bench: Codable {
@@ -66,6 +66,14 @@ struct Bench: Codable {
         Event(kind: .detent, time: 0.97),
         Event(kind: .fracture, time: 1.13, materialA: "ceramic", materialB: "stone")
     ])
+
+    mutating func includeMaterials(from settings: Workbench) {
+        var library = materials ?? [:]
+        for material in settings.materials where library[material.id] == nil {
+            library[material.id] = Material(stiffness: material.stiffness, loss: material.loss, grainMM: material.grainMM)
+        }
+        materials = library
+    }
 
     func validate() throws {
         guard schemaVersion == 1, (1...4096).contains(events.count) else {
@@ -186,11 +194,7 @@ struct Bake {
         } else {
             source = try project.input.map(Bench.read) ?? Bench.demo
         }
-        var library = source.materials ?? [:]
-        for material in settings.materials where library[material.id] == nil {
-            library[material.id] = Material(stiffness: material.stiffness, loss: material.loss, grainMM: material.grainMM)
-        }
-        source.materials = library
+        source.includeMaterials(from: settings)
         if isolatedState == nil { try source.validate() }
         let ordered = try source.events.enumerated().map { index, event in
             do { return try Recipe(event, source, project) }
@@ -280,6 +284,9 @@ public enum Engine {
       --yield clips adds a finite fracture and click clip for each material whose press breaks.
       render <project.hapticrules> [--events <file.json>] --out <stereo.s8>
       timing <project.hapticrules> [--events <file.json>] [--block-frames <1…4096>] [--json]
+      events export <project.hapticrules> --out <new.json>
+      events import <project.hapticrules> <events.json> --out <new.hapticrules>
+      events stagger <project.hapticrules> --event <zero-based index> --out <new.hapticrules>
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--step-um <value> | --depths-um <ten comma-separated values>]
            [--full-force-n <force>] [--yield-n <force or 0 to disable>] [--on-yield break|hold]

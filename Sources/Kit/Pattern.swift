@@ -203,6 +203,7 @@ extension Engine {
         }
         if arguments.first == "states" { return try stateCommand(arguments) }
         if arguments.first == "timing" { return try timingCommand(arguments) }
+        if arguments.first == "events" { return try ContactSequence.command(arguments) }
         if ["press","press-sweep"].contains(arguments.first ?? ""), arguments.count >= 2, arguments.count.isMultiple(of: 2) {
             var project = try Project.read(Data(contentsOf: url(1)))
             let bench = project.bench

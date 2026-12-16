@@ -1,0 +1,276 @@
+import Foundation
+import Testing
+@testable import StudioKit
+
+private let sequenceFixture = Data(#"""
+{
+  "schemaVersion": 1,
+  "game": { "scene": "quarry", "seed": 392018 },
+  "materials": { "sample": { "stiffness": 0.5, "loss": 0.5, "grainMM": 2, "layer": "custom" } },
+  "busGains": { "slide": 0.75 },
+  "events": [
+    { "kind": "slide", "time": 0.5, "duration": 0.4, "materialB": "sample", "tag": "gravel",
+      "stickSlip": true, "host": { "point": [9, 2, -3] } },
+    { "kind": "detent", "time": 0, "duration": 0.01, "pan": -0.6 }
+  ]
+}
+"""#.utf8)
+
+@Test func sequenceEditsPreserveHostFieldsAndSourceIdentity() throws {
+    var project = Project()
+    project.bench.singleEvent = true
+    project.bench.eventTag = "old single"
+    project.input = sequenceFixture
+    project.inputName = "Road.json"
+    var sequence = try ContactSequence(project)
+    let first = sequence.items[0].id, second = sequence.items[1].id
+    #expect(!sequence.hasChanges)
+    #expect(sequence.materialIDs.contains("sample") && sequence.materialIDs.contains("steel"))
+    let initial = try sequence.review()
+    #expect(initial.project.input == sequenceFixture)
+    #expect(initial.project.inputName == "Road.json")
+    #expect(!initial.project.bench.singleEvent && project.bench.singleEvent)
+    #expect(initial.project.bench.eventTag == "old single")
+    #expect(initial.spans[first]?.startFrame == 1_500)
+    #expect(initial.spans[first]?.frames == 1_200)
+    #expect(initial.spans[second]?.frames == 30)
+    #expect(initial.spans[second]?.startFrame == 0)
+
+    let copyID = sequence.duplicate(first)
+    let duplicate = try #require(copyID)
+    #expect(duplicate != first)
+    var edit = sequence.items[1].event
+    edit.kind = .impact
+    edit.tag = nil
+    edit.gain = 0.9
+    edit.pan = 0.7
+    sequence.update(duplicate, event: edit)
+    sequence.moveStart(duplicate, toFrame: 0, length: 1_200)
+    sequence.reorder(duplicate, offset: -1)
+    sequence.reorder(duplicate, offset: -1)
+    #expect(sequence.hasChanges)
+    #expect(sequence.items.map(\.id) == [duplicate, first, second])
+    let reviewed = try sequence.review()
+    let bytes = try #require(reviewed.project.input)
+    let root = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+    let rows = try #require(root["events"] as? [[String: Any]])
+    #expect((root["game"] as? [String: Any])?["scene"] as? String == "quarry")
+    #expect((root["busGains"] as? [String: Double])?["slide"] == 0.75)
+    let materials = try #require(root["materials"] as? [String: [String: Any]])
+    #expect(materials["sample"]?["layer"] as? String == "custom")
+    for index in [0, 1] {
+        #expect((rows[index]["host"] as? [String: [Int]])?["point"] == [9, 2, -3])
+    }
+    #expect(rows[0]["kind"] as? String == "impact")
+    #expect(rows[0]["stickSlip"] == nil && rows[0]["tag"] == nil)
+    #expect(rows[1]["stickSlip"] as? Bool == true)
+    #expect(rows[1]["tag"] as? String == "gravel")
+    let bake = try Bake(reviewed.project)
+    #expect(bake.recipes.map(\.kind) == [.impact, .detent, .slide])
+    #expect(reviewed.spans[duplicate]?.frames == 1_200)
+    #expect(reviewed.spans[second]?.frames == 30)
+    sequence.reorder(duplicate, offset: 1)
+    sequence.reorder(duplicate, offset: 1)
+    let reordered = try sequence.review()
+    #expect(try Bake(reordered.project).recipes.map(\.kind) == [.detent, .impact, .slide])
+    #expect(sequence.remove(duplicate) == second)
+    #expect(!sequence.hasChanges)
+    #expect(try sequence.review().project.input == sequenceFixture)
+    #expect(sequence.remove(first) == second)
+    #expect(sequence.remove(second) == nil)
+    #expect(sequence.items.count == 1)
+}
+
+@Test func sequenceInsertionAndDraggingRespectFrameAndDurationLimits() throws {
+    var project = Project()
+    project["damping"] = 0.25
+    var sequence = try ContactSequence(project)
+    #expect(sequence.items.count == 6)
+    #expect(try Bake(sequence.review().project).samples == Bake(project).samples)
+    for kind in Contact.allCases {
+        let added = sequence.add(kind, at: Int.max)
+        let new = try #require(added)
+        let review = try sequence.review()
+        let span = try #require(review.spans[new])
+        #expect((179_999...180_000).contains(span.endFrame))
+        sequence.moveStart(new, toFrame: Int.min, length: span.frames, duration: span.duration)
+        #expect(try sequence.review().spans[new]?.startFrame == 0)
+        sequence.moveStart(new, toFrame: 1_501, length: span.frames, duration: span.duration)
+        #expect(try sequence.review().spans[new]?.startFrame == 1_501)
+        sequence.moveStart(new, toFrame: Int.max, length: span.frames, duration: span.duration)
+        #expect(try sequence.review().spans[new]?.startFrame == span.startFrame)
+        sequence.remove(new)
+    }
+    let row = sequence.items[0]
+    var edited = row.event
+    edited.duration = 0.0051
+    sequence.update(row.id, event: edited)
+    sequence.moveStart(row.id, toFrame: 180_000, length: 15)
+    #expect(try sequence.review().spans[row.id]?.startFrame == 179_984)
+    sequence.moveStart(row.id, toFrame: 0, length: Int.min)
+    #expect(try sequence.review().spans[row.id]?.startFrame == 179_984)
+}
+
+@Test func sequenceMaximumBurstUsesRuntimeQueueAndStateRelease() throws {
+    var project = Project()
+    project.bench.states = StateMix()
+    let event = Event(kind: .detent, time: 3.995, duration: 0.5, gain: 0)
+    project.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: Array(repeating: event, count: 4_096)))
+    var sequence = try ContactSequence(project)
+    #expect(sequence.add(.slide, at: 0) == nil)
+    #expect(sequence.duplicate(sequence.items[0].id) == nil)
+    let review = try sequence.review()
+    #expect(review.spans.count == 4_096)
+    #expect(review.queuePeak == 32)
+    #expect(review.drains == 128)
+    #expect(review.voiceSteals == 4_080)
+    #expect(review.frames == 13_485)
+    #expect(try Bake(review.project).samples.dropFirst(24_000).allSatisfy { $0 == 0 })
+    let selected = sequence.items[3_999].id
+    #expect(review.simultaneous(with: selected) == 4_096)
+    let changed = sequence.stagger(selected, using: review)
+    #expect(changed)
+    let updated = try sequence.review()
+    #expect(updated.simultaneous(with: selected) == 1)
+    #expect(updated.queuePeak == 4 && updated.drains == 0)
+    #expect(updated.voiceSteals > 0)
+    #expect(Set(updated.spans.values.map(\.startFrame)).count == 4_096)
+    #expect(try Bake(updated.project).samples.dropFirst(24_000).allSatisfy { $0 == 0 })
+}
+
+@Test func staggerUsesRoundedFrameTiesAndSkipsOccupiedStartsAtomically() throws {
+    var project = Project()
+    project.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: [
+        Event(kind: .impact, time: 0.1001),
+        Event(kind: .slide, time: 0.1),
+        Event(kind: .detent, time: 301.0 / 3_000),
+        Event(kind: .roll, time: 0.0999)
+    ]))
+    var sequence = try ContactSequence(project)
+    let before = try sequence.review()
+    let selected = sequence.items[3].id
+    #expect(before.simultaneous(with: selected) == 3)
+    let changed = sequence.stagger(selected, using: before)
+    #expect(changed)
+    let after = try sequence.review()
+    #expect(sequence.items.compactMap { after.spans[$0.id]?.startFrame } == [300, 302, 301, 303])
+    #expect(sequence.items[0].event.time == 0.1001)
+    let stale = sequence.stagger(selected, using: before)
+    #expect(!stale)
+    let alone = sequence.stagger(selected, using: after)
+    #expect(!alone)
+
+    project.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: [
+        Event(kind: .impact, time: 59, duration: 0.01),
+        Event(kind: .slide, time: 59, duration: 0.1),
+        Event(kind: .roll, time: 59, duration: 1)
+    ]))
+    var full = try ContactSequence(project)
+    let last = try full.review()
+    let didMove = full.stagger(full.items[1].id, using: last)
+    #expect(!didMove)
+    #expect(!full.hasChanges)
+    #expect(try full.review().project.input == project.input)
+}
+
+@Test func applyingManyContactEditsSurvivesReopenAsOneUndoStep() throws {
+    var project = Project()
+    project.input = sequenceFixture
+    project.inputName = "Road.json"
+    project.bench.singleEvent = true
+    let before = try project.encoded()
+    var history = try HistoryTimeline(data: before, tool: Studio.cli)
+    history.enable()
+    var draft = try ContactSequence(project)
+    for kind in Contact.allCases {
+        draft.add(kind, at: 333)
+    }
+    draft.reorder(draft.items[0].id, offset: 1)
+    draft.remove(draft.items[0].id)
+    let after = try draft.review().project.encoded()
+    try history.record(after, op: "Edit Contact Sequence")
+    var saved = try HistoryTimeline(data: history.encoded(), tool: Studio.cli)
+    #expect(saved.steps.count == 1)
+    #expect(saved.current == after)
+    try saved.undo()
+    #expect(saved.current == before)
+    #expect(try Project.read(saved.current) == project)
+    try saved.redo()
+    #expect(saved.current == after)
+    #expect(try ContactSequence(Project.read(saved.current)).items.count == 6)
+}
+
+@Test func invalidContactEditsBlockReviewUntilCorrected() throws {
+    var sequence = try ContactSequence(Project())
+    let row = sequence.items[0]
+    for edited in [Event(kind: .roll, time: 0, duration: 0.0049),
+                   Event(kind: .roll, time: 0, duration: 60.1),
+                   Event(kind: .impact, time: -1),
+                   Event(kind: .slide, time: 0, materialB: "absent"),
+                   Event(kind: .slide, time: 0, pan: -1.1),
+                   Event(kind: .fracture, time: 0, gain: 2.1),
+                   Event(kind: .detent, time: 0, tag: " bad tag ")] {
+        sequence.update(row.id, event: edited)
+        #expect(throws: StudioError.self) { try sequence.review() }
+    }
+    sequence.update(row.id, event: row.event)
+    #expect(!sequence.hasChanges)
+    #expect(try sequence.review().spans.count == 6)
+}
+
+@Test func eventCommandsRoundTripWithoutOverwritingInputs() throws {
+    let files = FileManager.default
+    let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try files.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? files.removeItem(at: root) }
+    let base = root.appendingPathComponent("Base.hapticrules"), output = root.appendingPathComponent("Edited.hapticrules")
+    let input = root.appendingPathComponent("Draft.json"), copy = root.appendingPathComponent("Saved.json")
+    let invalid = root.appendingPathComponent("Invalid.json"), rejected = root.appendingPathComponent("Rejected.hapticrules")
+    var original = Project()
+    original.bench.singleEvent = true
+    original.bench.states = StateMix()
+    let bytes = try original.encoded()
+    try bytes.write(to: base)
+    try sequenceFixture.write(to: input)
+    try Data(#"{"schemaVersion":1,"events":[{"kind":"impact","time":0,"gain":-1}]}"#.utf8).write(to: invalid)
+    let importArgs = ["events", "import", base.path, input.path, "--out", output.path]
+    let exportArgs = ["events", "export", output.path, "--out", copy.path]
+    #expect(try Engine.run(importArgs).contains("Imported 2 contacts"))
+    #expect(try Engine.run(exportArgs) == "Exported 2 contacts.")
+    let result = try Project.read(Data(contentsOf: output))
+    #expect(result.input == sequenceFixture && result.inputName == "Draft.json")
+    #expect(!result.bench.singleEvent)
+    #expect(result.bench.states == original.bench.states)
+    #expect(try Data(contentsOf: copy) == sequenceFixture)
+    let current = try TimingReview(project: result, blockFrames: 128)
+    original.bench.singleEvent = false
+    original.input = sequenceFixture
+    #expect(try TimingReview(project: original, blockFrames: 128).driveSHA256 == current.driveSHA256)
+    for bad in [importArgs, exportArgs, ["events", "import", base.path, input.path, "--out", base.path],
+                ["events", "export", output.path, "--out", input.path],
+                ["events", "import", base.path, invalid.path, "--out", rejected.path],
+                ["events", "export", output.path, "--out", rejected.path],
+                ["events", "import"], ["events", "export", output.path, copy.path]] {
+        #expect(throws: (any Error).self) { try Engine.run(bad) }
+    }
+    #expect(!files.fileExists(atPath: rejected.path))
+    #expect(try Data(contentsOf: input) == sequenceFixture)
+    #expect(try Data(contentsOf: base) == bytes)
+    let burst = root.appendingPathComponent("Burst.hapticrules")
+    var group = original
+    group.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: [
+        Event(kind: .impact, time: 0.1), Event(kind: .detent, time: 0.1)
+    ]))
+    try group.encoded().write(to: burst)
+    let staggered = root.appendingPathComponent("Separated.hapticrules")
+    let spread = ["events", "stagger", burst.path, "--event", "1", "--out", staggered.path]
+    #expect(try Engine.run(spread).contains("Staggered 2 contacts."))
+    let spaced = try ContactSequence(Project.read(Data(contentsOf: staggered)))
+    #expect(spaced.items.map { Int(($0.event.time * 3_000).rounded()) } == [300, 301])
+    for index in ["-1", "2", "no"] {
+        #expect(throws: StudioError.self) {
+            try Engine.run(["events","stagger",burst.path,"--event",index,"--out",rejected.path])
+        }
+    }
+    #expect(!files.fileExists(atPath: rejected.path))
+}

@@ -6,6 +6,44 @@ The standard editor works offline and includes an explicit [R2 resistance test](
 
 Press Space for elapsed-time preview. Scrubbing pauses the cursor. The **Bake** menu can write an editable pattern, a sampled library folder, dial feedback or raw signed drive directly from the active document. The standard Play control always runs the visual preview, including in controller-enabled builds.
 
+## Edit a contact sequence
+
+In **Bench**, choose **Edit Contacts** (⌥⌘E). The sheet starts with the embedded event file, or six sample contacts if the project has no file. When Single contact is active, applying a sequence switches to Events and retains the previous single-contact settings.
+
+1. Use **Add Contact** to insert an impact, slide, roll, fracture or detent after the selected contact ends. **Duplicate** starts a copy at the same time. Move a row up or down to change the order of contacts that start on the same frame.
+2. Drag a bar horizontally to change its start on the 3,000 Hz actuator grid. Select the row in the list and enter the start in seconds for a keyboard alternative. The start frame reflects the value the runtime uses. A contact must last at least 5 ms and finish within 60 seconds.
+3. Choose the two materials and adjust mass, gain, pan, drop height or speed. Blank numeric fields inherit their defaults. A tag can match a rule. Slides can also enable stick-slip. The inspector shows the result of the current edit after an offline render. Resolve any field error before applying or exporting.
+4. Check peak queue depth, extra drains and voice steals. **Export Events** writes a new JSON file without changing the open project. **Apply Sequence** makes a single history entry, and **Cancel** discards the draft. Use **Bake → Review Event Timing** for the callback model and release checks.
+
+To test the same workflow without a device, start with an example and an empty directory.
+
+```sh
+cli=.build/release/haptic-composer
+work="$(mktemp -d)"
+"$cli" events import Examples/Sample.hapticrules Examples/ContactBench.json --out "$work/Contacts.hapticrules"
+"$cli" events export "$work/Contacts.hapticrules" --out "$work/Events.json"
+cmp Examples/ContactBench.json "$work/Events.json"
+"$cli" timing "$work/Contacts.hapticrules" --block-frames 128
+```
+
+The event commands validate the whole sequence with the project rules and require a new output path. Import and stagger create clean projects with Events active, omitting saved undo history. Export reads the embedded sequence even while Single contact is active. An unchanged input retains its original bytes. Edits preserve material definitions, bus gains and extra JSON fields on the event file and its rows. A duplicate inherits the original row’s extra fields. Formatting can change on edited files. The supported range is 1 to 4,096 contacts.
+
+### Separate simultaneous starts
+
+The badge on the selected bar counts contacts in that lane starting on the same 3,000 Hz frame. **Same start frame** includes every lane. Select an indexed row in the list, then choose **Stagger Contacts** to change the timing of this group. The first contact stays put. Each remaining contact takes the next free start frame in list order, skipping other groups and retaining its duration. A contact that would extend past 60 seconds cancels the whole edit.
+
+The CLI uses the same zero-based list index. Try the 32 silent detents that coincide with three state releases.
+
+```sh
+cli=.build/release/haptic-composer
+work="$(mktemp -d)"
+"$cli" events import Examples/States.hapticrules Examples/ReleaseBurst.json --out "$work/Burst.hapticrules"
+"$cli" events stagger "$work/Burst.hapticrules" --event 0 --out "$work/Spread.hapticrules"
+"$cli" timing "$work/Spread.hapticrules" --block-frames 32
+```
+
+On this example the last detent moves 31 frames, about 10.3 ms. The exact queue peak drops from 32 to 4 and the extra drain disappears. The contacts still overlap long enough to steal 16 voices. Check both counters and the new timing before applying the edit.
+
 ## Material resistance
 
 The [material press preview](Press.md) adds an optional ten-zone contact curve, yield simulation and a portable C event state machine. The original dial remains the default.

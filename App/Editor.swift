@@ -36,6 +36,7 @@ struct Editor: View {
     @State private var comparingTravel = false
     @State private var reviewingTest = false
     @State private var reviewingTiming = false
+    @State private var editingContacts = false
     @State private var busy = false
     private var space: ComposerSpace { ComposerSpace(rawValue: index) ?? .bench }
     private var project: Binding<Project> {
@@ -77,6 +78,12 @@ struct Editor: View {
                     Button("Import Events…", systemImage: "square.and.arrow.down") { chooseInput(presets: false) }
                         .keyboardShortcut("i", modifiers: [.command,.shift])
                 }
+                if space == .bench {
+                    Button("Edit Contacts…", systemImage: "list.bullet.rectangle") {
+                        playing = false
+                        editingContacts = true
+                    }.keyboardShortcut("e", modifiers: [.option, .command])
+                }
                 Menu("Bake", systemImage: "square.and.arrow.up") {
                     Button("Bake Library…") { playing = false; batch = true }
                         .keyboardShortcut("e", modifiers: .command)
@@ -107,6 +114,18 @@ struct Editor: View {
         }
         .sheet(isPresented: $reviewingTest) { TriggerReviewSheet(project:document.project) }
         .sheet(isPresented: $reviewingTiming) { TimingReviewSheet(project: document.project) }
+        .sheet(isPresented: $editingContacts) {
+            ContactSequenceSheet(source: document.project) { original, next in
+                guard document.project == original else {
+                    throw StudioError(String(localized: "The project changed. Reopen the contact sequence."))
+                }
+                document.change(next, undo: undo, name: String(localized: "Edit Contact Sequence"))
+                guard document.project == next else {
+                    throw StudioError(document.historyIssue ?? String(localized: "Could not update project history."))
+                }
+                time = 0
+            }
+        }
         .sheet(isPresented: $calibration) {
             CalibrationSheet(project: document.project) { original, next in
                 guard document.project == original else {

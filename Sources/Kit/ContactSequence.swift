@@ -1,0 +1,238 @@
+import Foundation
+import HapticRuntime
+
+/// An editable copy of the complete event input. A row keeps its source
+/// index across moves and duplicates so host-specific metadata stays with it.
+public struct ContactSequence: Sendable {
+    public struct Item: Identifiable, Sendable, Equatable {
+        public let id: UUID
+        public let event: Event
+        fileprivate let sourceIndex: Int?
+    }
+
+    public struct Review: Sendable {
+        public struct Span: Sendable {
+            public let startFrame, frames: Int
+            public let duration: Double
+            public var endFrame: Int { startFrame + frames }
+        }
+
+        public let project: Project
+        public let frames, queuePeak, drains, voiceSteals: Int
+        public let spans: [UUID: Span]
+        fileprivate let sourceItems: [Item]
+        fileprivate let starts: [Int: Int]
+
+        public func simultaneous(with id: UUID) -> Int {
+            guard let frame = spans[id]?.startFrame else { return 0 }
+            return starts[frame] ?? 0
+        }
+
+        public func export(to destination: URL) throws {
+            guard let data = project.input else { throw StudioError("There is no event sequence to export.") }
+            try ContactSequence.publish(data, to: destination, extension: "json")
+        }
+    }
+
+    public static let rate = Int(HC_RATE)
+    public static let limit = 4096
+    private let project: Project
+    private let source: Data
+    private let original: [Event]
+    private let latestStart: [Contact: Int]
+    public private(set) var items: [Item]
+    public let materialIDs: [String]
+
+    public init(_ project: Project) throws {
+        let data = try project.input ?? JSONEncoder().encode(Bench.demo)
+        var bench = try Bench.read(data)
+        try bench.validate()
+        bench.includeMaterials(from: project.bench)
+        // Auto durations depend on the selected material library, damping
+        // and rules. Keep an inserted contact within the same 60 s limit.
+        latestStart = try Dictionary(uniqueKeysWithValues: Contact.allCases.map { kind in
+            let recipe = try Recipe(Event(kind: kind, time: 0), bench, project)
+            return (kind, Self.rate * 60 - Int((recipe.duration * Double(Self.rate)).rounded(.up)))
+        })
+        self.project = project
+        source = data
+        original = bench.events
+        items = bench.events.enumerated().map { Item(id: UUID(), event: $0.element, sourceIndex: $0.offset) }
+        materialIDs = Set(project.bench.materials.map(\.id) + Array(Material.stock.keys) +
+                          Array((bench.materials ?? [:]).keys)).sorted()
+    }
+
+    public var hasChanges: Bool {
+        items.count != original.count || items.enumerated().contains { i, row in
+            row.sourceIndex != i || row.event != original[i]
+        }
+    }
+
+    public mutating func update(_ id: UUID, event: Event) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        var updated = event
+        if updated.kind != .slide { updated.stickSlip = nil }
+        if updated == items[i].event { return }
+        items[i] = Item(id: id, event: updated, sourceIndex: items[i].sourceIndex)
+    }
+
+    /// A pointer gesture snaps to whole actuator frames. Text edits keep
+    /// their input precision until the standard bake rounds to a frame.
+    public mutating func moveStart(_ id: UUID, toFrame frame: Int, length: Int, duration: Double? = nil) {
+        guard (15...Self.rate * 60).contains(length),
+              var event = items.first(where: { $0.id == id })?.event else { return }
+        let actual = event.duration ?? duration
+        var required = length
+        if let actual, (0.005...60).contains(actual) {
+            required = max(length, Int((actual * Double(Self.rate)).rounded(.up)))
+        }
+        let limit = Self.rate * 60 - required
+        let clipped = min(max(0, frame), limit)
+        event.time = Double(clipped) / Double(Self.rate)
+        update(id, event: event)
+    }
+
+    @discardableResult public mutating func add(_ kind: Contact, at frame: Int) -> UUID? {
+        guard items.count < Self.limit else { return nil }
+        let time = Double(min(max(0, frame), latestStart[kind] ?? 0)) / Double(Self.rate)
+        let row = Item(id: UUID(), event: Event(kind: kind, time: time), sourceIndex: nil)
+        items.append(row)
+        return row.id
+    }
+
+    @discardableResult public mutating func duplicate(_ id: UUID) -> UUID? {
+        guard items.count < Self.limit, let i = items.firstIndex(where: { $0.id == id }) else { return nil }
+        let row = Item(id: UUID(), event: items[i].event, sourceIndex: items[i].sourceIndex)
+        items.insert(row, at: i + 1)
+        return row.id
+    }
+
+    @discardableResult public mutating func remove(_ id: UUID) -> UUID? {
+        guard items.count > 1, let i = items.firstIndex(where: { $0.id == id }) else { return nil }
+        items.remove(at: i)
+        return items[min(i, items.count - 1)].id
+    }
+
+    public mutating func reorder(_ id: UUID, offset: Int) {
+        guard offset == -1 || offset == 1, let i = items.firstIndex(where: { $0.id == id }),
+              items.indices.contains(i + offset) else { return }
+        items.swapAt(i, i + offset)
+    }
+
+    /// Keep the first row at its original time. Put the rest on successive
+    /// free start frames, never shifting another group or shortening a tail.
+    /// The whole operation is refused if the review is stale or time runs out.
+    @discardableResult public mutating func stagger(_ id: UUID, using review: Review) -> Bool {
+        guard items == review.sourceItems, review.simultaneous(with: id) > 1,
+              let frame = review.spans[id]?.startFrame else { return false }
+        var result = items
+        var cursor = frame
+        for (i, row) in items.enumerated() {
+            guard let span = review.spans[row.id], span.startFrame == frame else { continue }
+            if cursor != frame {
+                while review.starts[cursor] != nil { cursor += 1 }
+                var event = row.event
+                event.time = Double(cursor) / Double(Self.rate)
+                guard event.time + span.duration <= 60 else { return false }
+                result[i] = Item(id: row.id, event: event, sourceIndex: row.sourceIndex)
+            }
+            cursor += 1
+        }
+        items = result
+        return true
+    }
+
+    private func eventData() throws -> Data {
+        guard hasChanges else { return source }
+        guard var root = try JSONSerialization.jsonObject(with: source) as? [String: Any],
+              let rows = root["events"] as? [[String: Any]], rows.count == original.count else {
+            throw StudioError("Could not read the original event fields.")
+        }
+        let encoder = JSONEncoder()
+        func fields(_ event: Event) throws -> [String: Any] {
+            guard let values = try JSONSerialization.jsonObject(with: encoder.encode(event)) as? [String: Any] else {
+                throw StudioError("Could not encode the event.")
+            }
+            return values
+        }
+        var result = [[String: Any]]()
+        result.reserveCapacity(items.count)
+        for item in items {
+            try Task.checkCancellation()
+            guard let i = item.sourceIndex else { result.append(try fields(item.event)); continue }
+            var row = rows[i]
+            if item.event != original[i] {
+                // Remove only old typed keys. Extra root, material and event
+                // fields stay in the document, even when a row is duplicated.
+                for key in try fields(original[i]).keys { row.removeValue(forKey: key) }
+                row.merge(try fields(item.event)) { _, edited in edited }
+            }
+            result.append(row)
+        }
+        root["events"] = result
+        return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+    }
+
+    public func review() throws -> Review {
+        var next = project
+        if next.bench.singleEvent { next.bench.singleEvent = false }
+        next.input = try eventData()
+        next.inputName = project.inputName ?? "Contacts.json"
+        try Task.checkCancellation()
+        let bake = try Bake(next)
+        let ordered = items.sorted { ($0.event.time * Double(Self.rate)).rounded() < ($1.event.time * Double(Self.rate)).rounded() }
+        var spans = [UUID: Review.Span]()
+        var starts = [Int: Int]()
+        for (row, recipe) in zip(ordered, bake.recipes) {
+            let frames = Int((Float(recipe.duration) * Float(Self.rate)).rounded())
+            spans[row.id] = .init(startFrame: recipe.start, frames: frames, duration: recipe.duration)
+            starts[recipe.start, default: 0] += 1
+        }
+        return Review(project: next, frames: bake.frames, queuePeak: bake.queuePeak,
+                      drains: bake.queueFlushes, voiceSteals: bake.stolen, spans: spans,
+                      sourceItems: items, starts: starts)
+    }
+
+    private static func publish(_ data: Data, to url: URL, extension ext: String) throws {
+        guard url.isFileURL, url.pathExtension.lowercased() == ext else {
+            throw StudioError("Choose a new .\(ext) file.")
+        }
+        try data.write(to: url, options: .withoutOverwriting)
+    }
+
+    static func command(_ arguments: [String]) throws -> String {
+        guard arguments.count > 1 else { throw StudioError(Engine.help) }
+        func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
+        switch arguments[1] {
+        case "export" where arguments.count == 5 && arguments[3] == "--out":
+            let sequence = try Self(Project.read(Data(contentsOf: url(2))))
+            try sequence.review().export(to: url(4))
+            return sequence.items.count == 1 ? "Exported 1 contact." : "Exported \(sequence.items.count) contacts."
+        case "import" where arguments.count == 6 && arguments[4] == "--out":
+            var project = try Project.read(Data(contentsOf: url(2)))
+            project.input = try Data(contentsOf: url(3))
+            project.inputName = url(3).lastPathComponent
+            let sequence = try Self(project)
+            let result = try sequence.review()
+            try publish(result.project.encoded(), to: url(5), extension: Studio.projectExtension)
+            let unit = sequence.items.count == 1 ? "contact" : "contacts"
+            return "Imported \(sequence.items.count) \(unit), \(result.frames) stereo frames."
+        case "stagger" where arguments.count == 7 && arguments[3] == "--event" && arguments[5] == "--out":
+            var sequence = try Self(Project.read(Data(contentsOf: url(2))))
+            guard let index = Int(arguments[4]), sequence.items.indices.contains(index) else {
+                throw StudioError("Choose a zero-based event index within the sequence.")
+            }
+            let prior = try sequence.review()
+            let id = sequence.items[index].id
+            let count = prior.simultaneous(with: id)
+            guard count > 1 else { throw StudioError("Only one contact starts on this frame.") }
+            guard sequence.stagger(id, using: prior) else {
+                throw StudioError("The staggered contacts would extend beyond 60 seconds.")
+            }
+            let next = try sequence.review()
+            try publish(next.project.encoded(), to: url(6), extension: Studio.projectExtension)
+            return "Staggered \(count) contacts. Peak queue \(prior.queuePeak) → \(next.queuePeak), voice steals \(prior.voiceSteals) → \(next.voiceSteals)."
+        default: throw StudioError(Engine.help)
+        }
+    }
+}

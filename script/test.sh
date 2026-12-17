@@ -8,11 +8,27 @@ swift build -j 3
 cli="$(swift build --show-bin-path)/haptic-composer"
 example="$PWD/Examples/Sample.hapticrules"
 work="$(mktemp -d "$PWD/build/check.XXXXXXXX")"
-trap 'rm -f "$work/timing-host" "$work/burst.s8"' EXIT
+trap 'rm -f "$work/timing-host" "$work/burst.s8" "$work/planned.s8"' EXIT
 "$cli" render Examples/States.hapticrules --events Examples/ReleaseBurst.json --out "$work/burst.s8"
 "$cli" timing Examples/States.hapticrules --events Examples/ReleaseBurst.json --json > "$work/timing.json"
 cc -std=c99 -O2 -Wall -Wextra -Werror -IRuntime Examples/replay_timing.c Runtime/hc.c -lm -o "$work/timing-host"
-"$work/timing-host" "$work/burst.s8"
+"$cli" events import Examples/States.hapticrules Examples/ReleaseBurst.json --out "$work/Sequence.hapticrules"
+if "$cli" events plan "$work/Sequence.hapticrules" --max-delay-ms 499 --out "$work/Blocked.hapticrules" 2> "$work/limit.txt"; then
+    echo 'Wrote a plan that exceeds the allowed delay.' >&2
+    exit 1
+fi
+test ! -e "$work/Blocked.hapticrules"
+grep -q '1500 frames' "$work/limit.txt"
+"$cli" events plan "$work/Sequence.hapticrules" --max-delay-ms 500 --json --out "$work/Planned.hapticrules" > "$work/plan.json"
+"$cli" render "$work/Planned.hapticrules" --out "$work/planned.s8"
+"$work/timing-host" "$work/burst.s8" "$work/planned.s8"
+"$cli" events import "$example" Examples/TileBreak.json --out "$work/Tile.hapticrules"
+"$cli" events plan "$work/Tile.hapticrules" --max-delay-ms 8 --out "$work/Shifted.hapticrules" --json > "$work/tile.json"
+test "$(plutil -extract requiredDelayFrames raw "$work/tile.json")" == 24
+test "$(plutil -extract before.voiceSteals raw "$work/tile.json")" == 4
+test "$(plutil -extract after.voiceSteals raw "$work/tile.json")" == 0
+"$cli" events export "$work/Tile.hapticrules" --out "$work/OriginalTile.json"
+cmp Examples/TileBreak.json "$work/OriginalTile.json"
 "$cli" demo --out "$work/Sample.hapticrules"
 cmp "$example" "$work/Sample.hapticrules"
 "$cli" inspect "$example"
@@ -22,9 +38,10 @@ cmp "$example" "$work/Sample.hapticrules"
 test -s "$work/Baked.tactilepattern" || test -d "$work/Baked.tactilepattern"
 ./script/build_and_run.sh --build
 app="$PWD/build/Build/Products/Debug/Haptic Composer.app"
+"$app/Contents/MacOS/haptic-composer" events plan "$work/Tile.hapticrules" --max-delay-ms 8 --json > "$work/embedded-tile.json"
+cmp "$work/tile.json" "$work/embedded-tile.json"
 "$app/Contents/MacOS/haptic-composer" timing Examples/States.hapticrules --events Examples/ReleaseBurst.json --json > "$work/embedded-timing.json"
 cmp "$work/timing.json" "$work/embedded-timing.json"
-"$cli" events import Examples/States.hapticrules Examples/ReleaseBurst.json --out "$work/Sequence.hapticrules"
 "$app/Contents/MacOS/haptic-composer" events export "$work/Sequence.hapticrules" --out "$work/Extracted.json"
 cmp Examples/ReleaseBurst.json "$work/Extracted.json"
 "$app/Contents/MacOS/haptic-composer" timing "$work/Sequence.hapticrules" --json > "$work/sequence-timing.json"

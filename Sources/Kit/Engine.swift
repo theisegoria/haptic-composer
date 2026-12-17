@@ -287,6 +287,7 @@ public enum Engine {
       events export <project.hapticrules> --out <new.json>
       events import <project.hapticrules> <events.json> --out <new.hapticrules>
       events stagger <project.hapticrules> --event <zero-based index> --out <new.hapticrules>
+      events plan <project.hapticrules> --max-delay-ms <0…60000> [--block-frames <1…4096>] [--json] [--out <new.hapticrules>]
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--step-um <value> | --depths-um <ten comma-separated values>]
            [--full-force-n <force>] [--yield-n <force or 0 to disable>] [--on-yield break|hold]

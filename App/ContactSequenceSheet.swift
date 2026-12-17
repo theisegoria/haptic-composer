@@ -51,6 +51,7 @@ private struct SequenceEditor: View {
     @State private var issue: String?
     @State private var destination: URL?
     @State private var saved = false
+    @State private var planning = false
 
     init(sequence: ContactSequence, singleContact: Bool, apply: @escaping (Project) throws -> Void) {
         self.singleContact = singleContact
@@ -110,6 +111,8 @@ private struct SequenceEditor: View {
             HStack {
                 Button("Export Events…", systemImage: "square.and.arrow.down") { export() }
                     .disabled(!valid)
+                Button("Plan Starts…", systemImage: "clock.badge.checkmark") { planning = true }
+                    .disabled(!valid)
                 if saved { Label("Events exported.", systemImage: "checkmark") }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -123,6 +126,12 @@ private struct SequenceEditor: View {
         }
         .padding(22).frame(width: 860)
         .disabled(destination != nil)
+        .sheet(isPresented: $planning) {
+            ContactScheduleSheet(sequence: sequence) { proposal in
+                sequence = proposal
+                changed()
+            }
+        }
         .task(id: revision) {
             let version = revision
             issue = nil

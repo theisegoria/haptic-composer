@@ -7,6 +7,7 @@ Examples/Right-trigger.json
 Examples/Sample.hapticrules
 Examples/States.hapticrules
 Examples/StickSlip.json
+Examples/TileBreak.json
 Examples/Travel.hapticreview/manifest.json
 Examples/Travel.hapticreview/travel.json
 Examples/Tuned.hapticrules

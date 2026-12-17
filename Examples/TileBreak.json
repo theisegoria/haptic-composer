@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "busGains": { "impact": 0.8, "fracture": 0.65, "roll": 0.4, "slide": 0.4 },
+  "events": [
+    { "kind": "impact", "time": 0.1, "tag": "tile", "materialA": "ceramic", "materialB": "stone", "massKg": 0.62, "dropM": 0.8, "duration": 0.092, "pan": 0.04 },
+    { "kind": "fracture", "time": 0.102, "tag": "crack", "materialA": "ceramic", "materialB": "stone", "duration": 0.083, "pan": 0.06 },
+
+    { "kind": "impact", "time": 0.11, "materialA": "ceramic", "materialB": "stone", "massKg": 0.032, "duration": 0.03, "pan": -0.4 },
+    { "kind": "impact", "time": 0.111, "materialA": "ceramic", "materialB": "stone", "massKg": 0.026, "duration": 0.03, "pan": 0.51 },
+    { "kind": "impact", "time": 0.112, "materialA": "ceramic", "materialB": "stone", "massKg": 0.029, "duration": 0.03, "pan": 0.15 },
+    { "kind": "impact", "time": 0.113, "materialA": "ceramic", "materialB": "stone", "massKg": 0.045, "duration": 0.03, "pan": -0.7 },
+    { "kind": "impact", "time": 0.114, "materialA": "ceramic", "materialB": "stone", "massKg": 0.061, "duration": 0.064, "pan": 0.18 },
+    { "kind": "impact", "time": 0.115, "materialA": "ceramic", "materialB": "stone", "massKg": 0.032, "duration": 0.05, "pan": -0.28 },
+    { "kind": "impact", "time": 0.116, "materialA": "ceramic", "materialB": "stone", "massKg": 0.044, "duration": 0.052, "pan": 0.39 },
+    { "kind": "impact", "time": 0.117, "materialA": "ceramic", "materialB": "stone", "massKg": 0.038, "duration": 0.05, "pan": -0.43 },
+    { "kind": "impact", "time": 0.118, "materialA": "ceramic", "materialB": "stone", "massKg": 0.059, "duration": 0.07, "pan": 0.75 },
+    { "kind": "impact", "time": 0.119, "materialA": "ceramic", "materialB": "stone", "massKg": 0.029, "duration": 0.049, "pan": -0.61 },
+    { "kind": "impact", "time": 0.12, "materialA": "ceramic", "materialB": "stone", "massKg": 0.021, "duration": 0.048, "pan": 0.24 },
+    { "kind": "impact", "time": 0.121, "materialA": "ceramic", "materialB": "stone", "massKg": 0.049, "duration": 0.059, "pan": -0.54 },
+    { "kind": "impact", "time": 0.122, "materialA": "ceramic", "materialB": "stone", "massKg": 0.036, "duration": 0.046, "pan": 0.31 },
+    { "kind": "impact", "time": 0.123, "materialA": "ceramic", "materialB": "stone", "massKg": 0.052, "duration": 0.06, "pan": 0.7 },
+
+    { "kind": "slide", "time": 0.132, "tag": "shard", "materialA": "ceramic", "materialB": "stone", "stickSlip": true, "speedMps": 0.48, "duration": 0.26, "pan": -0.72 },
+    { "kind": "roll", "time": 0.133, "tag": "shard", "materialA": "ceramic", "materialB": "stone", "speedMps": 0.31, "duration": 0.37, "pan": 0.56 },
+    { "kind": "slide", "time": 0.135, "tag": "shard", "materialA": "ceramic", "materialB": "stone", "speedMps": 0.33, "duration": 0.24, "pan": 0.85 },
+    { "kind": "roll", "time": 0.137, "tag": "shard", "materialA": "ceramic", "materialB": "stone", "speedMps": 0.23, "duration": 0.18, "pan": -0.6 }
+  ]
+}

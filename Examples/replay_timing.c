@@ -1,5 +1,6 @@
 /* Portable C99 host. All tests are offline. Optionally pass the raw stereo
-   actuator drive from States.hapticrules with ReleaseBurst.json. */
+   actuator drive from States.hapticrules with ReleaseBurst.json, followed
+   by the copy rendered with a 500 ms contact delay budget. */
 #include "hc.h"
 #include <stdio.h>
 #include <string.h>
@@ -67,7 +68,7 @@ static int direct(void) {
     return 1;
 }
 
-static int compare(unsigned block, unsigned count, unsigned length) {
+static int compare(unsigned block, unsigned count, unsigned length, int planned) {
     hc_director d;
     hc_timeline line;
     hc_init(&d,789);
@@ -81,10 +82,15 @@ static int compare(unsigned block, unsigned count, unsigned length) {
         CHECK(hc_timeline_render(&line,&d,drive+2*line.cursor,scope+2*line.cursor,n));
     }
     CHECK(line.next == count && line.cursor == length && d.clockTicks == 16 * length);
-    CHECK(!d.queued && !d.stateDrops && !d.contactDrops && d.queuePeak == HC_QUEUE_CAPACITY);
+    CHECK(!d.queued && !d.stateDrops && !d.contactDrops);
+    CHECK(d.queuePeak == (planned ? HC_VOICES + HC_STATES : HC_QUEUE_CAPACITY));
     for (unsigned i = 0; i < HC_STATES; ++i) CHECK(!d.states[i].active);
     CHECK(!memcmp(reference,drive,length*2));
-    if (length == frames) {
+    if (planned) {
+        CHECK(!line.flushes && !d.stolen);
+        CHECK(!memcmp(trace,scope,(4*HC_RATE-HC_RELEASE_FRAMES+HC_RATE/2)*2*sizeof(float)));
+        for (unsigned i = 8*HC_RATE; i < length*2; ++i) CHECK(drive[i] == 0);
+    } else if (length == frames) {
         CHECK(!memcmp(trace,scope,length*2*sizeof(float)));
         CHECK(line.flushes == 65 && d.stolen == 3072);
     } else CHECK(line.flushes == 1 && d.stolen == 16);
@@ -125,14 +131,14 @@ static int rejected_requests(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc > 2) return 2;
+    if (argc > 3) return 2;
     contacts(4096,burst);
     if (!rejected_requests() || !direct()) return 1;
     const unsigned sizes[] = {1,31,32,127,480,4096};
     for (unsigned i = 0; i < sizeof sizes/sizeof sizes[0]; ++i)
-        if (!compare(sizes[i],4102,frames)) return 1;
+        if (!compare(sizes[i],4102,frames,0)) return 1;
     puts("60 s, 4,102 updates, 65 extra drains and 3,072 voice steals. All drive and scope samples matched at six block sizes.");
-    if (argc == 2) {
+    if (argc >= 2) {
         enum { length = 13485 };
         FILE *f = fopen(argv[1],"rb");
         if (!f) { perror(argv[1]); return 1; }
@@ -140,8 +146,36 @@ int main(int argc, char **argv) {
         fclose(f);
         if (!ok) { fputs("Expected 26,970 signed actuator bytes.\n",stderr); return 1; }
         contacts(32,4*HC_RATE-HC_RELEASE_FRAMES);
-        if (!compare(127,38,length)) return 1;
+        if (!compare(127,38,length,0)) return 1;
+        memcpy(trace,scope,length*2*sizeof(float));
         puts("Matched all 13,485 stereo frames of ReleaseBurst.");
+    }
+    if (argc == 3) {
+        /* Independent schedule. Sixteen contacts occupy every slot until
+           the first 0.5 s lifetime expires. Releases stay after the first
+           group on the original frame. */
+        enum { release = 4*HC_RATE-HC_RELEASE_FRAMES, later = release + HC_RATE/2,
+               length = later + HC_RATE/2, second = 2*HC_STATES+HC_VOICES };
+        FILE *f = fopen(argv[2],"rb");
+        if (!f) { perror(argv[2]); return 1; }
+        int ok = fread(reference,1,length*2,f) == length*2 && fgetc(f) == EOF && !ferror(f);
+        fclose(f);
+        if (!ok || memcmp(reference,drive,2*release)) {
+            fputs("Expected 29,970 planned bytes with all values before the release unchanged.\n",stderr);
+            return 1;
+        }
+        unsigned differences = 0;
+        for (unsigned i = 2*release; i < 8*HC_RATE; ++i)
+            if (reference[i] != drive[i]) ++differences;
+        printf("The fixed release contains %u changed quantized values.\n",differences);
+        states(events+HC_STATES+HC_VOICES,release);
+        for (unsigned i = 0; i < HC_VOICES; ++i) {
+            events[second+i] = events[HC_STATES+i];
+            events[second+i].frame = later;
+        }
+        for (unsigned i = 0; i < sizeof sizes/sizeof sizes[0]; ++i)
+            if (!compare(sizes[i],38,length,1)) return 1;
+        puts("Matched all 14,985 planned stereo frames at six block sizes. No drops, extra drains or voice steals.");
     }
     return 0;
 }

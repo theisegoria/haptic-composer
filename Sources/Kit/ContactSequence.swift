@@ -20,6 +20,7 @@ public struct ContactSequence: Sendable {
         public let project: Project
         public let frames, queuePeak, drains, voiceSteals: Int
         public let spans: [UUID: Span]
+        let fixedStateFrames: [Int]
         fileprivate let sourceItems: [Item]
         fileprivate let starts: [Int: Int]
 
@@ -119,6 +120,19 @@ public struct ContactSequence: Sendable {
         items.swapAt(i, i + offset)
     }
 
+    /// Retain every row and its host fields. Only explicitly shifted
+    /// contacts acquire a new frame-aligned timestamp.
+    func movingStarts(_ moves: [ContactSchedule.Move]) -> Self {
+        var result = self
+        for move in moves {
+            let row = items[move.index]
+            var event = row.event
+            event.time = Double(move.startFrame) / Double(Self.rate)
+            result.items[move.index] = Item(id: row.id, event: event, sourceIndex: row.sourceIndex)
+        }
+        return result
+    }
+
     /// Keep the first row at its original time. Put the rest on successive
     /// free start frames, never shifting another group or shortening a tail.
     /// The whole operation is refused if the review is stale or time runs out.
@@ -174,6 +188,10 @@ public struct ContactSequence: Sendable {
     }
 
     public func review() throws -> Review {
+        try checkedDraft().review
+    }
+
+    func checkedDraft() throws -> (review: Review, bake: Bake) {
         var next = project
         if next.bench.singleEvent { next.bench.singleEvent = false }
         next.input = try eventData()
@@ -188,9 +206,11 @@ public struct ContactSequence: Sendable {
             spans[row.id] = .init(startFrame: recipe.start, frames: frames, duration: recipe.duration)
             starts[recipe.start, default: 0] += 1
         }
-        return Review(project: next, frames: bake.frames, queuePeak: bake.queuePeak,
-                      drains: bake.queueFlushes, voiceSteals: bake.stolen, spans: spans,
-                      sourceItems: items, starts: starts)
+        let review = Review(project: next, frames: bake.frames, queuePeak: bake.queuePeak,
+                            drains: bake.queueFlushes, voiceSteals: bake.stolen, spans: spans,
+                            fixedStateFrames: bake.events.compactMap { $0.event.type == HC_EVENT_STATE ? Int($0.frame) : nil },
+                            sourceItems: items, starts: starts)
+        return (review, bake)
     }
 
     private static func publish(_ data: Data, to url: URL, extension ext: String) throws {
@@ -204,6 +224,8 @@ public struct ContactSequence: Sendable {
         guard arguments.count > 1 else { throw StudioError(Engine.help) }
         func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
         switch arguments[1] {
+        case "plan":
+            return try ContactSchedule.command(arguments)
         case "export" where arguments.count == 5 && arguments[3] == "--out":
             let sequence = try Self(Project.read(Data(contentsOf: url(2))))
             try sequence.review().export(to: url(4))

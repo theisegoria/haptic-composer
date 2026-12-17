@@ -48,6 +48,8 @@ Open [States.hapticrules](Examples/States.hapticrules) and scrub the bench to in
 
 Import [ContactBench.json](Examples/ContactBench.json) in Bench, then choose **Edit Contacts** (⌥⌘E). Drag a roll or slide to line it up with an impact. Change its materials, speed, pan or gain and check the frame count, queue depth and voice steals before applying the sequence as a single undoable edit. [The sequence guide](docs/Engine.md#edit-a-contact-sequence) covers tags, staggering simultaneous events and the offline JSON round trip.
 
+If contacts overlap long enough to steal a voice, choose **Plan Starts**. Set the maximum acceptable delay and the callback size. Compare original and proposed onsets, see which contacts cross fixed state releases, then decide whether to use the draft. Try [a breaking tile](docs/Engine.md#tile-break-with-active-contacts) to prevent four interruptions with up to 8 ms of delay, or [a simultaneous burst](docs/Engine.md#simultaneous-contacts-and-state-releases) to see why a 500 ms allowance succeeds where 499 ms fails.
+
 ## Find timing problems
 
 Open [States.hapticrules](Examples/States.hapticrules), import [ReleaseBurst.json](Examples/ReleaseBurst.json) in Bench and choose **Bake → Review Event Timing**. Change the callback size and select a bar to inspect a burst. Compare the modeled losses from queueing a whole block at once with the actual sample-by-sample result. **Copy Timing Report** gives you the same JSON as the [offline CLI and C99 check](docs/Engine.md#review-event-timing). No controller is needed.

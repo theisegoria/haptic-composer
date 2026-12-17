@@ -44,6 +44,70 @@ work="$(mktemp -d)"
 
 On this example the last detent moves 31 frames, about 10.3 ms. The exact queue peak drops from 32 to 4 and the extra drain disappears. The contacts still overlap long enough to steal 16 voices. Check both counters and the new timing before applying the edit.
 
+### Plan starts with a delay limit
+
+Open **Edit Contacts → Plan Starts** to see whether a sequence can keep every contact active for its full duration. Choose a maximum delay in whole milliseconds and the host callback size in frames. At 3,000 Hz, 1 ms permits three frames of delay. The preview compares onsets on this frame grid. **Set Required Limit** changes only the preview. **Use Plan** updates the draft. Choose **Apply Sequence** in the editor to make one undoable project edit.
+
+The planner reserves callback space for fixed state changes and finds the earliest usable start for each contact in playback order. Every voice stays occupied for the exact frame count used by the C runtime, including muted contacts. A contact can move later to wait for a free voice, avoid a full callback or preserve the order of source rows that would otherwise tie. Existing same-frame order and the JSON list order remain intact. The proposal retains contact types, gains, panning, durations, tags and material fields. The mixed signal, ducking and total render length can change.
+
+Startup state changes stay before contacts on frame zero. Fixed state releases stay after contacts on their release frame. When a contact would move from before a release to after it, the plan identifies the source index and the crossed frame. The exact timeline and the preloaded callback model share a 32-entry queue. The timeline also has 16 contact voices. The planner checks the proposed timeline against single-frame rendering, refuses any remaining voice steals, extra drains or preloaded queue rejections and reports early updates separately. A host that preloads an entire callback can still fire contacts early. Use the exact timeline for frame-accurate delivery.
+
+#### Tile break with active contacts
+
+Import [TileBreak.json](../Examples/TileBreak.json) into the sample project. A ceramic tile cracks against stone and fourteen fragments hit the floor. Each of the twenty contacts starts on a different frame. The queue peaks at just one command, yet the four slides and rolls arrive while all sixteen voices are busy.
+
+```sh
+cli=.build/release/haptic-composer
+work="$(mktemp -d)"
+"$cli" events import Examples/Sample.hapticrules Examples/TileBreak.json --out "$work/Tile.hapticrules"
+"$cli" events plan "$work/Tile.hapticrules" --max-delay-ms 7
+"$cli" events plan "$work/Tile.hapticrules" --max-delay-ms 8 --out "$work/Shifted.hapticrules" --json
+"$cli" timing "$work/Shifted.hapticrules" --block-frames 32
+```
+
+The 7 ms limit blocks the plan. At 8 ms the final four contacts move from frames 396, 399, 405 and 411 to 420, 423, 426 and 429. The delays are 8, 8, 7 and 6 ms. The first sixteen contacts keep their starts. Voice steals fall from four to zero. Compare the scope and drive values before accepting the new mix. The first difference occurs at frame 396.
+
+#### Simultaneous contacts and state releases
+
+Try the original burst before staggering it. The first plan is a read-only report. The second writes a new project only if the budget and the 60-second limit both hold.
+
+```sh
+cli=.build/release/haptic-composer
+work="$(mktemp -d)"
+"$cli" events import Examples/States.hapticrules Examples/ReleaseBurst.json --out "$work/Burst.hapticrules"
+"$cli" events plan "$work/Burst.hapticrules" --max-delay-ms 499 --json
+"$cli" events plan "$work/Burst.hapticrules" --max-delay-ms 500 --block-frames 32 --out "$work/Planned.hapticrules"
+"$cli" events export "$work/Planned.hapticrules" --out "$work/Planned.json"
+"$cli" timing "$work/Planned.hapticrules" --block-frames 32
+```
+
+At 499 ms the read-only report returns `delayLimit` with the first blocked row at index 16. At 500 ms the first 16 detents start on frame 11,985 and the other 16 move to frame 13,485. All three releases stay on frame 11,985. The shifted contacts pass those releases. The table compares the same callback size before and after accepting that delay.
+
+| Offline check | Original | Proposed |
+| --- | ---: | ---: |
+| Longest shift | 0 | 1,500 frames · 500 ms |
+| Total frames | 13,485 | 14,985 |
+| Peak queue depth | 32 | 19 |
+| Extra drains | 1 | 0 |
+| Voice steals | 16 | 0 |
+| Rejected preloaded updates | 3 | 0 |
+| Early preloaded updates | 32 | 35 |
+
+The comparison aligns both renders by frame and treats shorter tails as silence. **Scope frames changed** counts frames where either channel differs before quantization. **Drive values changed** counts individual signed actuator values. **Largest step** is the maximum absolute difference in those values. The example’s floating-point scope matched throughout. Moving a contact changes when the runtime consumes random numbers for the contact seed. Dither during the fixed release changed six signed values by one step each on the development Mac. The planned output stayed silent from frame 12,000 onward.
+
+If you already used **Stagger Contacts**, the second group now needs a shift of 1,484 frames, about 494.667 ms. A 495 ms budget covers it. The first 16 starts stay fixed. The next 16 move from frames 12,001–12,016 to 13,485–13,500, clearing the remaining 16 voice steals without crossing any additional releases.
+
+The read-only report also distinguishes `ready`, `unchanged` and `timelineLimit`. Supplying `--out` for a blocked plan fails without writing. Existing destinations are protected. An unchanged copy preserves the source bytes. In a history-enabled project, the revised copy records **Plan Contact Starts** as a single undoable edit within the project’s history budget. If the bench is in single-contact mode, switch to Events or import a sequence first. This is an offline timing check. Hardware response and end-to-end controller latency require separate testing.
+
+The [C99 host](../Examples/replay_timing.c) independently schedules the first and second groups around the fixed releases. To compare the two signed actuator drives at six callback sizes, continue in the same shell.
+
+```sh
+"$cli" render "$work/Burst.hapticrules" --out "$work/Burst.s8"
+"$cli" render "$work/Planned.hapticrules" --out "$work/Planned.s8"
+cc -std=c99 -O2 -IRuntime Examples/replay_timing.c Runtime/hc.c -lm -o "$work/check-timing"
+"$work/check-timing" "$work/Burst.s8" "$work/Planned.s8"
+```
+
 ## Material resistance
 
 The [material press preview](Press.md) adds an optional ten-zone contact curve, yield simulation and a portable C event state machine. The original dial remains the default.

@@ -278,7 +278,7 @@ public enum DeviceReview {
             let machine = try StudioBench.Machine(id:setup(manifest.device.model,controller),model:manifest.device.model,
                 chip:controller,memory:0,os:"iOS "+manifest.device.systemVersion,configuration:configuration)
             let row = StudioBench.Record(runID:manifest.captureId,format:"studio.bench",schemaVersion:1,tool:Studio.cli,
-                toolVersion:"0.1.0",gitCommit:"unknown",dirty:true,date:date,machine:machine,gate:gate,
+                toolVersion:Studio.version,gitCommit:"unknown",dirty:true,date:date,machine:machine,gate:gate,
                 metric:"haptic.review.\(kind).\(field)[\(scope)]",value:value,unit:unit,better:better,
                 item:"haptic-preview",threshold:nil,seed:0,hash:hash.isEmpty ? nil : hash)
             try row.validate()

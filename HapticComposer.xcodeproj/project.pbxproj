@@ -68,6 +68,7 @@
 		BCF3296E1321C7C816D196C5 /* ContactTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = D85742D55DEB580099A3A578 /* ContactTimeline.swift */; };
 		C0BE7FEC338EFC3DC7157A77 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49C7D75842EF6B115D230C9 /* main.swift */; };
 		C16C5F3D1D544880BCEEE55B /* CalibrationCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9DFE28A27B9D9E0DA9607F /* CalibrationCommand.swift */; };
+		C1F07B02720E3A24A5E99367 /* VersionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 651951D7C226F52034B2EB19 /* VersionTests.swift */; };
 		C480315C5F34EA4F34A822EE /* CalibrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A4E62DB2077AA411B438882 /* CalibrationTests.swift */; };
 		C8B31E761DBC198CDC57F83D /* ThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C7F5A22C4815353E1EAB74 /* ThemeTests.swift */; };
 		CADAD491622687D951722728 /* Workbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ECE92F6B730177F011117A9 /* Workbench.swift */; };
@@ -199,6 +200,7 @@
 		5ECE92F6B730177F011117A9 /* Workbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workbench.swift; sourceTree = "<group>"; };
 		6241EBC7A5591D618A5A454F /* replay_slide.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = replay_slide.c; sourceTree = "<group>"; };
 		63FDF88F35552E05D9137166 /* ContactBench.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ContactBench.json; sourceTree = "<group>"; };
+		651951D7C226F52034B2EB19 /* VersionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionTests.swift; sourceTree = "<group>"; };
 		6AF272C32F5737CBBF502F56 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		6B0B4CA49609009FDB02F646 /* Haptic Composer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Haptic Composer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		6D0191E64100702C5E1A13A8 /* DeviceReviewImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceReviewImport.swift; sourceTree = "<group>"; };
@@ -456,6 +458,7 @@
 				A10D6BEB8C6D22E698B01789 /* TimingTests.swift */,
 				EB40A3C43AF8AB486E4028E0 /* TriggerReviewTests.swift */,
 				9B59427C4F453F70318AA37A /* TriggerTrialTests.swift */,
+				651951D7C226F52034B2EB19 /* VersionTests.swift */,
 			);
 			path = KitTests;
 			sourceTree = "<group>";
@@ -802,6 +805,7 @@
 				25B1D55391CBE95443907530 /* TimingTests.swift in Sources */,
 				69AFB45478FB94423F68E63E /* TriggerReviewTests.swift in Sources */,
 				E116CD35EEC33310392AD67E /* TriggerTrialTests.swift in Sources */,
+				C1F07B02720E3A24A5E99367 /* VersionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

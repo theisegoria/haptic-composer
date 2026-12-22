@@ -6,6 +6,8 @@ mkdir -p build
 swift test -j 3
 swift build -j 3
 cli="$(swift build --show-bin-path)/haptic-composer"
+version="$(awk -F '"' '/public static let version = /{print $2}' Sources/Kit/Studio.swift)"
+test "$("$cli" --version)" = "haptic-composer $version"
 example="$PWD/Examples/Sample.hapticrules"
 work="$(mktemp -d "$PWD/build/check.XXXXXXXX")"
 trap 'rm -f "$work/timing-host" "$work/burst.s8" "$work/planned.s8"' EXIT

@@ -72,25 +72,27 @@ extension Engine {
         return data
     }
 
+    /// Use the same format encoders for CLI destinations and the editor's explicit menu choices.
     public static func export(_ project: Project, to url: URL) throws {
-        guard project.bench.states == nil else {
-            throw StudioError("Continuous states require a sampled library or a signed 8-bit drive export.")
-        }
-        let result = try Bake(project)
-        try pattern(result, name: project.name).write(to: url, options: .atomic)
+        try export(project, as: url.pathExtension.lowercased(), to: url)
     }
 
     public static func export(_ project: Project, as format: String, to url: URL) throws {
         guard url.pathExtension.lowercased() == format else { throw StudioError("Choose a .\(format) filename.") }
         switch format {
-        case "tactilepattern": try export(project, to: url)
+        case "tactilepattern":
+            guard project.bench.states == nil else {
+                throw StudioError("Continuous states require a sampled library or a signed 8-bit drive export.")
+            }
+            let result = try Bake(project)
+            try pattern(result, name: project.name).write(to: url, options: .atomic)
         case "tactiletrigger": try trigger(project).write(to: url, options: .atomic)
         case "s8":
             let bake = try Bake(project)
             try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: url, options: .atomic)
         case "tactilelibrary":
             try library(current: project, rules: nil, events: nil, output: url)
-        default: throw StudioError("Unknown output format.")
+        default: throw StudioError("Choose a .tactilepattern, .tactiletrigger, .s8 or .tactilelibrary destination.")
         }
     }
 
@@ -200,8 +202,42 @@ extension Engine {
         try fm.moveItem(at: staging, to: output)
     }
 
+    /// Resolve links and compare file identities too. A second name on a case-insensitive
+    /// volume or a hard link can refer to the input despite having a different path.
+    private static func checkDestination(_ output: URL, inputs: [URL]) throws {
+        let target = output.resolvingSymlinksInPath()
+        guard FileManager.default.fileExists(atPath: target.path) else { return }
+        let identity = try target.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+        for input in inputs {
+            let source = input.resolvingSymlinksInPath()
+            let sourceID = try source.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+            if source == target || (sourceID != nil && identity?.isEqual(sourceID) == true) {
+                throw StudioError("Choose a destination separate from the rules and event files.")
+            }
+        }
+    }
+
     public static func run(_ arguments: [String]) throws -> String {
         func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
+        if arguments.count == 3, arguments[0] == "demo", arguments[1] == "--out" {
+            let output = url(2)
+            guard output.pathExtension.lowercased() == Studio.projectExtension else {
+                throw StudioError("Choose a new .\(Studio.projectExtension) file.")
+            }
+            try Project().encoded().write(to: output, options: .withoutOverwriting)
+            return arguments[2]
+        }
+        if arguments.count == 4, arguments[2] == "--out", ["export", "trigger"].contains(arguments[0]) {
+            let source = url(1), output = url(3)
+            try checkDestination(output, inputs: [source])
+            let project = try Project.read(Data(contentsOf: source))
+            if arguments[0] == "trigger" {
+                try export(project, as: "tactiletrigger", to: output)
+                return "Wrote \(arguments[3])."
+            }
+            try export(project, to: output)
+            return arguments[3]
+        }
         if arguments.first == "calibrate" { return try CalibrationSession.command(arguments) }
         if arguments.first == "bake", arguments.count >= 4, arguments[3] == "--profiles" {
             return try profileCommand(arguments)
@@ -270,9 +306,8 @@ extension Engine {
            arguments[arguments.count-2] == "--out" {
             let destination = url(arguments.count - 1)
             let inputs = arguments.count == 6 ? [url(1),url(3)] : [url(1)]
-            guard !inputs.contains(where: { $0.resolvingSymlinksInPath() == destination.resolvingSymlinksInPath() }) else {
-                throw StudioError("Choose a drive destination separate from the rules and event files.")
-            }
+            try checkDestination(destination, inputs: inputs)
+            guard destination.pathExtension.lowercased() == "s8" else { throw StudioError("Choose a .s8 filename.") }
             var p = try Project.read(Data(contentsOf: url(1)))
             if arguments.count == 6 {
                 guard arguments[2] == "--events" else { throw StudioError(help) }
@@ -287,11 +322,6 @@ extension Engine {
             }
             try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: destination, options: .atomic)
             return "\(bake.frames) stereo frames, \(bake.peakVoices) peak voices, \(bake.stolen) steals."
-        }
-        if arguments.count == 4, arguments[2] == "--out", arguments[0] == "trigger" {
-            let p = try Project.read(Data(contentsOf: url(1)))
-            try trigger(p).write(to: url(3), options: .atomic)
-            return "Wrote \(arguments[3])."
         }
         throw StudioError(help)
     }

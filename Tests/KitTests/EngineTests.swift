@@ -191,6 +191,79 @@ private func project(_ bench: Bench) throws -> Project {
     #expect(FileManager.default.fileExists(atPath: output.appendingPathComponent("index.json").path))
 }
 
+@Test func commandExportsUseTheEditorsEncodersIncludingContinuousStates() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let source = directory.appendingPathComponent("Author.hapticrules")
+    var author = try project(Bench(schemaVersion: 1, events: [Event(kind: .slide, time: 0.1, duration: 0.25)]))
+    author.name = "Bench 1"
+    try author.encoded().write(to: source)
+    for format in ["tactilepattern", "tactiletrigger", "s8", "tactilelibrary"] {
+        let editor = directory.appendingPathComponent("Editor." + format)
+        let output = directory.appendingPathComponent("CLI." + format.uppercased())
+        try Engine.export(author, as: format, to: editor)
+        _ = try Engine.run(["export", source.path, "--out", output.path])
+        if format == "tactilelibrary" {
+            let files = try FileManager.default.contentsOfDirectory(atPath: editor.path).sorted()
+            #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).sorted() == files)
+            for file in files {
+                #expect(try Data(contentsOf: output.appendingPathComponent(file)) == Data(contentsOf: editor.appendingPathComponent(file)))
+            }
+        } else {
+            #expect(try Data(contentsOf: output) == Data(contentsOf: editor))
+        }
+    }
+    author.bench.states = StateMix()
+    try author.encoded().write(to: source)
+    let drive = directory.appendingPathComponent("CLI.S8")
+    _ = try Engine.run(["export", source.path, "--out", drive.path])
+    #expect(try Data(contentsOf: drive) == Data(Bake(author).samples.map { UInt8(bitPattern: $0) }))
+    let pattern = directory.appendingPathComponent("CLI.TACTILEPATTERN")
+    let previous = try Data(contentsOf: pattern)
+    #expect(throws: StudioError.self) { try Engine.run(["export", source.path, "--out", pattern.path]) }
+    #expect(try Data(contentsOf: pattern) == previous)
+}
+
+@Test func commandExportsProtectProjectsAndInputAliases() throws {
+    let fm = FileManager.default
+    let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: directory) }
+    let source = directory.appendingPathComponent("Author.hapticrules")
+    let other = directory.appendingPathComponent("Other.hapticrules")
+    var author = Project()
+    author.name = "Keep these edits"
+    let original = try author.encoded()
+    try original.write(to: source)
+    _ = try Engine.run(["demo", "--out", other.path])
+    let demo = try Project().encoded()
+    #expect(try Data(contentsOf: other) == demo)
+    #expect(throws: (any Error).self) { try Engine.run(["demo", "--out", source.path]) }
+    for (command, ext) in [("export", "tactilepattern"), ("trigger", "tactiletrigger"), ("render", "s8")] {
+        let symbolic = directory.appendingPathComponent("Symlink." + ext)
+        let linked = directory.appendingPathComponent("Hardlink." + ext)
+        try fm.createSymbolicLink(at: symbolic, withDestinationURL: source)
+        try fm.linkItem(at: source, to: linked)
+        for output in [source, other, symbolic, linked] {
+            #expect(throws: StudioError.self) { try Engine.run([command, source.path, "--out", output.path]) }
+            #expect(try Data(contentsOf: source) == original)
+            #expect(try Data(contentsOf: other) == demo)
+            #expect(try Data(contentsOf: output) == (output == other ? demo : original))
+        }
+        #expect(try fm.destinationOfSymbolicLink(atPath: symbolic.path) == source.path)
+    }
+    let events = directory.appendingPathComponent("Input.json")
+    let alias = directory.appendingPathComponent("Events.s8")
+    let input = try JSONEncoder().encode(Bench.demo)
+    try input.write(to: events)
+    try fm.linkItem(at: events, to: alias)
+    #expect(throws: StudioError.self) {
+        try Engine.run(["render", source.path, "--events", events.path, "--out", alias.path])
+    }
+    #expect(try Data(contentsOf: alias) == input)
+}
+
 @Test func editorExportAndTiming() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)

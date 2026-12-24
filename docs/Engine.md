@@ -134,8 +134,14 @@ mkdir -p build
 "$cli" export build/Impact.hapticrules --out build/Impact.tactilepattern
 "$cli" render build/Impact.hapticrules --out build/Impact.s8
 "$cli" trigger build/Impact.hapticrules --out build/Dial.tactiletrigger
+"$cli" export Examples/States.hapticrules --out build/States.s8
+"$cli" export Examples/States.hapticrules --out build/States.tactilelibrary
 "$cli" bake --rules build/Impact.hapticrules --events Examples/ContactBench.json --library build/Contacts
 ```
+
+`export` uses the filename extension to select the same output as the Mac editor. Use `.tactilepattern` for editable contacts, `.tactiletrigger` for trigger feedback, `.s8` for the exact mixed drive, or `.tactilelibrary` for a sampled library of the current bench. For continuous states, use the drive or sampled library to preserve the mix.
+
+`demo` requires a new `.hapticrules` file. Use a separate output path for `export`, `render` and `trigger`. These commands can replace previous output files and reject aliases of their project and event inputs. `render` requires `.s8` and `trigger` requires `.tactiletrigger`.
 
 **Bake Library** treats the rule and event selections independently. With **Current bench**, the library contains the selected single contact or complete sequence, even if the document still holds an imported sequence. Selecting another rules document applies its recipes, matching material presets, mix and dial to the current events. The current mass, drop height and contact settings are retained. Explicitly selecting an events folder instead replaces the bench with those sequences.
 
@@ -145,7 +151,7 @@ The sheet locks the chosen rules, events and destination during a bake. Choose *
 
 | Command | Consumer | What it contains |
 | --- | --- | --- |
-| `export` | Tactile pattern editor | Standalone schema 1 pattern with timed effects per actuator. Impacts use clicks, detents use detents and sliding, rolling and fracture contacts use textures. Tactile chooses the final envelopes. |
+| `export` to `.tactilepattern` | Tactile pattern editor | Standalone schema 1 pattern with timed effects per actuator. Impacts use clicks, detents use detents and sliding, rolling and fracture contacts use textures. Tactile chooses the final envelopes. |
 | `render` | A game or a test harness | Exact bench output as raw interleaved signed 8-bit left/right drive at 3,000 frames/s. No header or padding. |
 | `bake` | Tactile library browser | An `index.json`, a ten-zone dial document and one pattern per input with its sampled actuator clip. Keep each relative `.wav` alongside its pattern. Tactile uses its audio event container to carry the two actuator channels. Each 8-bit value occupies the high byte of a little-endian 16-bit sample. |
 | `trigger` | Tactile trigger editor | A schema 1 `multiplePositionFeedback` effect named `dial`. The response peaks at positions 3 and 7. |

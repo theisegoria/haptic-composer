@@ -15,6 +15,8 @@ trap 'rm -f "$work/timing-host" "$work/burst.s8" "$work/planned.s8"' EXIT
 "$cli" timing Examples/States.hapticrules --events Examples/ReleaseBurst.json --json > "$work/timing.json"
 cc -std=c99 -O2 -Wall -Wextra -Werror -IRuntime Examples/replay_timing.c Runtime/hc.c -lm -o "$work/timing-host"
 "$cli" events import Examples/States.hapticrules Examples/ReleaseBurst.json --out "$work/Sequence.hapticrules"
+"$cli" export "$work/Sequence.hapticrules" --out "$work/Sequence.s8"
+cmp "$work/burst.s8" "$work/Sequence.s8"
 if "$cli" events plan "$work/Sequence.hapticrules" --max-delay-ms 499 --out "$work/Blocked.hapticrules" 2> "$work/limit.txt"; then
     echo 'Wrote a plan that exceeds the allowed delay.' >&2
     exit 1
@@ -32,6 +34,12 @@ test "$(plutil -extract after.voiceSteals raw "$work/tile.json")" == 0
 "$cli" events export "$work/Tile.hapticrules" --out "$work/OriginalTile.json"
 cmp Examples/TileBreak.json "$work/OriginalTile.json"
 "$cli" demo --out "$work/Sample.hapticrules"
+for command in export trigger render; do
+    if "$cli" "$command" "$work/Sample.hapticrules" --out "$work/Sample.hapticrules" 2> "$work/protect-$command.txt"; then
+        echo "$command accepted its project as the output." >&2
+        exit 1
+    fi
+done
 cmp "$example" "$work/Sample.hapticrules"
 "$cli" inspect "$example"
 ./script/test_history.sh "$cli"
@@ -46,6 +54,8 @@ cmp "$work/tile.json" "$work/embedded-tile.json"
 cmp "$work/timing.json" "$work/embedded-timing.json"
 "$app/Contents/MacOS/haptic-composer" events export "$work/Sequence.hapticrules" --out "$work/Extracted.json"
 cmp Examples/ReleaseBurst.json "$work/Extracted.json"
+"$app/Contents/MacOS/haptic-composer" export "$work/Sequence.hapticrules" --out "$work/Embedded.s8"
+cmp "$work/Sequence.s8" "$work/Embedded.s8"
 "$app/Contents/MacOS/haptic-composer" timing "$work/Sequence.hapticrules" --json > "$work/sequence-timing.json"
 cmp "$work/timing.json" "$work/sequence-timing.json"
 # Compare the independent SwiftPM and Xcode products before launching the app.

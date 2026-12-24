@@ -141,6 +141,8 @@ mkdir -p build
 
 The library destination must be new. The baker stages the complete folder before publishing it. Supply a directory of event JSON files to bake a batch. It reads visible JSON files at that level in filename order. The event files replace the project's embedded bench for that bake.
 
+The sheet locks the chosen rules, events and destination during a bake. Choose **Cancel** or press Escape to stop a batch. Cancellation before publication discards the staged files, so you can retry with the same destination.
+
 | Command | Consumer | What it contains |
 | --- | --- | --- |
 | `export` | Tactile pattern editor | Standalone schema 1 pattern with timed effects per actuator. Impacts use clicks, detents use detents and sliding, rolling and fracture contacts use textures. Tactile chooses the final envelopes. |

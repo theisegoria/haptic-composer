@@ -176,6 +176,7 @@ struct Bake {
     var frames: Int { samples.count / 2 }
 
     init(_ project: Project, isolatedState: StateVoice? = nil, blockFrames: Int = Int(HC_REPORT_FRAMES)) throws {
+        try Task.checkCancellation()
         guard (1...4096).contains(blockFrames) else { throw StudioError("Choose a block size from 1 to 4,096 frames.") }
         for c in Engine.controls where !c.range.contains(project[c.key]) {
             throw StudioError("Out of range: \(c.title)")
@@ -197,6 +198,7 @@ struct Bake {
         source.includeMaterials(from: settings)
         if isolatedState == nil { try source.validate() }
         let ordered = try source.events.enumerated().map { index, event in
+            if index.isMultiple(of: 128) { try Task.checkCancellation() }
             do { return try Recipe(event, source, project) }
             catch let error as StudioError { throw StudioError("events[\(index)]: \(error.message)") }
         }.sorted { $0.start < $1.start }
@@ -239,8 +241,15 @@ struct Bake {
             }
             try trace.withUnsafeMutableBufferPointer { scope in
                 try output.withUnsafeMutableBufferPointer { buffer in
+                    // Keep cancellation responsive even with long renders, without
+                    // checking every sample when a timing review uses tiny blocks.
+                    var nextCheck = 0
                     while Int(line.cursor) < count {
                         let frame = Int(line.cursor)
+                        if frame >= nextCheck {
+                            try Task.checkCancellation()
+                            nextCheck = frame + 1024
+                        }
                         let n = min(count - frame, blockFrames)
                         guard hc_timeline_render(&line, &director, buffer.baseAddress! + 2 * frame,
                                                  scope.baseAddress! + 2 * frame, UInt32(n)) == 1 else {
@@ -249,6 +258,7 @@ struct Bake {
                     }
                 }
             }
+            try Task.checkCancellation()
             guard line.next == line.count, director.stateDrops == 0, director.contactDrops == 0 else {
                 throw StudioError("The director did not deliver every event.")
             }

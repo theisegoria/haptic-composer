@@ -254,7 +254,9 @@ struct LibrarySheet: View {
     @State private var events: URL?
     @State private var output: URL?
     @State private var error: String?
-    @State private var working = false
+    @State private var job: Task<Void, Never>?
+    private var working: Bool { job != nil }
+
     var body: some View {
         VStack(alignment: .leading,spacing: 16) {
             Text("Bake a Tactile library").font(.title2.bold())
@@ -262,42 +264,53 @@ struct LibrarySheet: View {
             Button("Choose Rules…") {
                 let panel = NSOpenPanel()
                 if panel.runModal() == .OK { rules = panel.url }
-            }
+            }.disabled(working)
             LabeledContent("Events", value: events?.lastPathComponent ?? String(localized:"Current bench"))
             Button("Choose Events Folder…") {
                 let panel = NSOpenPanel()
                 panel.canChooseDirectories = true; panel.canChooseFiles = false
                 if panel.runModal() == .OK { events = panel.url }
-            }
+            }.disabled(working)
             LabeledContent("Library", value: output?.lastPathComponent ?? String(localized:"Choose a new folder"))
             Button("Choose Destination…") {
                 let panel = NSSavePanel()
                 panel.nameFieldStringValue = "Contacts.tactilelibrary"
                 if panel.runModal() == .OK { output = panel.url }
-            }
+            }.disabled(working)
             Text("haptic-composer bake --rules r.hapticrules --events dir/ --library out/")
                 .font(.system(.caption,design:.monospaced)).textSelection(.enabled)
             if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
             HStack {
+                if working { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
+                Button("Cancel") {
+                    if let job { job.cancel() } else { dismiss() }
+                }.keyboardShortcut(.cancelAction)
                 Button("Bake") { bake() }.keyboardShortcut(.defaultAction).disabled(output == nil || working)
             }
         }.padding(24).frame(width: 450)
+            .interactiveDismissDisabled(working)
+            .onDisappear { job?.cancel() }
     }
+
     private func bake() {
-        guard let output else { return }
-        working = true
-        let files = (rules,events,project)
-        Task {
-            defer { working = false }
+        guard let output, !working else { return }
+        error = nil
+        job = Task { [project, rules, events] in
+            defer { job = nil }
             do {
-                try await Task.detached {
-                    let recipes = try files.0.map { try Project.read(Data(contentsOf: $0)) }
-                    try Engine.library(current: files.2, rules: recipes, events: files.1, output: output)
-                }.value
-                finished(output); dismiss()
+                try await Self.write(project, rules: rules, events: events, output: output)
+                finished(output)
+                dismiss()
+            } catch is CancellationError {
+                dismiss()
             } catch { self.error = error.localizedDescription }
         }
+    }
+
+    @concurrent private static func write(_ project: Project, rules: URL?, events: URL?, output: URL) async throws {
+        try Task.checkCancellation()
+        let recipes = try rules.map { try Project.read(Data(contentsOf: $0)) }
+        try Engine.library(current: project, rules: recipes, events: events, output: output)
     }
 }

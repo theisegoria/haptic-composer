@@ -155,6 +155,42 @@ private func project(_ bench: Bench) throws -> Project {
     }
 }
 
+@Test func cancelledBenchRefreshStopsBeforeRendering() async throws {
+    let load = Task {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return try Engine.Session(Project())
+    }
+    do {
+        _ = try await load.value
+        Issue.record("A cancelled bench refresh still produced a session.")
+    } catch is CancellationError {}
+}
+
+@Test func cancellingAContactLibraryStopsReadingInputsAndRemovesStaging() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let output = root.appendingPathComponent("Contacts.tactilelibrary")
+    let job = Task {
+        var reads = [Int]()
+        do {
+            try Engine.writeLibrary(Project(), count: 4, output: output) { index in
+                reads.append(index)
+                // The first clip is already in staging when the second input arrives.
+                if index == 1 { withUnsafeCurrentTask { $0?.cancel() } }
+                return ("Contact \(index)", nil)
+            }
+            Issue.record("A cancelled batch published a library.")
+        } catch is CancellationError {}
+        return reads
+    }
+    let reads = try await job.value
+    #expect(reads == [0, 1])
+    #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    try Engine.library(current: Project(), rules: nil, events: nil, output: output)
+    #expect(FileManager.default.fileExists(atPath: output.appendingPathComponent("index.json").path))
+}
+
 @Test func editorExportAndTiming() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)

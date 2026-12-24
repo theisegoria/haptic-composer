@@ -126,6 +126,7 @@ extension Engine {
     }
 
     public static func library(_ project: Project, events: URL, output: URL) throws -> Int {
+        try Task.checkCancellation()
         let fm = FileManager.default
         var isDirectory: ObjCBool = false
         guard fm.fileExists(atPath: events.path, isDirectory: &isDirectory) else {
@@ -145,8 +146,8 @@ extension Engine {
         return files.count
     }
 
-    private static func writeLibrary(_ project: Project, count: Int, output: URL,
-                                     item: (Int) throws -> (String, Data?)) throws {
+    static func writeLibrary(_ project: Project, count: Int, output: URL,
+                             item: (Int) throws -> (String, Data?)) throws {
         try stageLibrary(name: project.name, output: output) { staging in
             try contactEntries(project, count: count, staging: staging, item: item)
         }
@@ -156,6 +157,7 @@ extension Engine {
                                        item: (Int) throws -> (String, Data?)) throws -> [[String: Any]] {
         var entries: [[String: Any]] = []
         for index in 0..<count {
+            try Task.checkCancellation()
             var p = project
             let (name, input) = try item(index)
             p.input = input
@@ -165,7 +167,9 @@ extension Engine {
             let id = String(format: "contact-%04d", index + 1)
             let clip = id + ".wav"
             let filename = id + ".tactilepattern"
-            try actuatorClip(bake).write(to: staging.appendingPathComponent(clip), options: .atomic)
+            let audio = actuatorClip(bake)
+            try Task.checkCancellation()
+            try audio.write(to: staging.appendingPathComponent(clip), options: .atomic)
             try pattern(bake, name: name, clip: clip).write(to: staging.appendingPathComponent(filename), options: .atomic)
             entries.append(["id": id, "kind": "pattern", "file": filename, "category": "contacts", "title": name,
                             "tags": Array(Set(bake.recipes.map { $0.kind.rawValue })).sorted(),
@@ -182,6 +186,7 @@ extension Engine {
     }
 
     static func stageLibrary(name: String, output: URL, write: (URL) throws -> [[String:Any]]) throws {
+        try Task.checkCancellation()
         let fm = FileManager.default
         guard !fm.fileExists(atPath: output.path) else { throw StudioError("Choose a new library folder.") }
         let staging = output.deletingLastPathComponent().appendingPathComponent(".hc-\(UUID().uuidString)")

@@ -185,7 +185,7 @@ struct Editor: View {
         case .bench:
             Button(LocalizedStringKey(playing ? "Pause" : "Play"), systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                 .accessibilityHint("Play the visual preview only.")
-                .disabled(session == nil || failure != nil)
+                .disabled(busy || session == nil || failure != nil)
         case .mechanisms:
             Button("Compile", systemImage: "square.and.arrow.up") { save("tactiletrigger") }
         }
@@ -196,6 +196,7 @@ struct Editor: View {
             if space == .bench {
                 Button(LocalizedStringKey(playing ? "Pause" : "Play"), systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                     .labelStyle(.iconOnly).keyboardShortcut(.space, modifiers: [])
+                    .disabled(busy || session == nil || failure != nil)
                 Slider(value: seek, in: 0...1) { Text("Playhead") }.labelsHidden().frame(minWidth: 65, maxWidth: 200)
                     .accessibilityValue(String(format: "%.1f ms", time * (session?.duration ?? 0) * 1000))
                 let duration = session?.duration ?? 0
@@ -211,7 +212,7 @@ struct Editor: View {
     }
 
     private func play() async {
-        guard let session else { playing = false; return }
+        guard !busy, let session, session.project == document.project else { playing = false; return }
         if time >= 1 { time = 0 }
         let clock = ContinuousClock(), start = time
         let began = clock.now
@@ -230,15 +231,20 @@ struct Editor: View {
         output = nil
         do {
             try await Task.sleep(for: .milliseconds(45))
-            let result = try await Task.detached(priority: .userInitiated) { try Engine.Session(p) }.value
+            let result = try await Self.prepare(p)
             try Task.checkCancellation()
             session = result
             failure = nil
         } catch {
             guard !Task.isCancelled else { return }
+            session = nil
             failure = error.localizedDescription
         }
         busy = false
+    }
+
+    @concurrent private static func prepare(_ project: Project) async throws -> Engine.Session {
+        try Engine.Session(project)
     }
 
     private func chooseInput(presets: Bool) {

@@ -166,6 +166,31 @@ private func project(_ bench: Bench) throws -> Project {
     } catch is CancellationError {}
 }
 
+@Test func cancelledDirectExportsLeaveExistingFilesAndNewDestinationsAlone() async throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    let prior = Data("previous authored output".utf8)
+    for ext in ["tactiletrigger", "tactilepattern", "s8", "tactilelibrary"] {
+        let destination = root.appendingPathComponent("Bench." + ext)
+        if ext != "tactilelibrary" { try prior.write(to: destination) }
+        let job = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try Engine.export(Project(), as: ext, to: destination)
+        }
+        do {
+            try await job.value
+            Issue.record("A cancelled .\(ext) export completed.")
+        } catch is CancellationError {}
+        if ext != "tactilelibrary" {
+            #expect(try Data(contentsOf: destination) == prior)
+        } else {
+            #expect(!fm.fileExists(atPath: destination.path))
+        }
+    }
+}
+
 @Test func cancellingAContactLibraryStopsReadingInputsAndRemovesStaging() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
@@ -189,6 +214,47 @@ private func project(_ bench: Bench) throws -> Project {
     #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
     try Engine.library(current: Project(), rules: nil, events: nil, output: output)
     #expect(FileManager.default.fileExists(atPath: output.appendingPathComponent("index.json").path))
+}
+
+@Test func directExportsReuseOnlyMatchingPreviews() throws {
+    let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    var source = try project(Bench.demo)
+    source.inputName = "Authored.json"
+    let original = try Engine.Session(source)
+    var edited = source
+    edited["gain"] = 0
+    var single = source
+    single.bench.singleEvent = true
+    single.bench.kind = "slide"
+    var continuous = source
+    continuous.bench.states = StateMix()
+    #expect(original.matchingBake(for: source) != nil)
+    #expect(original.matchingBake(for: edited) == nil)
+    #expect(original.matchingBake(for: single) == nil)
+    #expect(original.matchingBake(for: continuous) == nil)
+
+    for (index, current) in [source, edited, single, continuous].enumerated() {
+        let preview = try Engine.Session(current)
+        for format in ["tactilepattern", "tactiletrigger", "tactilelibrary", "s8"] {
+            func files(_ label: String, _ session: Engine.Session?) throws -> [String: Data] {
+                let url = root.appendingPathComponent("\(index)-\(label).\(format)")
+                try Engine.export(current, as: format, to: url, reusing: session)
+                if format != "tactilelibrary" { return [format: try Data(contentsOf: url)] }
+                let files = try fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+                return try Dictionary(uniqueKeysWithValues: files.map { ($0.lastPathComponent, try Data(contentsOf: $0)) })
+            }
+            if format == "tactilepattern", current.bench.states != nil {
+                #expect(throws: StudioError.self) { try files("unsupported", original) }
+                continue
+            }
+            let rendered = try files("fresh", nil)
+            #expect(try files("matched", preview) == rendered)
+            #expect(try files("prior", original) == rendered)
+            if index == 1 && format == "s8" { #expect(rendered[format]?.allSatisfy { $0 == 0 } == true) }
+        }
+    }
 }
 
 @Test func commandExportsUseTheEditorsEncodersIncludingContinuousStates() throws {

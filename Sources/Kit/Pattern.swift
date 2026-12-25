@@ -19,6 +19,7 @@ extension Engine {
         if let clip { return try clipPattern(frames: bake.frames, name: name, clip: clip, track: track) }
         var events: [[String: Any]] = []
         for (i, r) in bake.recipes.enumerated() {
+            if i.isMultiple(of: 128) { try Task.checkCancellation() }
             for (side, x) in [("left", -1.0), ("right", 1.0)] {
                 let gain = bake.gains[r.kind.rawValue] ?? 1
                 let intensity = min(1, gain * r.level * sqrt(0.5 * (1 + x * r.pan)))
@@ -77,23 +78,29 @@ extension Engine {
         try export(project, as: url.pathExtension.lowercased(), to: url)
     }
 
-    public static func export(_ project: Project, as format: String, to url: URL) throws {
+    public static func export(_ project: Project, as format: String, to url: URL, reusing session: Session? = nil) throws {
+        try Task.checkCancellation()
         guard url.pathExtension.lowercased() == format else { throw StudioError("Choose a .\(format) filename.") }
+        let data: Data
         switch format {
         case "tactilepattern":
             guard project.bench.states == nil else {
                 throw StudioError("Continuous states require a sampled library or a signed 8-bit drive export.")
             }
-            let result = try Bake(project)
-            try pattern(result, name: project.name).write(to: url, options: .atomic)
-        case "tactiletrigger": try trigger(project).write(to: url, options: .atomic)
+            let result = try session?.matchingBake(for: project) ?? Bake(project)
+            data = try pattern(result, name: project.name)
+        case "tactiletrigger": data = try trigger(project)
         case "s8":
-            let bake = try Bake(project)
-            try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: url, options: .atomic)
+            let bake = try session?.matchingBake(for: project) ?? Bake(project)
+            data = bake.samples.withUnsafeBytes { Data($0) }
         case "tactilelibrary":
-            try library(current: project, rules: nil, events: nil, output: url)
+            try currentLibrary(project, output: url, reusing: session)
+            return
         default: throw StudioError("Choose a .tactilepattern, .tactiletrigger, .s8 or .tactilelibrary destination.")
         }
+        // Encoding can finish after the user cancels, even on a warm preview.
+        try Task.checkCancellation()
+        try data.write(to: url, options: .atomic)
     }
 
     /// The sheet has independent rule and event selectors. A rules document carries
@@ -121,10 +128,15 @@ extension Engine {
             bench.states = recipe.states
             project.bench = bench
         }
+        try currentLibrary(project, output: output, reusing: nil)
+    }
+
+    private static func currentLibrary(_ project: Project, output: URL, reusing session: Session?) throws {
         let single = project.bench.singleEvent
         let source = single ? nil : project.inputName.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
-        let item = (source ?? project.name, single ? nil : project.input)
-        try writeLibrary(project, count: 1, output: output) { _ in item }
+        // Bake ignores embedded events in single-contact mode. Retain those bytes
+        // here so the session can match the full document that produced the preview.
+        try writeLibrary(project, count: 1, output: output, reusing: session) { _ in (source ?? project.name, project.input) }
     }
 
     public static func library(_ project: Project, events: URL, output: URL) throws -> Int {
@@ -148,14 +160,14 @@ extension Engine {
         return files.count
     }
 
-    static func writeLibrary(_ project: Project, count: Int, output: URL,
+    static func writeLibrary(_ project: Project, count: Int, output: URL, reusing session: Session? = nil,
                              item: (Int) throws -> (String, Data?)) throws {
         try stageLibrary(name: project.name, output: output) { staging in
-            try contactEntries(project, count: count, staging: staging, item: item)
+            try contactEntries(project, count: count, staging: staging, reusing: session, item: item)
         }
     }
 
-    private static func contactEntries(_ project: Project, count: Int, staging: URL,
+    private static func contactEntries(_ project: Project, count: Int, staging: URL, reusing session: Session?,
                                        item: (Int) throws -> (String, Data?)) throws -> [[String: Any]] {
         var entries: [[String: Any]] = []
         for index in 0..<count {
@@ -164,7 +176,7 @@ extension Engine {
             let (name, input) = try item(index)
             p.input = input
             let bake: Bake
-            do { bake = try Bake(p) }
+            do { bake = try session?.matchingBake(for: p) ?? Bake(p) }
             catch let error as StudioError { throw StudioError("\(name): \(error.message)") }
             let id = String(format: "contact-%04d", index + 1)
             let clip = id + ".wav"

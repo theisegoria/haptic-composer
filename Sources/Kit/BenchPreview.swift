@@ -34,6 +34,9 @@ extension Engine {
         public var duration: Double { Double(bake.frames)/3000 }
         public func plot(at time: Double) -> BenchPlot { BenchPlot(bake: bake, progress: time) }
 
+        /// The inspector may have changed while the previous preview was still visible.
+        func matchingBake(for source: Project) -> Bake? { source == project ? bake : nil }
+
         public func preview(mode: Int, time: Double) -> Preview {
             let columns = curves[0].count
             var mesh = Mesh()

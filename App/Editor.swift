@@ -29,7 +29,8 @@ struct Editor: View {
     @State private var playing = false
     @State private var failure: String?
     @State private var output: URL?
-    @State private var exporting = false
+    @State private var exportJob: (source: Project, task: Task<Void, Never>)?
+    private var exporting: Bool { exportJob != nil }
     @State private var batch = false
     @State private var profiles = false
     @State private var calibration = false
@@ -141,7 +142,10 @@ struct Editor: View {
         .task(id: document.project) { await refresh(document.project) }
         .task(id: playing) { if playing { await play() } }
         .onChange(of: index) { playing = false }
-        .onDisappear { playing = false }
+        .onDisappear {
+            playing = false
+            exportJob?.task.cancel()
+        }
         .tint(Theme.accent)
     }
 
@@ -188,6 +192,7 @@ struct Editor: View {
                 .disabled(busy || session == nil || failure != nil)
         case .mechanisms:
             Button("Compile", systemImage: "square.and.arrow.up") { save("tactiletrigger") }
+                .disabled(exporting)
         }
     }
 
@@ -205,6 +210,9 @@ struct Editor: View {
             } else { Text(space.title).foregroundStyle(.secondary) }
             Spacer()
             if busy || exporting { ProgressView().controlSize(.small) }
+            if let exportJob {
+                Button("Cancel", role: .cancel) { exportJob.task.cancel() }
+            }
             if let output {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([output]) }
             }
@@ -225,6 +233,7 @@ struct Editor: View {
     }
 
     private func refresh(_ p: Project) async {
+        if let exportJob, exportJob.source != p { exportJob.task.cancel() }
         busy = true
         playing = false
         time = 0
@@ -280,19 +289,32 @@ struct Editor: View {
     }
 
     private func save(_ format: String) {
+        guard !exporting else { return }
         playing = false
         let panel = NSSavePanel()
         panel.nameFieldStringValue = document.project.name + "." + format
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let source = document.project
-        exporting = true
-        Task {
-            defer { exporting = false }
+        output = nil
+        let task = Task { [session] in
+            defer { exportJob = nil }
             do {
-                try await Task.detached(priority: .userInitiated) { try Engine.export(source, as: format, to: url) }.value
+                try await Self.write(source, as: format, to: url, reusing: session)
+                guard !Task.isCancelled, document.project == source else { return }
                 output = url
-            } catch { NSAlert(error: error).runModal() }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled, document.project == source else { return }
+                NSAlert(error: error).runModal()
+            }
         }
+        exportJob = (source, task)
+    }
+
+    @concurrent private static func write(_ source: Project, as format: String,
+                                          to url: URL, reusing session: Engine.Session?) async throws {
+        try Engine.export(source, as: format, to: url, reusing: session)
     }
 }

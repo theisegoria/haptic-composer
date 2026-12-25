@@ -143,6 +143,8 @@ mkdir -p build
 
 `demo` requires a new `.hapticrules` file. Use a separate output path for `export`, `render` and `trigger`. These commands can replace previous output files and reject aliases of their project and event inputs. `render` requires `.s8` and `trigger` requires `.tactiletrigger`.
 
+Direct exports in the editor reuse the bench preview when it matches the complete project. A changed contact, material, gain or state mix requires a fresh render. Choose **Cancel** in the status bar to stop a direct export. Editing the project or closing the editor also requests cancellation. Cancellation before the final write keeps the previous file intact. A write that has already committed stays on disk.
+
 **Bake Library** treats the rule and event selections independently. With **Current bench**, the library contains the selected single contact or complete sequence, even if the document still holds an imported sequence. Selecting another rules document applies its recipes, matching material presets, mix and dial to the current events. The current mass, drop height and contact settings are retained. Explicitly selecting an events folder instead replaces the bench with those sequences.
 
 The library destination must be new. The baker stages the complete folder before publishing it. Supply a directory of event JSON files to bake a batch. It reads visible JSON files at that level in filename order. The event files replace the project's embedded bench for that bake.

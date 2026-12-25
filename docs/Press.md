@@ -11,7 +11,9 @@ In **Mechanisms**, turn on **Material press**. Pick a material and set the effec
 
 The sheet drains a queue of up to 64 controller snapshots when input changes. An 8 ms watchdog also services delayed transitions and checks for missed notifications. Travel at or below 2% counts as released. The 50 ms limit controls feedback requests independently of input sampling. A full queue, delayed input, lost ownership, stop, lost window focus, disconnect, changed press, invalid input or service gap over 250 ms ends the trial. A stop with an outstanding resistance request calls off immediately on the original controller. A disconnected controller, suspended app or stalled event loop can prevent a timely reset. Reconnection never restarts a trial. Only one trial or optional CTactile bench player can run in this app at a time.
 
-**Validation scope.** Seven tests in `TriggerTrialTests.swift` use a simulated port to cover gating, normalization, short releases, yield on the first sample followed by a second press, cancellation, disconnect, stalled polling, timeout and report contents. A physical DualSense run remains outstanding.
+The trial checks the entire batch of R2 changes before requesting feedback. If a changed position is invalid, stale or out of order, the trial rejects the whole batch and resets any outstanding resistance. The saved queue high-water mark includes the rejected batch. The input trace includes only accepted changes. Snapshots of unrelated buttons can repeat the same R2 reading with an old timestamp.
+
+**Validation scope.** `TriggerTrialTests.swift` and `BufferedTriggerTests.swift` use simulated ports to exercise timing, queue ownership, invalid batches, release and reset behavior, and saved reports. A physical DualSense run remains outstanding.
 
 ## Project and export formats
 

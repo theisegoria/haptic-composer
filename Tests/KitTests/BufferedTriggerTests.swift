@@ -8,6 +8,8 @@ import Testing
     var connected = true, ready = true, feedbackObserved = false
     var position = 0.0
     var ownsInput = false, reserved = false, allowed = true, squeezeWhileArming = false
+    var loseInputDuringDrain = false
+    var loseFocusDuringDrain = false
     var clock: UInt64 = 0
     var queue = [TriggerSignal]()
     var notify: (@Sendable () -> Void)?
@@ -22,7 +24,11 @@ import Testing
         self.notify = notify
         if squeezeWhileArming { position = 0.3 }
     }
-    func nextInput() -> TriggerSignal? { queue.isEmpty ? nil : queue.removeFirst() }
+    func nextInput() -> TriggerSignal? {
+        if loseInputDuringDrain { ownsInput = false }
+        if loseFocusDuringDrain { allowed = false }
+        return queue.isEmpty ? nil : queue.removeFirst()
+    }
     func endInput() {
         ends += 1
         ownsInput = false
@@ -237,6 +243,83 @@ import Testing
         mock.service(s,reason == .interrupted ? 252 : 12)
         #expect(s.report.ended == reason && mock.output.map(\.1) == [true,false])
         #expect(mock.owner.active == nil && !mock.ownsInput && mock.ends == 1)
+    }
+}
+
+@MainActor @Test func aRejectedBurstCannotArmFeedbackFromItsValidPrefix() throws {
+    let tails: [(TriggerSignal, TriggerTrial.End)] = [
+        (.init(position: 0, timestamp: 11, age: 0.251), .staleInput),
+        (.init(position: 0.5, timestamp: 9, age: 0), .invalidInput),
+        (.init(position: .nan, timestamp: 11, age: 0), .invalidInput),
+        (.init(position: 0.5, timestamp: .greatestFiniteMagnitude, age: 0), .invalidInput)
+    ]
+    for (tail, reason) in tails {
+        let mock = SignalFixture()
+        let trial = try mock.start()
+        mock.push(0.3,10)
+        mock.queue.append(tail)
+        mock.service(trial,8)
+        #expect(trial.report.ended == reason && trial.report.queueHighWater == 2)
+        #expect(mock.output.isEmpty && trial.report.requests.isEmpty)
+        #expect(trial.report.samples == 0 && trial.report.inputs.isEmpty)
+        #expect(mock.ends == 1 && mock.owner.active == nil)
+        let review = try TriggerReview.inspect(trial.encodedReport())
+        #expect(review.recorded.ended == reason && review.modeledOriginal == nil)
+    }
+}
+
+@MainActor @Test func rejectedBurstResetsActiveFeedbackWithoutRecordingAPartialRelease() throws {
+    let mock = SignalFixture()
+    let trial = try mock.start()
+    mock.push(0.3,10)
+    mock.service(trial,3)
+    mock.push(0,11)
+    mock.push(0.5,12,age:0.3)
+    mock.service(trial,70)
+    #expect(trial.report.ended == .staleInput)
+    #expect(mock.output.map(\.1) == [true,false] && mock.output.map(\.0) == [3,70])
+    #expect(trial.report.inputs.map(\.travel) == [0.3])
+    #expect(trial.report.events.last?.kind == "resetRequested")
+    #expect(try TriggerReview.inspect(trial.encodedReport()).recorded.offRequests == 1)
+}
+
+@MainActor @Test func burstDiscardsUnchangedSnapshotsButKeepsEveryRealEdge() throws {
+    let mock = SignalFixture()
+    let trial = try mock.start()
+    mock.push(0.3,10)
+    mock.push(0.3,1,age:1)
+    mock.push(0.02,10.125)
+    mock.push(0.01,2,age:1)
+    mock.push(0.4,10.25)
+    mock.service(trial,8)
+    #expect(trial.report.ended == nil && trial.report.queueHighWater == 5)
+    #expect(trial.report.inputs.map(\.travel) == [0.3,0,0.4])
+    #expect(trial.report.inputs.compactMap(\.inputElapsedMS) == [0,125,250])
+    #expect(mock.output.map(\.1) == [true])
+    mock.owner.stop(trial)
+}
+
+@MainActor @Test func inputReservationMustSurviveTheEntireDrain() throws {
+    let mock = SignalFixture()
+    let trial = try mock.start()
+    mock.push(0.3,10)
+    mock.loseInputDuringDrain = true
+    mock.service(trial,8)
+    #expect(trial.report.ended == .ownershipLost)
+    #expect(mock.output.isEmpty && trial.report.inputs.isEmpty)
+    #expect(mock.owner.active == nil && mock.ends == 1)
+}
+
+@MainActor @Test func losingFocusDuringDrainBlocksBufferedAndRecoveryFeedback() throws {
+    for buffered in [true,false] {
+        let mock = SignalFixture()
+        let trial = try mock.start()
+        if buffered { mock.push(0.3,10) } else { mock.position = 0.3 }
+        mock.loseFocusDuringDrain = true
+        mock.service(trial,8)
+        #expect(trial.report.ended == .inactive)
+        #expect(mock.output.isEmpty && trial.report.samples == 0)
+        #expect(mock.owner.active == nil && mock.ends == 1)
     }
 }
 

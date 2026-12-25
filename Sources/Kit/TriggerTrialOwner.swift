@@ -144,15 +144,21 @@ public struct TriggerSignal: Sendable {
         while batch.count < Self.capacity,let event = port.nextInput() { batch.append(event) }
         trial.recordBatch(batch.count)
         guard batch.count < Self.capacity else { stop(trial,reason:.queueFull); return }
-        var issued = false
-        for event in batch {
+        // Validate the entire burst before any edge can arm resistance. Compact
+        // changes in place so the watchdog needs no second queue allocation.
+        var travel = trial.travel
+        var first = firstStamp, previous = previousStamp
+        var changes = 0
+        for index in batch.indices {
+            let event = batch[index]
             let position = event.position
             guard (0...1).contains(position) else { stop(trial,reason:.invalidInput); return }
             // A snapshot can describe another button. Its R2 timestamp may
             // legitimately be old when the trigger value has not changed.
-            if (position <= 0.02 ? 0 : position) == trial.travel { continue }
+            let next = position <= 0.02 ? 0 : position
+            if next == travel { continue }
             guard event.timestamp.isFinite,event.age.isFinite,event.age >= 0,
-                  previousStamp.map({ event.timestamp >= $0 }) ?? true else {
+                  previous.map({ event.timestamp >= $0 }) ?? true else {
                 stop(trial,reason:.invalidInput)
                 return
             }
@@ -160,18 +166,30 @@ public struct TriggerSignal: Sendable {
                 stop(trial,reason:.staleInput)
                 return
             }
-            let delta = (event.timestamp-(firstStamp ?? event.timestamp))*1000
+            let delta = (event.timestamp-(first ?? event.timestamp))*1000
             guard delta.isFinite else { stop(trial,reason:.invalidInput); return }
-            if firstStamp == nil { firstStamp = event.timestamp }
-            previousStamp = event.timestamp
-            // Use current host time for rate limiting, never backdate physical
-            // commands to the older controller event timestamp.
-            trial.sample(milliseconds:elapsed,position:position,source:.buffered,
-                         inputElapsedMS:delta,reportedAgeMS:event.age*1000)
-            issued = true
-            if let reason = trial.report.ended { stop(trial,reason:reason); return }
+            if first == nil { first = event.timestamp }
+            previous = event.timestamp
+            travel = next
+            batch[changes] = event
+            changes += 1
         }
-        if !issued {
+        // The window can lose focus or the pump its reservation during the drain.
+        guard active === trial, source != nil else { return }
+        guard permitted?() == true else { stop(trial,reason:.inactive); return }
+        guard port.connected else { stop(trial,reason:.disconnected); return }
+        guard port.ownsInput else { stop(trial,reason:.ownershipLost); return }
+        if changes > 0, let first {
+            firstStamp = first
+            previousStamp = previous
+            for event in batch.prefix(changes) {
+                // Use current host time for rate limiting, never backdate physical
+                // commands to the older controller event timestamp.
+                trial.sample(milliseconds:elapsed,position:event.position,source:.buffered,
+                             inputElapsedMS:(event.timestamp-first)*1000,reportedAgeMS:event.age*1000)
+                if let reason = trial.report.ended { stop(trial,reason:reason); return }
+            }
+        } else {
             // The watchdog also advances latched off reports without new input.
             // A live-value recovery is marked separately in the saved trace.
             trial.sample(milliseconds:elapsed,position:port.position,source:.recovery)

@@ -144,6 +144,14 @@ public enum DeviceReview {
         return (hex(hash.finalize()),kept)
     }
 
+    private static func directoryInfo(_ bundle: URL) throws -> stat {
+        var info = stat()
+        guard bundle.isFileURL, lstat(bundle.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
+            throw StudioError("Choose a .\(fileExtension) bundle folder.")
+        }
+        return info
+    }
+
     static func read(_ bundle: URL) throws -> Review {
         guard bundle.isFileURL,
               let info = try? bundle.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey]),
@@ -334,8 +342,70 @@ public enum DeviceReview {
 
     // MARK: Storing
 
+    /// The app can select the review itself as the history folder. A CLI path
+    /// or an existing .bench symlink can also point at a nested review folder.
+    /// Check the real ancestors before creating anything, then keep using the
+    /// checked directory descriptor so a retargeted alias cannot redirect us.
+    private static func openHistory(_ url: URL, outside bundle: stat) throws -> Int32 {
+        let invalid = StudioError("Cannot open the history for appending.")
+        let filename = url.lastPathComponent
+        guard !url.hasDirectoryPath, !url.path.utf8.contains(0), !filename.contains("/") else { throw invalid }
+        let flags = O_DIRECTORY | O_CLOEXEC | O_RDONLY
+        var parent = url.deletingLastPathComponent(), missing = [String]()
+        var directory = open(parent.path, flags)
+        while directory < 0 {
+            guard errno == ENOENT, parent.pathComponents.count > 1 else { throw invalid }
+            let name = parent.lastPathComponent
+            guard name != ".", name != "..", !name.contains("/") else { throw invalid }
+            missing.append(name)
+            parent.deleteLastPathComponent()
+            directory = open(parent.path, flags)
+        }
+        defer { close(directory) }
+        try checkHistoryDirectory(directory, outside: bundle)
+        for name in missing.reversed() {
+            guard mkdirat(directory, name, 0o755) == 0 || errno == EEXIST else { throw invalid }
+            let child = openat(directory, name, flags | O_NOFOLLOW)
+            guard child >= 0 else { throw invalid }
+            close(directory)
+            directory = child
+        }
+        return openat(directory, filename, O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0o600)
+    }
+
+    private static func checkHistoryDirectory(_ directory: Int32, outside bundle: stat) throws {
+        let invalid = StudioError("Cannot open the history for appending.")
+        var current = stat()
+        guard fstat(directory, &current) == 0 else { throw invalid }
+        var ancestor = ".."
+        while true {
+            guard current.st_dev != bundle.st_dev || current.st_ino != bundle.st_ino else {
+                throw StudioError(String(localized: "Choose a history folder outside the review bundle."))
+            }
+            var next = stat()
+            guard fstatat(directory, ancestor, &next, 0) == 0 else { throw invalid }
+            if next.st_dev == current.st_dev && next.st_ino == current.st_ino { break }
+            current = next
+            ancestor += "/.."
+        }
+    }
+
+    /// The file or its parent can move while we wait for another importer
+    /// or validate its records. Reopen the live parent without creating it.
+    private static func checkLockedHistory(_ descriptor: Int32, at url: URL, outside bundle: stat) throws {
+        let invalid = StudioError("Expected a regular, writable history file.")
+        let directory = open(url.deletingLastPathComponent().path, O_DIRECTORY | O_CLOEXEC | O_RDONLY)
+        guard directory >= 0 else { throw invalid }
+        defer { close(directory) }
+        try checkHistoryDirectory(directory, outside: bundle)
+        var actual = stat(), target = stat()
+        guard fstatat(directory, url.lastPathComponent, &target, AT_SYMLINK_NOFOLLOW) == 0,
+              fstat(descriptor, &actual) == 0, actual.st_mode & S_IFMT == S_IFREG, actual.st_nlink == 1,
+              target.st_dev == actual.st_dev, target.st_ino == actual.st_ino else { throw invalid }
+    }
+
     /// Appends to a history after checking what it already holds. A bundle is stored once.
-    private static func append(_ rows: [StudioBench.Record], to url: URL) throws {
+    private static func append(_ rows: [StudioBench.Record], to url: URL, outside bundle: stat) throws {
         guard url.isFileURL, url.pathExtension == "jsonl" else { throw StudioError("Choose a .jsonl history file.") }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys,.withoutEscapingSlashes]
@@ -344,8 +414,7 @@ public enum DeviceReview {
             data.append(try encoder.encode(row))
             data.append(10)
         }
-        try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
-        let descriptor = open(url.path,O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK,0o600)
+        let descriptor = try openHistory(url, outside: bundle)
         guard descriptor >= 0 else { throw StudioError("Cannot open the history for appending.") }
         let file = FileHandle(fileDescriptor:descriptor,closeOnDealloc:false)
         defer { try? file.close() }
@@ -361,6 +430,7 @@ public enum DeviceReview {
             }
         }
         try file.seekToEnd()
+        try checkLockedHistory(descriptor, at: url, outside: bundle)
         do {
             try file.write(contentsOf:data)
             try file.synchronize()
@@ -372,9 +442,14 @@ public enum DeviceReview {
 
     /// Checks `bundle` and appends its records to `history`. Nothing is written when any check fails.
     public static func importBundle(_ bundle: URL, history: URL) throws -> Imported {
+        let source = try directoryInfo(bundle)
         let review = try read(bundle)
         let rows = try records(review)
-        try append(rows,to:history)
+        let checked = try directoryInfo(bundle)
+        guard source.st_dev == checked.st_dev, source.st_ino == checked.st_ino else {
+            throw StudioError(String(localized: "The review folder changed during import."))
+        }
+        try append(rows,to:history,outside:source)
         return Imported(captureID:review.manifest.captureId,ratings:review.ratings.count,sweeps:review.sweeps.count,
                         comparisons:review.comparisons.count,records:rows.count,history:history)
     }

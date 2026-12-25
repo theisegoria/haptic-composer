@@ -47,7 +47,7 @@ Haptic Preview on iPhone exports quick ratings and recorded trigger pulls as a `
 "$cli" import-review Review.hapticreview
 ```
 
-In the app, choose **File → Import Device Review…** and then the folder that keeps your history. Use `--out other.jsonl` to choose another history. The whole bundle is checked first: its format and version, the size and SHA-256 of every listed file, and the counts and clip hashes its manifest states. One failed check rejects the bundle and writes nothing. A bundle is stored once. Its capture ID is the run ID.
+In the app, choose **File → Import Device Review…** and then a history folder outside the review bundle. The app appends records to `.bench/history.jsonl` in that folder. On the command line, use `--out other.jsonl` to choose another history. Both paths reject a destination inside the source bundle, including a folder reached through a symbolic link. The importer checks the format and version, the size and SHA-256 of every listed file, and the counts and clip hashes in the manifest before writing. A bundle is stored once. Its capture ID is the run ID.
 
 | Metric | Value |
 |---|---|

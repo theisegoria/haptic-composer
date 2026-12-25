@@ -569,6 +569,48 @@ private func replace(_ path: String, in bundle: URL, with data: Data) throws {
     #expect(try Data(contentsOf:fixture.appendingPathComponent("manifest.json")) == before)
 }
 
+@Test func deviceReviewNeverStoresHistoryInsideItsInput() throws {
+    let root = try scratch(), fm = FileManager.default
+    defer { try? fm.removeItem(at: root) }
+    let copy = root.appendingPathComponent("Room.hapticreview", isDirectory: true)
+    try fm.copyItem(at: fixture, to: copy)
+    let sweeps = copy.appendingPathComponent("sweeps", isDirectory: true)
+    // A forward-compatible payload can itself be a valid empty history.
+    let payload = sweeps.appendingPathComponent("history.jsonl")
+    try Data().write(to: payload)
+    var manifest = try manifestObject(copy)
+    var files = try #require(manifest["files"] as? [[String:Any]])
+    files.append(["path":"sweeps/history.jsonl","role":"future","bytes":0,"sha256":hex(Data())])
+    manifest["files"] = files
+    try write(manifest, to: copy)
+    let manifestData = try Data(contentsOf: copy.appendingPathComponent("manifest.json"))
+    let original = try fm.subpathsOfDirectory(atPath: copy.path).sorted()
+    let sibling = root.appendingPathComponent("Room.hapticreview-copy", isDirectory: true)
+    try fm.createDirectory(at: sibling, withIntermediateDirectories: false)
+    let alias = sibling.appendingPathComponent(".bench", isDirectory: true)
+    try fm.createSymbolicLink(at: alias, withDestinationURL: sweeps)
+
+    // The Mac panel appends .bench/history.jsonl to the selected folder.
+    for history in [copy.appendingPathComponent(".bench/history.jsonl"),
+                    alias.appendingPathComponent("new/log/history.jsonl"),
+                    alias.appendingPathComponent("history.jsonl")] {
+        #expect(throws: StudioError.self) { try DeviceReview.importBundle(copy, history: history) }
+    }
+    #expect(throws: StudioError.self) { try DeviceReview.run([copy.path, "--out", payload.path]) }
+    #expect(try Data(contentsOf: payload).isEmpty)
+    #expect(try fm.subpathsOfDirectory(atPath: copy.path).sorted() == original)
+    #expect(try Data(contentsOf: copy.appendingPathComponent("manifest.json")) == manifestData)
+
+    // Similar names and an ordinary alias outside the source remain usable.
+    let via = root.appendingPathComponent("outside")
+    try fm.createSymbolicLink(at: via, withDestinationURL: sibling)
+    let history = via.appendingPathComponent("results/log/history.jsonl")
+    #expect(try DeviceReview.importBundle(copy, history: history).records == 14)
+    let rows = try StudioBench.read(Data(contentsOf: sibling.appendingPathComponent("results/log/history.jsonl")))
+    #expect(rows.count == 14)
+    #expect(rows.contains { $0.metric == "haptic.review.file.bytes[sweeps/history.jsonl]" && $0.hash == hex(Data()) })
+}
+
 @Test func deviceReviewRejectsTamperedBundles() throws {
     let root = try scratch()
     defer { try? FileManager.default.removeItem(at:root) }

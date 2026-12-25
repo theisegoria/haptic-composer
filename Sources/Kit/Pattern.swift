@@ -78,7 +78,12 @@ extension Engine {
         try export(project, as: url.pathExtension.lowercased(), to: url)
     }
 
-    public static func export(_ project: Project, as format: String, to url: URL, reusing session: Session? = nil) throws {
+    /// Keep the three-argument function available to clients that pass it as a callback.
+    public static func export(_ project: Project, as format: String, to url: URL) throws {
+        try export(project, as: format, to: url, reusing: nil)
+    }
+
+    public static func export(_ project: Project, as format: String, to url: URL, reusing session: Session?) throws {
         try Task.checkCancellation()
         guard url.pathExtension.lowercased() == format else { throw StudioError("Choose a .\(format) filename.") }
         let data: Data

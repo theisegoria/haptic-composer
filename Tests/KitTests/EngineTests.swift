@@ -258,6 +258,7 @@ private func project(_ bench: Bench) throws -> Project {
 }
 
 @Test func commandExportsUseTheEditorsEncodersIncludingContinuousStates() throws {
+    let write: (Project, String, URL) throws -> Void = Engine.export(_:as:to:)
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -268,7 +269,7 @@ private func project(_ bench: Bench) throws -> Project {
     for format in ["tactilepattern", "tactiletrigger", "s8", "tactilelibrary"] {
         let editor = directory.appendingPathComponent("Editor." + format)
         let output = directory.appendingPathComponent("CLI." + format.uppercased())
-        try Engine.export(author, as: format, to: editor)
+        try write(author, format, editor)
         _ = try Engine.run(["export", source.path, "--out", output.path])
         if format == "tactilelibrary" {
             let files = try FileManager.default.contentsOfDirectory(atPath: editor.path).sorted()

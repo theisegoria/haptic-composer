@@ -673,6 +673,40 @@ private func project(_ bench: Bench) throws -> Project {
     #expect(try actual == Engine.actuatorClip(Bake(expected)))
 }
 
+@Test func indexedRecipesMatchTheInspectorsFirstRuleAcrossConditionsAndReordering() throws {
+    let rules = [
+        ContactRule(id: "plain", kind: "impact"),
+        ContactRule(id: "wood", kind: "impact", material: "wood"),
+        ContactRule(id: "impact-accent", kind: "impact", tag: "accent"),
+        ContactRule(id: "first", kind: "impact", material: "wood", tag: "accent"),
+        ContactRule(id: "second", kind: "impact", material: "wood", tag: "accent"),
+        ContactRule(id: "slide", kind: "slide", material: "wood", tag: "accent"),
+        ContactRule(id: "roll", kind: "roll", material: "cork", tag: "足音"),
+        ContactRule(id: "case", kind: "impact", tag: "Accent"),
+        ContactRule(id: "custom", kind: "impact", material: "Accent")
+    ]
+    var project = Project()
+    let materials: [String?] = [nil, "wood", "cork", "steel", "Accent"]
+    let tags: [String?] = [nil, "accent", "Accent", "足音", "wood"]
+    for saved in [rules, Array(rules.reversed()), []] {
+        project.bench.rules = saved
+        let context = try RecipeContext(project, source: .demo)
+        let ordered = project.bench.orderedRules
+        for kind in Contact.allCases {
+            for material in materials {
+                for tag in tags {
+                    let event = Event(kind: kind, time: 0, materialA: "cork", materialB: material, tag: tag)
+                    let expected = ordered.first {
+                        $0.kind == kind.rawValue && ($0.material == nil || $0.material == (material ?? "wood"))
+                            && ($0.tag == nil || $0.tag == tag)
+                    }
+                    #expect(context.rule(for: event) == expected)
+                }
+            }
+        }
+    }
+}
+
 @Test func ruleTagConditionsSelectTheMostSpecificRecipe() throws {
     var p = Project()
     var bench = p.bench

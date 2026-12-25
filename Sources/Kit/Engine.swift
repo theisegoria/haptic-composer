@@ -99,6 +99,44 @@ struct Bench: Codable {
     }
 }
 
+/// A sequence or bake uses one immutable snapshot of the settings. Index the
+/// first saved rule for each condition once, including any wildcard fields.
+struct RecipeContext: Sendable {
+    private struct Condition: Hashable, Sendable {
+        let kind: String
+        let material, tag: String?
+    }
+    let project: Project
+    let source: Bench
+    let settings: Workbench
+    private let first: [Condition: Int]
+
+    init(_ project: Project, source: Bench) throws {
+        let settings = project.bench
+        var entries: [Condition: Int] = [:]
+        for (index, rule) in settings.rules.enumerated() {
+            if index.isMultiple(of: 128) { try Task.checkCancellation() }
+            let key = Condition(kind: rule.kind, material: rule.material, tag: rule.tag)
+            if entries[key] == nil { entries[key] = index }
+        }
+        self.project = project
+        self.source = source
+        self.settings = settings
+        first = entries
+    }
+
+    func rule(for event: Event) -> ContactRule? {
+        let kind = event.kind.rawValue, material = event.materialB ?? "wood"
+        func match(_ material: String?, _ tag: String?) -> ContactRule? {
+            guard let index = first[Condition(kind: kind, material: material, tag: tag)] else { return nil }
+            return settings.rules[index]
+        }
+        // Mirror the inspector's Workbench.orderedRules specificity order.
+        if let tag = event.tag, let tagged = match(material, tag) ?? match(nil, tag) { return tagged }
+        return match(material, nil) ?? match(nil, nil)
+    }
+}
+
 struct Recipe {
     let kind: Contact
     let voice: UInt32
@@ -110,18 +148,15 @@ struct Recipe {
     let pan: Double
     let grains: Double
 
-    init(_ event: Event, _ source: Bench, _ project: Project) throws {
+    init(_ event: Event, in context: RecipeContext) throws {
         func material(_ name: String) throws -> Material {
-            guard let value = source.materials?[name] ?? Material.stock[name] else {
+            guard let value = context.source.materials?[name] ?? Material.stock[name] else {
                 throw StudioError("Unknown material \(name). Add a definition in materials.")
             }
             return value
         }
-        let bench = project.bench
-        let rule = bench.orderedRules.first {
-            $0.kind == event.kind.rawValue && ($0.material == nil || $0.material == (event.materialB ?? "wood"))
-                && ($0.tag == nil || $0.tag == event.tag)
-        }
+        let project = context.project, bench = context.settings
+        let rule = context.rule(for: event)
         let a = try material(event.materialA ?? "steel")
         let b = try material(event.materialB ?? "wood")
         let mass = event.massKg ?? project["mass"]
@@ -197,9 +232,10 @@ struct Bake {
         }
         source.includeMaterials(from: settings)
         if isolatedState == nil { try source.validate() }
+        let context = try RecipeContext(project, source: source)
         let ordered = try source.events.enumerated().map { index, event in
             if index.isMultiple(of: 128) { try Task.checkCancellation() }
-            do { return try Recipe(event, source, project) }
+            do { return try Recipe(event, in: context) }
             catch let error as StudioError { throw StudioError("events[\(index)]: \(error.message)") }
         }.sorted { $0.start < $1.start }
         recipes = ordered

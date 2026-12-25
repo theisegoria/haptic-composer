@@ -62,21 +62,20 @@ public struct ContactSequence: Sendable {
 
     public static let rate = Int(HC_RATE)
     public static let limit = 4096
-    private let project: Project
     private let source: Data
-    private let bench: Bench
-    private var original: [Event] { bench.events }
+    private let context: RecipeContext
+    private var original: [Event] { context.source.events }
     private let latestStart: [Contact: Int]
     public private(set) var items: [Item]
     public let materialIDs: [String]
 
     /// Resolve just the edited contact, including its material and tag rules.
     /// Start at zero so a tail past 60 seconds can still be dragged back in.
-    private static func duration(_ event: Event, in bench: Bench, project: Project) -> Double? {
+    private static func duration(_ event: Event, in context: RecipeContext) -> Double? {
         if let duration = event.duration { return (0.005...60).contains(duration) ? duration : nil }
         var contact = event
         contact.time = 0
-        return try? Recipe(contact, bench, project).duration
+        return try? Recipe(contact, in: context).duration
     }
 
     public init(_ project: Project) throws {
@@ -84,21 +83,21 @@ public struct ContactSequence: Sendable {
         var bench = try Bench.read(data)
         try bench.validate()
         bench.includeMaterials(from: project.bench)
+        let context = try RecipeContext(project, source: bench)
         // Auto durations depend on the selected material library, damping
         // and rules. Keep an inserted contact within the same 60 s limit.
         latestStart = try Dictionary(uniqueKeysWithValues: Contact.allCases.map { kind in
-            let recipe = try Recipe(Event(kind: kind, time: 0), bench, project)
+            let recipe = try Recipe(Event(kind: kind, time: 0), in: context)
             return (kind, Review.Span(startFrame: 0, duration: recipe.duration).latestStartFrame)
         })
-        self.project = project
         source = data
-        self.bench = bench
+        self.context = context
         items = try bench.events.enumerated().map { index, event in
             if index.isMultiple(of: 128) { try Task.checkCancellation() }
             return Item(id: UUID(), event: event, sourceIndex: index,
-                        resolvedDuration: Self.duration(event, in: bench, project: project))
+                        resolvedDuration: Self.duration(event, in: context))
         }
-        materialIDs = Set(project.bench.materials.map(\.id) + Array(Material.stock.keys) +
+        materialIDs = Set(context.settings.materials.map(\.id) + Array(Material.stock.keys) +
                           Array((bench.materials ?? [:]).keys)).sorted()
     }
 
@@ -114,7 +113,7 @@ public struct ContactSequence: Sendable {
         if updated.kind != .slide { updated.stickSlip = nil }
         if updated == items[i].event { return }
         items[i] = Item(id: id, event: updated, sourceIndex: items[i].sourceIndex,
-                        resolvedDuration: Self.duration(updated, in: bench, project: project))
+                        resolvedDuration: Self.duration(updated, in: context))
     }
 
     /// A pointer gesture snaps to whole actuator frames. Text edits keep
@@ -142,7 +141,7 @@ public struct ContactSequence: Sendable {
         let time = Double(min(max(0, frame), latestStart[kind] ?? 0)) / Double(Self.rate)
         let event = Event(kind: kind, time: time)
         let row = Item(id: UUID(), event: event, sourceIndex: nil,
-                       resolvedDuration: Self.duration(event, in: bench, project: project))
+                       resolvedDuration: Self.duration(event, in: context))
         items.append(row)
         return row.id
     }
@@ -242,10 +241,10 @@ public struct ContactSequence: Sendable {
     }
 
     func checkedDraft() throws -> (review: Review, bake: Bake) {
-        var next = project
+        var next = context.project
         if next.bench.singleEvent { next.bench.singleEvent = false }
         next.input = try eventData()
-        next.inputName = project.inputName ?? "Contacts.json"
+        next.inputName = context.project.inputName ?? "Contacts.json"
         try Task.checkCancellation()
         let bake = try Bake(next)
         let ordered = items.sorted { ($0.event.time * Double(Self.rate)).rounded() < ($1.event.time * Double(Self.rate)).rounded() }

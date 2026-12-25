@@ -256,6 +256,47 @@ private func corkProject() throws -> Project {
     #expect(invalid == nil && sequence.items[0].span == nil)
 }
 
+@Test func indexedRecipesKeepMaximumSequenceEqualToExplicitGainEvents() throws {
+    // Repeated tagged bursts exercise stable source order, auto durations,
+    // fallback to wood and first-match ties above the runtime voice limit.
+    let count = 128
+    var presets = [ContactRule]()
+    var wood = ContactRule(id: "wood", kind: "impact", material: "wood")
+    wood.gain = 0
+    presets.append(wood)
+    for i in 0..<count {
+        var rule = ContactRule(id: "first-\(i)", kind: "impact",
+                               material: i.isMultiple(of: 2) ? "wood" : nil, tag: "contact-\(i)")
+        rule.gain = Double(i + 1) / Double(count)
+        presets.append(rule)
+        var duplicate = ContactRule(id: "last-\(i)", kind: "impact", material: rule.material, tag: rule.tag)
+        duplicate.gain = 0
+        presets.append(duplicate)
+    }
+    var events = [Event](), explicit = [Event]()
+    for i in 0..<ContactSequence.limit {
+        let index = i % count
+        var event = Event(kind: .impact, time: Double(i / count) * 0.125,
+                          materialB: i.isMultiple(of: 3) ? nil : "wood", tag: "contact-\(index)")
+        events.append(event)
+        event.gain = Double(index + 1) / Double(count)
+        explicit.append(event)
+    }
+    var authored = Project(), plain = Project()
+    authored.bench.rules = presets
+    authored.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: events))
+    plain.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: explicit))
+    let sequence = try ContactSequence(Project.read(authored.encoded()))
+    let (review, result) = try sequence.checkedDraft()
+    let reference = try Bake(plain)
+    #expect(review.spans.count == ContactSequence.limit)
+    #expect(sequence.items.allSatisfy { $0.span == review.spans[$0.id] })
+    #expect(result.recipes.map(\.level) == reference.recipes.map(\.level))
+    #expect(result.stolen == reference.stolen && result.stolen > 0)
+    #expect(result.samples == reference.samples && result.scope == reference.scope)
+    #expect(result.samples.contains { $0 != 0 })
+}
+
 @Test func sequenceMaximumBurstUsesRuntimeQueueAndStateRelease() throws {
     var project = Project()
     project.bench.states = StateMix()

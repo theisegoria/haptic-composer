@@ -360,6 +360,57 @@ private func replace(_ path: String, in bundle: URL, with data: Data) throws {
     try write(manifest,to:bundle)
 }
 
+@Test func editorReportsAndDrivesPreserveFilesInsideLinkedReviewFolders() async throws {
+    let fm = FileManager.default
+    let root = try scratch()
+    defer { try? fm.removeItem(at: root) }
+    let bundle = root.appendingPathComponent("Travel.hapticreview", isDirectory: true)
+    try fm.copyItem(at: fixture, to: bundle)
+    let review = try DeviceReview.inspect(bundle)
+    let rules = root.appendingPathComponent("Bench.hapticrules")
+    let author = try Project().encoded()
+    try author.write(to: rules)
+    var history = try HistoryTimeline(data: author, tool: Studio.cli)
+    history.enable()
+    let pin = try HistoryReference.make(file: bundle, relativeTo: rules, kind: "review", role: "reference")
+    try history.link(pin)
+    try history.undo()
+    try history.encoded().write(to: rules)
+    let sweeps = bundle.appendingPathComponent("sweeps", isDirectory: true)
+    let via = root.appendingPathComponent("alias")
+    try fm.createSymbolicLink(at: via, withDestinationURL: sweeps)
+    let report = Data("{}".utf8)
+    let nested = sweeps.appendingPathComponent("sweep-01.json")
+    for file in [bundle.appendingPathComponent("ratings.json"), nested, via.appendingPathComponent(nested.lastPathComponent)] {
+        let bytes = try Data(contentsOf: file)
+        await #expect(throws: StudioError.self) {
+            try await Engine.writeEditorExport(to: file, document: { (rules, nil) }) { staged in
+                try report.write(to: staged)
+            }
+        }
+        #expect(try Data(contentsOf: file) == bytes)
+    }
+    // Additional media in the same pinned folder, reached via the subfolder alias.
+    let drive = sweeps.appendingPathComponent("Preview.s8")
+    try report.write(to: drive)
+    #expect(throws: StudioError.self) {
+        try Engine.run(["render", rules.path, "--out", via.appendingPathComponent("Preview.s8").path])
+    }
+    #expect(try Data(contentsOf: drive) == report)
+    #expect(pin.status(relativeTo: rules) == "current")
+    #expect(try DeviceReview.inspect(bundle) == review)
+
+    // A nearby directory with the same prefix remains a valid output.
+    let sibling = root.appendingPathComponent("Travel.hapticreview-copy", isDirectory: true)
+    try fm.createDirectory(at: sibling, withIntermediateDirectories: false)
+    let output = sibling.appendingPathComponent(nested.lastPathComponent)
+    try Data().write(to: output)
+    try await Engine.writeEditorExport(to: output, document: { (rules, nil) }) { staged in
+        try report.write(to: staged)
+    }
+    #expect(try Data(contentsOf: output) == report)
+}
+
 @Test func triggerSweepInspectionSharesThePhoneValidationWithoutWritingHistory() throws {
     let root = try scratch()
     defer { try? FileManager.default.removeItem(at:root) }

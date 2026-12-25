@@ -94,7 +94,7 @@ After an edit, choose **Keep History** to save undo and redo with the `.hapticru
 
 Open a writable copy of [History.hapticrules](Examples/History.hapticrules) to try it. Three edits are active. Choose **Edit → Redo** for “Enable the hardwood press response”, then undo to return to the saved state.
 
-Choose a separate output for patterns, triggers, signed drives and trigger test reports. The editor and the CLI protect linked files from the current project and its undo and redo steps. The editor also checks unsaved links. You can replace an unrelated regular file, but use a new name for a symbolic link, hard link or library folder.
+Choose a separate output for patterns, triggers, signed drives and trigger test reports. The editor and the CLI protect linked files from the current project and its undo and redo steps. This includes files inside linked folders, such as the recorded sweeps in a review bundle. The editor also checks unsaved links. You can replace an unrelated regular file, but use a new name for a symbolic link, hard link or library folder.
 
 A project with history may contain deleted data. Use the [history commands](docs/STUDIO_PROJECT.md) to make a clean copy of the current content before sharing.
 

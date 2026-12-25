@@ -25,9 +25,11 @@ private struct ExportFile: Equatable {
         seconds = file.st_ctimespec.tv_sec
         nanoseconds = file.st_ctimespec.tv_nsec
 
+        var targets = [file]
         func protect(_ input: URL) throws {
             var item = stat()
-            if stat(input.path, &item) == 0, item.st_dev == file.st_dev, item.st_ino == file.st_ino {
+            if stat(input.path, &item) == 0,
+               targets.contains(where: { $0.st_dev == item.st_dev && $0.st_ino == item.st_ino }) {
                 throw StudioError("Choose a destination separate from the rules, events and linked history assets.")
             }
         }
@@ -53,16 +55,24 @@ private struct ExportFile: Equatable {
                 paths.formUnion(change.after.references.map(\.path))
             }
         }
+        guard !paths.isEmpty else { return }
+        // A folder pin covers a manifest. A replacement further down, e.g.
+        // sweeps/sweep-01.json, can invalidate that manifest without changing
+        // its hash. Compare the actual parents even via an alias to a subfolder.
+        var parent = url.resolvingSymlinksInPath().deletingLastPathComponent()
+        while parent.pathComponents.count > 1 {
+            var folder = stat()
+            guard stat(parent.path, &folder) == 0 else {
+                throw StudioError("Could not check the export folder.")
+            }
+            targets.append(folder)
+            parent.deleteLastPathComponent()
+        }
         // A command can also open the project through a symlink in a different folder.
         let roots = Set([project.deletingLastPathComponent(), project.resolvingSymlinksInPath().deletingLastPathComponent()])
         for root in roots {
             for path in paths {
-                let asset = root.appendingPathComponent(path)
-                try protect(asset)
-                // Folder references pin their manifest, which may also be a JSON report destination.
-                if url.lastPathComponent.lowercased() == "manifest.json" {
-                    try protect(asset.appendingPathComponent("manifest.json"))
-                }
+                try protect(root.appendingPathComponent(path))
             }
         }
     }

@@ -526,6 +526,67 @@ private func project(_ bench: Bench) throws -> Project {
     #expect(throws: StudioError.self) { try ControllerStream(project: p) }
 }
 
+@Test func benchScopeFollowsTheMixAndCanIsolateASide() throws {
+    let impact = Event(kind: .impact, time: 0, duration: 0.15, pan: -1)
+    let slide = Event(kind: .slide, time: 0.005, duration: 0.12, pan: 1)
+    let p = try project(Bench(schemaVersion: 1, busGains: ["slide":0], events: [impact,slide]))
+    let bake = try Bake(p)
+    let session = try Engine.Session(p)
+    let automatic = session.plot(at: 0.05)
+    let left = session.plot(at: 0.05, channel: .left)
+    let right = session.plot(at: 0.05, channel: .right)
+    #expect(automatic.channel == .left && automatic.signal == left.signal)
+    #expect(left.leftPeak > 0 && left.rightPeak == 0)
+    #expect(right.channel == .right && right.peak == 0 && right.spectrum.allSatisfy { $0 == 0 })
+    #expect(right.signal.allSatisfy { $0 == 0 } && right.steps.allSatisfy { $0 == 0 })
+    #expect(left.signal == (0..<120).map { bake.scope[2*$0] })
+    #expect(left.steps == (0..<120).map { Float(bake.samples[2*$0])/127 })
+    #expect(left.peak == Double(automatic.leftPeak))
+    #expect(left.spectrum == automatic.spectrum && left.spectrum.contains { $0 > 0 })
+    #expect(session.matchingBake(for: p)?.samples == bake.samples)
+}
+
+@Test func benchScopeKeepsChannelTimingAndSpectra() throws {
+    // Exercise minimum-length contacts, a full 384-sample window and late scrubbing.
+    for duration in [0.005, 0.025, 0.128, 0.32] {
+        let p = try project(Bench(schemaVersion:1, events:[
+            Event(kind:.slide,time:0,speedMps:1.2,duration:duration,pan:0.7)
+        ]))
+        let bake = try Bake(p), session = try Engine.Session(p)
+        let count = min(384,bake.frames)
+        for progress in [0.0, 0.53, 1.0] {
+            let auto = session.plot(at: progress)
+            #expect(auto.channel == .right && auto.rightPeak > auto.leftPeak)
+            let frame = min(bake.frames - 1,Int(progress * Double(bake.frames)))
+            let base = min(bake.frames-count,max(0,frame-count/4))
+            for side in [BenchPlot.Channel.left, .right] {
+                let plot = session.plot(at: progress, channel: side)
+                let start = Int((plot.start * 3000).rounded())
+                #expect(plot.signal == plot.signal.indices.map { bake.scope[2*(start+$0)+side.rawValue] })
+                #expect(plot.steps == plot.steps.indices.map { Float(bake.samples[2*(start+$0)+side.rawValue])/127 })
+                #expect(plot.spectrum.count == 97)
+                // An independent direct DFT catches lane, phase and normalization errors.
+                for bin in plot.spectrum.indices {
+                    var re = 0.0, im = 0.0
+                    for i in 0..<count {
+                        let hann = 0.5 - 0.5*cos(2 * Double.pi * Double(i)/Double(count-1))
+                        let value = Double(bake.scope[2*(base+i)+side.rawValue]) * hann
+                        let phase = 2 * Double.pi * Double(bin*i)/384
+                        re += value*cos(phase)
+                        im -= value*sin(phase)
+                    }
+                    let expected = hypot(re,im)*4/Double(count)
+                    #expect(abs(Double(plot.spectrum[bin]) - expected) < 1e-6)
+                }
+            }
+        }
+    }
+    let demo = try Engine.Session(Project())
+    #expect(demo.plot(at: .nan).signal == demo.plot(at: 0).signal)
+    #expect(demo.plot(at: .greatestFiniteMagnitude).signal == demo.plot(at: 1).signal)
+    #expect(demo.plot(at: 0).channel == .left)
+}
+
 @Test func authoringChangesBenchRulesAndDial() throws {
     var p = Project()
     p.bench.singleEvent = true

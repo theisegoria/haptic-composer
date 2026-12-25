@@ -32,7 +32,12 @@ extension Engine {
         }
 
         public var duration: Double { Double(bake.frames)/3000 }
-        public func plot(at time: Double) -> BenchPlot { BenchPlot(bake: bake, progress: time) }
+        public func plot(at time: Double) -> BenchPlot { plot(at: time, channel: nil) }
+
+        /// A nil channel follows the stronger side of the visible mixed waveform.
+        public func plot(at time: Double, channel: BenchPlot.Channel?) -> BenchPlot {
+            BenchPlot(bake: bake, progress: time, channel: channel)
+        }
 
         /// The inspector may have changed while the previous preview was still visible.
         func matchingBake(for source: Project) -> Bake? { source == project ? bake : nil }

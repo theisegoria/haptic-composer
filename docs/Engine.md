@@ -120,6 +120,8 @@ The [material press preview](Press.md) adds an optional ten-zone contact curve, 
 
 **Bench** initially shows the project sequence. Editing a contact card switches to a single impact or slide. Turn off Single contact to return to the complete sequence. A single impact uses a sphere radius inferred from mass and density, the lower restitution coefficient of the two materials and a fixed second body. The impulse is `(1 + e)mv`. Contact time uses the two-body Hertz effective modulus. In slide mode, force multiplied by speed and a 0.2-second reference interval controls response. The waveform compares a limiter tap against the final signed samples. The shaded band is a provisional 50–400 Hz target.
 
+**Actuator** chooses the channel for both graphs. **Auto** follows the larger absolute peak of the mixed waveform in the visible interval. Equal peaks select the left side. The waveform icon marks the displayed side beside its peak level. Choose **Left** or **Right** to follow one actuator across overlapping or muted contacts. Both waveforms use the same peak scale. This changes the display only. Exports and controller playback keep both channels.
+
 **Mechanisms** edits ten continuous zone strengths. Drag the curve or type values. The residual row shows how far each requested value moves when rounded to a valid integer. Compile exports this profile as a Tactile dial.
 
 ## Build a pattern library

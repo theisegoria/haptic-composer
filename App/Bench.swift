@@ -6,6 +6,7 @@ struct BenchView: View {
     let session: Engine.Session
     @Binding var time: Double
     @Environment(\.colorScheme) private var scheme
+    @SceneStorage("benchScopeChannel") private var scopeChannel = -1
 
     private func edit<T>(_ path: WritableKeyPath<Workbench,T>) -> Binding<T> {
         Binding(get: { project.bench[keyPath: path] }, set: { value in
@@ -26,7 +27,7 @@ struct BenchView: View {
     }
 
     var body: some View {
-        let plot = session.plot(at: time)
+        let plot = session.plot(at: time, channel: BenchPlot.Channel(rawValue: scopeChannel))
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
@@ -67,6 +68,7 @@ struct BenchView: View {
                 }.font(.callout.weight(.medium))
                 Text("Impulse and Hertz contact time use the same formulas as Marathon Spatial, calculated here.")
                     .font(.caption).foregroundStyle(.secondary)
+                ScopeChannels(plot: plot, choice: $scopeChannel)
                 ScopeGraph(plot: plot, spectrum: false, playhead: time * session.duration)
                 ScopeGraph(plot: plot, spectrum: true, playhead: time * session.duration)
                 VStack(alignment: .leading, spacing: 4) {
@@ -129,6 +131,40 @@ struct BenchView: View {
     }
 }
 
+struct ScopeChannels: View {
+    let plot: BenchPlot
+    @Binding var choice: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Picker("Actuator", selection: $choice) {
+                Text("Auto").tag(-1)
+                Text("Left").tag(BenchPlot.Channel.left.rawValue)
+                Text("Right").tag(BenchPlot.Channel.right.rawValue)
+            }
+            .pickerStyle(.segmented).fixedSize().controlSize(.small)
+            .help("Auto follows the higher peak in the waveform. Choosing a side changes only the graphs.")
+            Spacer(minLength: 0)
+            peak("Left", plot.leftPeak, .left)
+            peak("Right", plot.rightPeak, .right)
+        }
+    }
+
+    private func peak(_ title: LocalizedStringKey, _ value: Float, _ side: BenchPlot.Channel) -> some View {
+        let shown = plot.channel == side
+        return HStack(spacing: 4) {
+            Image(systemName: "waveform").opacity(shown ? 1 : 0).accessibilityHidden(true)
+            Text(title)
+            Text(value, format: .percent.precision(.fractionLength(1)))
+        }
+        .font(.callout.monospacedDigit())
+        .fontWeight(shown ? .semibold : .regular)
+        .foregroundStyle(shown ? Color.primary : .secondary)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(shown ? .isSelected : [])
+    }
+}
+
 struct ScopeGraph: View {
     let plot: BenchPlot
     let spectrum: Bool
@@ -137,6 +173,7 @@ struct ScopeGraph: View {
     private var summary: String {
         if spectrum {
             let bin = plot.spectrum.indices.max { plot.spectrum[$0] < plot.spectrum[$1] } ?? 0
+            if plot.spectrum[bin] == 0 { return NSLocalizedString("Spectrum, silent.", comment:"Bench measurement") }
             return String(format:NSLocalizedString("Spectrum, strongest bin %.0f Hz. Shaded device band 50 to 400 Hz.",comment:"Bench measurement"),Double(bin)*3000/384)
         }
         return String(format:NSLocalizedString("Waveform, %.1f milliseconds. Peak %.1f percent at %.1f milliseconds.",comment:"Bench measurement"),plot.seconds*1000,plot.peak*100,plot.peakMS)
@@ -161,7 +198,7 @@ struct ScopeGraph: View {
                     context.fill(Path(CGRect(x: x,y: 0,width: 1,height: h)), with: .color(Theme.separator.opacity(0.65)))
                 }
                 let values = spectrum ? plot.spectrum : plot.signal
-                let peak = max(0.05,values.map { abs($0) }.max() ?? 0.05)
+                let peak = max(0.05, spectrum ? (values.max() ?? 0) : max(plot.leftPeak, plot.rightPeak))
                 func point(_ i: Int, _ value: Float) -> CGPoint {
                     let v = CGFloat(value/peak)
                     return CGPoint(x: CGFloat(i)*w/CGFloat(max(1,values.count-1)),y: spectrum ? h*(1-0.94*v) : h*(0.5-0.46*v))
@@ -190,7 +227,9 @@ struct ScopeGraph: View {
                 }
             }.font(.caption2).monospacedDigit().foregroundStyle(.secondary)
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel(summary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(plot.channel == .left ? Text("Left") : Text("Right"))
+        .accessibilityValue(Text(verbatim: summary))
     }
 }
 

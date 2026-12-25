@@ -166,6 +166,9 @@ public extension Project {
 }
 
 public struct BenchPlot: Sendable {
+    public enum Channel: Int, Sendable { case left, right }
+    public let channel: Channel
+    public let leftPeak, rightPeak: Float
     public let start: Double
     public let seconds: Double
     public let signal: [Float]
@@ -177,9 +180,10 @@ public struct BenchPlot: Sendable {
     public let peakMS: Double
     public let simultaneous: Int
 
-    init(bake: Bake, progress: Double) {
+    init(bake: Bake, progress: Double, channel requested: Channel? = nil) {
         let window = min(bake.frames, 120)
-        let frame = max(0,min(bake.frames-1,Int(progress*Double(bake.frames))))
+        let fraction = progress.isFinite ? min(1, max(0, progress)) : 0
+        let frame = min(bake.frames-1,Int(fraction*Double(bake.frames)))
         let first = min(bake.frames-window,max(0, frame-window/4))
         start = Double(first)/3000
         seconds = Double(window)/3000
@@ -187,7 +191,17 @@ public struct BenchPlot: Sendable {
         carrier = recipe.hz
         decayMS = recipe.decay*1000
         simultaneous = bake.peakVoices
-        let side = recipe.pan > 0 ? 1 : 0
+        // A newly triggered contact can be muted or much quieter than an
+        // overlapping voice. Inspect the actual mix before quantization.
+        var left: Float = 0, right: Float = 0
+        for i in first..<(first + window) {
+            left = max(left, abs(bake.scope[2*i]))
+            right = max(right, abs(bake.scope[2*i+1]))
+        }
+        leftPeak = left
+        rightPeak = right
+        channel = requested ?? (right > left ? .right : .left)
+        let side = channel.rawValue
         let raw = (first..<(first+window)).map { bake.scope[$0*2+side] }
         signal = raw
         steps = (first..<(first+window)).map { Float(bake.samples[$0*2+side])/127 }
@@ -196,19 +210,39 @@ public struct BenchPlot: Sendable {
         peakMS = Double(first+top)/3
         let count = min(384,bake.frames)
         let base = min(bake.frames-count,max(0,frame-count/4))
-        let values = (0..<count).map { i -> Double in
-            let window = 0.5 - 0.5*cos(2 * .pi * Double(i)/Double(count-1))
-            return Double(bake.scope[(base+i)*2+side]) * window
-        }
-        spectrum = (0...96).map { bin in
-            let omega = 2 * Double.pi * Double(bin)/384
-            let coeff = 2*cos(omega)
-            var a = 0.0, b = 0.0
+        let hann = count == 384 ? Self.fullWindow : Self.window(count)
+        let values = (0..<count).map { Double(bake.scope[(base+$0)*2+side]) * hann[$0] }
+        spectrum = Self.magnitudes(values)
+    }
+
+    private static let fullWindow = window(384)
+    private static func window(_ count: Int) -> [Double] {
+        (0..<count).map { 0.5 - 0.5*cos(2 * .pi * Double($0)/Double(count-1)) }
+    }
+
+    // The display has a fixed 384-sample frequency grid, including short
+    // contacts. Advance independent Goertzel bins together, keeping Double
+    // precision and the same Hann normalization for every contact duration.
+    private static let coefficients: [SIMD4<Double>] = stride(from: 0, through: 96, by: 4).map { first in
+        func coefficient(_ bin: Int) -> Double { 2*cos(2 * Double.pi * Double(bin)/384) }
+        return SIMD4(coefficient(first), coefficient(first+1), coefficient(first+2), coefficient(first+3))
+    }
+
+    private static func magnitudes(_ values: [Double]) -> [Float] {
+        var result = [Float]()
+        result.reserveCapacity(97)
+        for coeff in coefficients {
+            var a = SIMD4<Double>.zero, b = SIMD4<Double>.zero
             for value in values {
-                let next = value + coeff*a-b
-                b = a; a = next
+                let next = value + coeff*a - b
+                b = a
+                a = next
             }
-            return Float(sqrt(max(0, a*a + b*b - coeff*a*b))*4/Double(count))
+            let power = a*a + b*b - coeff*a*b
+            for i in 0..<min(4, 97-result.count) {
+                result.append(Float(sqrt(max(0, power[i]))*4/Double(values.count)))
+            }
         }
+        return result
     }
 }

@@ -80,7 +80,8 @@ int hc_director_proximity_curve(hc_director *d, const float rate_hz[HC_CURVE_POI
 int hc_director_post_contact(hc_director *d, uint32_t kind, float frequencyHz, float decaySeconds,
                              float level, float pan, float durationSeconds, float grainsPerSecond);
 /* Fire at the current sample, ahead of anything still queued. Return 0 for
-   invalid input, 1 for admission, 2 for a steal. */
+   invalid input, 1 for admission, 2 for a steal. The lowest current
+   level * bus gain * fraction of frames remaining is replaced first. */
 int hc_fire(hc_director *d, uint32_t kind, float frequencyHz, float decaySeconds,
             float level, float pan, float durationSeconds, float grainsPerSecond);
 /* Interleaved left/right signed 8-bit samples. Writes exactly 2 * frames bytes. */

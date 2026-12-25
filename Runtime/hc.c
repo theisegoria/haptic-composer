@@ -251,6 +251,9 @@ int hc_gain(hc_director *d, uint32_t bus, float level) {
     d->bus[bus] = level;
     return 1;
 }
+static uint32_t contact_bus(uint32_t kind) {
+    return kind == HC_STICK_SLIP ? HC_SLIDE : kind;
+}
 int hc_fire(hc_director *d, uint32_t kind, float hz, float decay, float level,
             float pan, float duration, float grains) {
     if (!d || !contact_valid(kind,hz,decay,level,pan,duration,grains)) return 0;
@@ -262,7 +265,9 @@ int hc_fire(hc_director *d, uint32_t kind, float hz, float decay, float level,
         float score = -1;
         if (v->age < v->frames) {
             ++active;
-            score = v->level * (v->frames - v->age) / v->frames;
+            /* A gain can change while a voice is playing. Rank the signal
+               reaching the actuator at admission, including muted buses. */
+            score = v->level * d->bus[contact_bus(v->kind)] * (v->frames - v->age) / v->frames;
         }
         if (score < minimum) { minimum = score; slot = i; }
     }
@@ -349,7 +354,7 @@ int hc_render_pulses(hc_director *d, int8_t *stereo, float *scope, uint32_t fram
         for (int i = 0; i < HC_VOICES; ++i) {
             hc_voice *v = &d->voices[i];
             if (v->age >= v->frames) continue;
-            uint32_t bus = v->kind == HC_STICK_SLIP ? HC_SLIDE : v->kind;
+            uint32_t bus = contact_bus(v->kind);
             float s = sample(v) * d->bus[bus];
             left += s * sqrtf(.5f*(1-v->pan));
             right += s * sqrtf(.5f*(1+v->pan));

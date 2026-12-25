@@ -802,3 +802,41 @@ private func project(_ bench: Bench) throws -> Project {
         }
     }
 }
+
+@Test(arguments: [false, true])
+func mutedSlidesCannotDisplaceTheOnlyActiveImpact(stickSlip: Bool) throws {
+    let impact = Event(kind: .impact, time: 0, duration: 0.12, pan: -1, gain: 0.2)
+    let slide = Event(kind: .slide, time: 0, speedMps: 4, duration: 0.12, pan: 1, stickSlip: stickSlip)
+    let bench = Bench(schemaVersion: 1, busGains: ["slide": 0],
+                      events: [impact] + Array(repeating: slide, count: Int(HC_VOICES)))
+    let source = try project(bench)
+    let mix = try Bake(source)
+    let isolated = try Bake(project(Bench(schemaVersion: 1, events: [impact])))
+    #expect(mix.stolen == 1 && mix.peakVoices == Int(HC_VOICES))
+    #expect(mix.scope == isolated.scope)
+    #expect(mix.samples.contains { $0 != 0 })
+    for block in [1, 31, 127, 4096] {
+        let split = try Bake(source, blockFrames: block)
+        #expect(split.samples == mix.samples && split.scope == mix.scope)
+    }
+}
+
+@Test func stealingUsesTheBusGainAtTheTimeOfAdmission() {
+    // The impact is weaker before mixing. Change the slide gain only after
+    // filling all 16 voices. A final hard-right contact competes for one slot.
+    for (gain, keepsImpact) in [(Float(0.1), true), (1, false)] {
+        var d = hc_director()
+        hc_init(&d, 81)
+        #expect(hc_fire(&d, UInt32(HC_IMPACT), 160, 0.025, 0.3, -1, 0.2, 60) == 1)
+        for _ in 1..<HC_VOICES {
+            #expect(hc_fire(&d, UInt32(HC_STICK_SLIP), 160, 0.025, 0.7, 1, 0.2, 60) == 1)
+        }
+        #expect(hc_gain(&d, UInt32(HC_SLIDE), gain) == 1)
+        #expect(hc_fire(&d, UInt32(HC_ROLL), 160, 0.025, 0.75, 1, 0.2, 60) == 2)
+        var stereo = [Int8](repeating: 0, count: 128)
+        hc_render(&d, &stereo, 64)
+        let left = stride(from: 0, to: stereo.count, by: 2).contains { stereo[$0] != 0 }
+        #expect(left == keepsImpact)
+        #expect(d.stolen == 1)
+    }
+}

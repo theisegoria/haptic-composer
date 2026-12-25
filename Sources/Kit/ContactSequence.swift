@@ -8,13 +8,38 @@ public struct ContactSequence: Sendable {
         public let id: UUID
         public let event: Event
         fileprivate let sourceIndex: Int?
+        fileprivate let resolvedDuration: Double?
+
+        /// Geometry belongs to the draft row. A background render may still
+        /// describe a previous edit, or have no entry for a new contact.
+        public var span: Review.Span? {
+            guard (0...60).contains(event.time), let resolvedDuration else { return nil }
+            return Review.Span(startFrame: Int((event.time * Double(ContactSequence.rate)).rounded()),
+                               duration: resolvedDuration)
+        }
+
+        fileprivate func moving(to frame: Int) -> Item {
+            var shifted = event
+            shifted.time = Double(frame) / Double(ContactSequence.rate)
+            return Item(id: id, event: shifted, sourceIndex: sourceIndex, resolvedDuration: resolvedDuration)
+        }
     }
 
     public struct Review: Sendable {
-        public struct Span: Sendable {
+        public struct Span: Equatable, Sendable {
             public let startFrame, frames: Int
             public let duration: Double
             public var endFrame: Int { startFrame + frames }
+            public var latestStartFrame: Int {
+                let rate = ContactSequence.rate
+                return rate * 60 - max(frames, Int((duration * Double(rate)).rounded(.up)))
+            }
+
+            fileprivate init(startFrame: Int, duration: Double) {
+                self.startFrame = startFrame
+                self.duration = duration
+                frames = Int((Float(duration) * Float(ContactSequence.rate)).rounded())
+            }
         }
 
         public let project: Project
@@ -39,10 +64,20 @@ public struct ContactSequence: Sendable {
     public static let limit = 4096
     private let project: Project
     private let source: Data
-    private let original: [Event]
+    private let bench: Bench
+    private var original: [Event] { bench.events }
     private let latestStart: [Contact: Int]
     public private(set) var items: [Item]
     public let materialIDs: [String]
+
+    /// Resolve just the edited contact, including its material and tag rules.
+    /// Start at zero so a tail past 60 seconds can still be dragged back in.
+    private static func duration(_ event: Event, in bench: Bench, project: Project) -> Double? {
+        if let duration = event.duration { return (0.005...60).contains(duration) ? duration : nil }
+        var contact = event
+        contact.time = 0
+        return try? Recipe(contact, bench, project).duration
+    }
 
     public init(_ project: Project) throws {
         let data = try project.input ?? JSONEncoder().encode(Bench.demo)
@@ -53,12 +88,16 @@ public struct ContactSequence: Sendable {
         // and rules. Keep an inserted contact within the same 60 s limit.
         latestStart = try Dictionary(uniqueKeysWithValues: Contact.allCases.map { kind in
             let recipe = try Recipe(Event(kind: kind, time: 0), bench, project)
-            return (kind, Self.rate * 60 - Int((recipe.duration * Double(Self.rate)).rounded(.up)))
+            return (kind, Review.Span(startFrame: 0, duration: recipe.duration).latestStartFrame)
         })
         self.project = project
         source = data
-        original = bench.events
-        items = bench.events.enumerated().map { Item(id: UUID(), event: $0.element, sourceIndex: $0.offset) }
+        self.bench = bench
+        items = try bench.events.enumerated().map { index, event in
+            if index.isMultiple(of: 128) { try Task.checkCancellation() }
+            return Item(id: UUID(), event: event, sourceIndex: index,
+                        resolvedDuration: Self.duration(event, in: bench, project: project))
+        }
         materialIDs = Set(project.bench.materials.map(\.id) + Array(Material.stock.keys) +
                           Array((bench.materials ?? [:]).keys)).sorted()
     }
@@ -74,36 +113,51 @@ public struct ContactSequence: Sendable {
         var updated = event
         if updated.kind != .slide { updated.stickSlip = nil }
         if updated == items[i].event { return }
-        items[i] = Item(id: id, event: updated, sourceIndex: items[i].sourceIndex)
+        items[i] = Item(id: id, event: updated, sourceIndex: items[i].sourceIndex,
+                        resolvedDuration: Self.duration(updated, in: bench, project: project))
     }
 
     /// A pointer gesture snaps to whole actuator frames. Text edits keep
     /// their input precision until the standard bake rounds to a frame.
     public mutating func moveStart(_ id: UUID, toFrame frame: Int, length: Int, duration: Double? = nil) {
         guard (15...Self.rate * 60).contains(length),
-              var event = items.first(where: { $0.id == id })?.event else { return }
-        let actual = event.duration ?? duration
-        var required = length
-        if let actual, (0.005...60).contains(actual) {
-            required = max(length, Int((actual * Double(Self.rate)).rounded(.up)))
+              let i = items.firstIndex(where: { $0.id == id }) else { return }
+        let row = items[i]
+        let limit: Int
+        if let span = row.span {
+            limit = span.latestStartFrame
+        } else {
+            // An invalid field can temporarily leave a draft without a recipe.
+            var required = length
+            if let actual = row.resolvedDuration ?? row.event.duration ?? duration, (0.005...60).contains(actual) {
+                required = max(length, Int((actual * Double(Self.rate)).rounded(.up)))
+            }
+            limit = Self.rate * 60 - required
         }
-        let limit = Self.rate * 60 - required
-        let clipped = min(max(0, frame), limit)
-        event.time = Double(clipped) / Double(Self.rate)
-        update(id, event: event)
+        items[i] = row.moving(to: min(max(0, frame), limit))
     }
 
     @discardableResult public mutating func add(_ kind: Contact, at frame: Int) -> UUID? {
         guard items.count < Self.limit else { return nil }
         let time = Double(min(max(0, frame), latestStart[kind] ?? 0)) / Double(Self.rate)
-        let row = Item(id: UUID(), event: Event(kind: kind, time: time), sourceIndex: nil)
+        let event = Event(kind: kind, time: time)
+        let row = Item(id: UUID(), event: event, sourceIndex: nil,
+                       resolvedDuration: Self.duration(event, in: bench, project: project))
         items.append(row)
         return row.id
     }
 
+    /// Never move an appended contact earlier to make room for its tail.
+    @discardableResult public mutating func add(_ kind: Contact, after id: UUID) -> UUID? {
+        guard let span = items.first(where: { $0.id == id })?.span,
+              let last = latestStart[kind], span.endFrame <= last else { return nil }
+        return add(kind, at: span.endFrame)
+    }
+
     @discardableResult public mutating func duplicate(_ id: UUID) -> UUID? {
         guard items.count < Self.limit, let i = items.firstIndex(where: { $0.id == id }) else { return nil }
-        let row = Item(id: UUID(), event: items[i].event, sourceIndex: items[i].sourceIndex)
+        let row = Item(id: UUID(), event: items[i].event, sourceIndex: items[i].sourceIndex,
+                       resolvedDuration: items[i].resolvedDuration)
         items.insert(row, at: i + 1)
         return row.id
     }
@@ -125,10 +179,7 @@ public struct ContactSequence: Sendable {
     func movingStarts(_ moves: [ContactSchedule.Move]) -> Self {
         var result = self
         for move in moves {
-            let row = items[move.index]
-            var event = row.event
-            event.time = Double(move.startFrame) / Double(Self.rate)
-            result.items[move.index] = Item(id: row.id, event: event, sourceIndex: row.sourceIndex)
+            result.items[move.index] = items[move.index].moving(to: move.startFrame)
         }
         return result
     }
@@ -145,10 +196,9 @@ public struct ContactSequence: Sendable {
             guard let span = review.spans[row.id], span.startFrame == frame else { continue }
             if cursor != frame {
                 while review.starts[cursor] != nil { cursor += 1 }
-                var event = row.event
-                event.time = Double(cursor) / Double(Self.rate)
-                guard event.time + span.duration <= 60 else { return false }
-                result[i] = Item(id: row.id, event: event, sourceIndex: row.sourceIndex)
+                let shifted = row.moving(to: cursor)
+                guard shifted.event.time + span.duration <= 60 else { return false }
+                result[i] = shifted
             }
             cursor += 1
         }
@@ -202,8 +252,7 @@ public struct ContactSequence: Sendable {
         var spans = [UUID: Review.Span]()
         var starts = [Int: Int]()
         for (row, recipe) in zip(ordered, bake.recipes) {
-            let frames = Int((Float(recipe.duration) * Float(Self.rate)).rounded())
-            spans[row.id] = .init(startFrame: recipe.start, frames: frames, duration: recipe.duration)
+            spans[row.id] = .init(startFrame: recipe.start, duration: recipe.duration)
             starts[recipe.start, default: 0] += 1
         }
         let review = Review(project: next, frames: bake.frames, queuePeak: bake.queuePeak,

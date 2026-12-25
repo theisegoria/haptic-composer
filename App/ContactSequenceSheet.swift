@@ -72,8 +72,8 @@ private struct SequenceEditor: View {
                 if singleContact { Text("Apply switches the bench to Events.").foregroundStyle(.secondary) }
                 Text(verbatim: "\(sequence.items.count.formatted()) / 4,096").monospacedDigit()
             }
-            ContactTimeline(items: sequence.items, review: review, selected: $selected) { id, start, length in
-                sequence.moveStart(id, toFrame: start, length: length, duration: review?.spans[id]?.duration)
+            ContactTimeline(items: sequence.items, selected: $selected) { id, start, length in
+                sequence.moveStart(id, toFrame: start, length: length)
                 changed()
             }
             Divider()
@@ -88,7 +88,7 @@ private struct SequenceEditor: View {
                     let row = sequence.items[index]
                     VStack(alignment: .leading, spacing: 10) {
                         ContactInspector(event: binding(for: row), materialIDs: sequence.materialIDs,
-                                         span: valid ? review?.spans[row.id] : nil).id(row.id)
+                                         span: row.span).id(row.id)
                         if valid, let review, review.simultaneous(with: row.id) > 1 {
                             HStack {
                                 Text("Same start frame").foregroundStyle(.secondary)
@@ -171,12 +171,17 @@ private struct SequenceEditor: View {
             Menu("Add Contact", systemImage: "plus") {
                 ForEach(Contact.allCases, id: \.self) { kind in
                     Button(kind.title) {
-                        let start = selected.flatMap { review?.spans[$0]?.endFrame } ?? 0
-                        selected = sequence.add(kind, at: start)
+                        guard let selected else { return }
+                        guard let added = sequence.add(kind, after: selected) else {
+                            issue = String(localized: "These contacts would extend beyond 60 seconds.")
+                            return
+                        }
+                        self.selected = added
                         changed()
                     }
                 }
-            }.labelStyle(.titleAndIcon).fixedSize().disabled(full)
+            }.labelStyle(.titleAndIcon).fixedSize()
+                .disabled(full || index.flatMap { sequence.items[$0].span } == nil)
             Spacer()
             Button("Duplicate", systemImage: "plus.square.on.square") {
                 guard let selected else { return }

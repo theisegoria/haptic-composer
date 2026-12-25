@@ -111,6 +111,80 @@ private let sequenceFixture = Data(#"""
     #expect(try sequence.review().spans[row.id]?.startFrame == 179_984)
 }
 
+@Test func sequenceRapidAddUsesTheCurrentDraftBeforeAnotherReview() throws {
+    var project = Project()
+    project.bench.singleEvent = true
+    project.input = sequenceFixture
+    var sequence = try ContactSequence(project)
+    let initial = try sequence.review()
+    let id = sequence.items[0].id
+    let copy = sequence.duplicate(id)
+    let duplicate = try #require(copy)
+    #expect(initial.spans[duplicate] == nil)
+    var event = sequence.items[1].event
+    event.time = 1.5002
+    event.duration = 0.0051
+    sequence.update(duplicate, event: event)
+    // No render between these edits. The 3 kHz director rounds the new
+    // contact to 4,501 and uses 15 frames, even with sub-frame input.
+    let added = sequence.add(.detent, after: duplicate)
+    let detent = try #require(added)
+    let next = sequence.add(.roll, after: detent)
+    let roll = try #require(next)
+    let review = try sequence.review()
+    #expect(review.spans[duplicate]?.startFrame == 4_501)
+    #expect(review.spans[detent]?.startFrame == 4_516)
+    #expect(review.spans[roll]?.startFrame == 4_606)
+    #expect(review.frames == 5_956)
+    for item in sequence.items { #expect(item.span == review.spans[item.id]) }
+    let reopened = try Project.read(review.project.encoded())
+    let baked = try Bake(reopened)
+    #expect(baked.recipes.map(\.start) == [0,1_500,4_501,4_516,4_606])
+    #expect(try Engine.Session(reopened).duration == Double(review.frames)/3_000)
+    #expect(try TimingReview(project: reopened, blockFrames: 127).matchesSingleFrame)
+    let wav = Engine.actuatorClip(baked)
+    try #require(wav.count == 44 + 4 * review.frames)
+    #expect(stride(from:45,to:wav.count,by:2).map { Int8(bitPattern:wav[$0]) } == baked.samples)
+    if let path = ProcessInfo.processInfo.environment["HAPTIC_CONTACT_REPLAY"] {
+        try reopened.encoded().write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+    }
+}
+
+@Test func sequenceDraftRecomputesTaggedLengthsAndRejectsUnintendedOverlap() throws {
+    var project = Project()
+    project.input = sequenceFixture
+    var rule = ContactRule(id: "tagged", kind: "impact", material: "sample", tag: "gravel")
+    rule.damping = 0.5
+    project.bench.rules.append(rule)
+    var sequence = try ContactSequence(project)
+    let first = sequence.items[0]
+    let previous = try #require(try sequence.review().spans[first.id])
+    var edited = first.event
+    edited.kind = .impact
+    edited.duration = nil
+    sequence.update(first.id, event: edited)
+    let span = try #require(sequence.items[0].span)
+    #expect(previous.frames == 1_200 && span.frames == 1_065)
+    let added = sequence.add(.detent, after: first.id)
+    let id = try #require(added)
+    #expect(sequence.items.last?.span?.startFrame == 2_565)
+    // A gesture that began with the previous review cannot clamp to its old length.
+    sequence.moveStart(first.id, toFrame: Int.max, length: previous.frames, duration: previous.duration)
+    let last = try #require(sequence.items[0].span)
+    #expect(last.startFrame == span.latestStartFrame)
+    #expect((179_999...180_000).contains(last.endFrame))
+    let snapshot = sequence.items
+    let rejected = sequence.add(.slide, after: first.id)
+    #expect(rejected == nil && sequence.items == snapshot)
+    let checked = try sequence.review()
+    #expect(checked.spans[id]?.startFrame == 2_565)
+    #expect(checked.spans[first.id] == last)
+    edited.duration = 0.004
+    sequence.update(first.id, event: edited)
+    let invalid = sequence.add(.roll, after: first.id)
+    #expect(invalid == nil && sequence.items[0].span == nil)
+}
+
 @Test func sequenceMaximumBurstUsesRuntimeQueueAndStateRelease() throws {
     var project = Project()
     project.bench.states = StateMix()

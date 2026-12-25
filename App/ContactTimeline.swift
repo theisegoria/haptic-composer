@@ -27,7 +27,6 @@ extension Contact {
 /// the horizontal scale frozen until the gesture commits one frame change.
 struct ContactTimeline: View {
     let items: [ContactSequence.Item]
-    let review: ContactSequence.Review?
     @Binding var selected: UUID?
     let move: (UUID, Int, Int) -> Void
     @State private var moving: Block?
@@ -38,18 +37,24 @@ struct ContactTimeline: View {
         let row: Int
         let kind: Contact
         let length: Int
+        let latestStart: Int
         var frame: Int
 
-        init(_ item: ContactSequence.Item, _ span: ContactSequence.Review.Span?) {
+        init(_ item: ContactSequence.Item) {
             let rate = Double(ContactSequence.rate)
             let time = item.event.time
             id = item.id
-            frame = time.isFinite ? Int((max(0, min(60, time)) * rate).rounded()) : 0
             kind = item.event.kind
             row = Contact.allCases.firstIndex(of: kind) ?? 0
-            if let duration = item.event.duration, (0.005...60).contains(duration) {
-                length = Int((Float(duration) * Float(rate)).rounded())
-            } else { length = span?.frames ?? 90 }
+            if let span = item.span {
+                frame = span.startFrame
+                length = span.frames
+                latestStart = span.latestStartFrame
+            } else {
+                frame = time.isFinite ? Int((max(0, min(60, time)) * rate).rounded()) : 0
+                length = 90
+                latestStart = ContactSequence.rate * 60 - 90
+            }
         }
 
         func rect(scale: Double, height: CGFloat) -> CGRect {
@@ -59,7 +64,7 @@ struct ContactTimeline: View {
     }
 
     var body: some View {
-        let blocks = items.map { Block($0, review?.spans[$0.id]) }
+        let blocks = items.map { Block($0) }
         let end = min(ContactSequence.rate * 60, max(1500, blocks.map { $0.frame + $0.length }.max() ?? 0))
         let lanes = CGFloat(Contact.allCases.count) * rowHeight
         HStack(alignment: .top, spacing: 10) {
@@ -118,7 +123,7 @@ struct ContactTimeline: View {
                         selected = initial.id
                         var changed = initial
                         let offset = Int((value.translation.width / scale).rounded())
-                        changed.frame = min(ContactSequence.rate * 60 - initial.length, max(0, initial.frame + offset))
+                        changed.frame = min(initial.latestStart, max(0, initial.frame + offset))
                         moving = changed
                     }.onEnded { value in
                         if let moving, abs(value.translation.width) > 1 {

@@ -20,9 +20,8 @@ struct ContactScheduleSheet: View {
         return Request(milliseconds: value, blockFrames: blockFrames)
     }
     private var current: ContactSchedule? {
-        guard let request, let schedule, schedule.report.blockFrames == request.blockFrames,
-              schedule.report.allowedDelayFrames == request.milliseconds * (ContactSequence.rate / 1000) else { return nil }
-        return schedule
+        guard let request else { return nil }
+        return schedule?.adjusting(maximumDelayMS: request.milliseconds, blockFrames: request.blockFrames)
     }
 
     var body: some View {
@@ -99,13 +98,13 @@ struct ContactScheduleSheet: View {
         .padding(22)
         .frame(width: 825, height: 540)
         .task(id: request) {
-            schedule = nil
             issue = nil
-            guard let request else { return }
+            guard let request, current == nil else { return }
             do {
                 try await Task.sleep(for: .milliseconds(120))
                 let result = try await Self.evaluate(sequence, request)
                 try Task.checkCancellation()
+                guard request == self.request else { return }
                 schedule = result
             } catch { if !Task.isCancelled { issue = error.localizedDescription } }
         }

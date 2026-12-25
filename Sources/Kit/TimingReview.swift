@@ -40,7 +40,19 @@ public struct TimingReview: Codable, Equatable, Sendable {
     public var busiest: Block? { preloadedBlocks.max { $0.updates < $1.updates } }
 
     public init(project: Project, blockFrames: Int = Int(HC_REPORT_FRAMES)) throws {
-        let bake = try Bake(project, blockFrames: blockFrames)
+        try self.init(project: project, blockFrames: blockFrames, bake: Bake(project, blockFrames: blockFrames))
+    }
+
+    /// Keep the plan, timing metrics and waveform comparison on the same render.
+    /// Only the reference is independently rendered one frame at a time.
+    static func checkedDraft(_ sequence: ContactSequence, blockFrames: Int) throws
+        -> (ContactSequence.Review, Bake, TimingReview) {
+        let (draft, bake) = try sequence.checkedDraft(blockFrames: blockFrames)
+        let review = try TimingReview(project: draft.project, blockFrames: blockFrames, bake: bake)
+        return (draft, bake, review)
+    }
+
+    private init(project: Project, blockFrames: Int, bake: Bake) throws {
         try Task.checkCancellation()
         let reference = try Bake(project, blockFrames: 1)
         schemaVersion = 1

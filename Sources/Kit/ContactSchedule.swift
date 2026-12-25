@@ -135,14 +135,45 @@ public struct ContactSchedule: Sendable {
     /// applying this draft, or publishing a new project with --out.
     public let proposal: ContactSequence?
 
+    /// The delay limit only gates acceptance. Reuse measured results for this
+    /// exact draft and callback size. Raising a previously blocked limit past
+    /// the threshold still requires a fresh render of the proposed timeline.
+    public func adjusting(maximumDelayMS: Int, blockFrames: Int) -> ContactSchedule? {
+        guard (0...60_000).contains(maximumDelayMS), blockFrames == report.blockFrames else { return nil }
+        let allowed = maximumDelayMS * report.sampleRate / 1000
+        if allowed == report.allowedDelayFrames { return self }
+        let blocked = report.status != .timelineLimit && report.requiredDelayFrames > allowed
+        if report.status == .delayLimit && !blocked { return nil }
+        let first = blocked ? report.moves.first { $0.delayFrames > allowed }?.index : report.firstBlockedIndex
+        let revised = Report(version: report.version, sampleRate: report.sampleRate, blockFrames: blockFrames,
+            voiceCapacity: report.voiceCapacity, queueCapacity: report.queueCapacity,
+            contactCount: report.contactCount, stateUpdates: report.stateUpdates,
+            allowedDelayFrames: allowed, requiredDelayFrames: report.requiredDelayFrames,
+            requiredMilliseconds: report.requiredMilliseconds, fixedStates: report.fixedStates,
+            status: blocked ? .delayLimit : report.status, firstBlockedIndex: first, before: report.before,
+            after: blocked ? nil : report.after, difference: blocked ? nil : report.difference, moves: report.moves)
+        return ContactSchedule(report: revised, proposal: blocked ? nil : proposal)
+    }
+
+    private init(report: Report, proposal: ContactSequence?) {
+        self.report = report
+        self.proposal = proposal
+    }
+
     public init(_ sequence: ContactSequence, maximumDelayMS: Int, blockFrames: Int = Int(HC_REPORT_FRAMES)) throws {
+        var unused: Project?
+        try self.init(sequence, maximumDelayMS: maximumDelayMS, blockFrames: blockFrames, checked: &unused)
+    }
+
+    /// The command-line writer can publish the exact project it just checked.
+    /// The editor only retains the proposal, without a second encoded input.
+    private init(_ sequence: ContactSequence, maximumDelayMS: Int, blockFrames: Int, checked: inout Project?) throws {
         guard (0...60_000).contains(maximumDelayMS), (1...4_096).contains(blockFrames) else {
             throw StudioError("Use a delay budget of 0 to 60,000 ms and a callback size of 1 to 4,096 frames.")
         }
         let rate = Int(HC_RATE), capacity = Int(HC_QUEUE_CAPACITY), voices = Int(HC_VOICES)
         let allowed = maximumDelayMS * rate / 1000
-        let (current, originalBake) = try sequence.checkedDraft()
-        let timing = try TimingReview(project: current.project, blockFrames: blockFrames)
+        let (current, originalBake, timing) = try TimingReview.checkedDraft(sequence, blockFrames: blockFrames)
         try Task.checkCancellation()
         guard timing.matchesSingleFrame, current.spans.count == sequence.items.count else {
             throw StudioError("The source timeline did not pass the single-frame check.")
@@ -217,17 +248,17 @@ public struct ContactSchedule: Sendable {
             difference = Difference(originalBake, originalBake)
         } else {
             let next = sequence.movingStarts(moves)
-            let (revised, newBake) = try next.checkedDraft()
-            let checked = try TimingReview(project: revised.project, blockFrames: blockFrames)
+            let (revised, newBake, comparison) = try TimingReview.checkedDraft(next, blockFrames: blockFrames)
             guard revised.fixedStateFrames == current.fixedStateFrames,
-                  checked.matchesSingleFrame, checked.voiceSteals == 0, checked.intraFrameDrains == 0,
-                  checked.rejected == 0, checked.contactUpdates == timing.contactUpdates,
-                  checked.stateUpdates == timing.stateUpdates else {
+                  comparison.matchesSingleFrame, comparison.voiceSteals == 0, comparison.intraFrameDrains == 0,
+                  comparison.rejected == 0, comparison.contactUpdates == timing.contactUpdates,
+                  comparison.stateUpdates == timing.stateUpdates else {
                 throw StudioError("The proposed timeline did not pass runtime validation.")
             }
             status = .ready
             proposal = next
-            after = Metrics(checked)
+            checked = revised.project
+            after = Metrics(comparison)
             difference = Difference(originalBake, newBake)
         }
         report = Report(version: 1, sampleRate: rate, blockFrames: blockFrames, voiceCapacity: voices,
@@ -267,18 +298,21 @@ public struct ContactSchedule: Sendable {
         guard !source.bench.singleEvent else {
             throw StudioError("Switch the bench to Events or import a sequence before planning contact starts.")
         }
-        let schedule = try Self(ContactSequence(source), maximumDelayMS: delay, blockFrames: block ?? Int(HC_REPORT_FRAMES))
+        var checked: Project?
+        let schedule = try Self(ContactSequence(source), maximumDelayMS: delay,
+                                blockFrames: block ?? Int(HC_REPORT_FRAMES), checked: &checked)
         if let output {
             guard output.pathExtension.lowercased() == Studio.projectExtension else {
                 throw StudioError("Choose a new .hapticrules project.")
             }
-            guard let proposal = schedule.proposal else { throw StudioError(schedule.report.summary) }
+            guard schedule.proposal != nil else { throw StudioError(schedule.report.summary) }
             var result = bytes
             if schedule.report.status == .ready {
-                let revised = try proposal.review().project.encoded()
-                try history.record(revised, op: "Plan Contact Starts")
+                guard let checked else { throw StudioError("The proposed timeline did not pass runtime validation.") }
+                try history.record(checked.encoded(), op: "Plan Contact Starts")
                 result = try history.encoded()
             }
+            try Task.checkCancellation()
             try result.write(to: output, options: .withoutOverwriting)
         }
         return try json ? schedule.report.json() : schedule.report.summary

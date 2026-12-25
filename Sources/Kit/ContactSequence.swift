@@ -240,13 +240,13 @@ public struct ContactSequence: Sendable {
         try checkedDraft().review
     }
 
-    func checkedDraft() throws -> (review: Review, bake: Bake) {
+    func checkedDraft(blockFrames: Int = Int(HC_REPORT_FRAMES)) throws -> (review: Review, bake: Bake) {
         var next = context.project
         if next.bench.singleEvent { next.bench.singleEvent = false }
         next.input = try eventData()
         next.inputName = context.project.inputName ?? "Contacts.json"
         try Task.checkCancellation()
-        let bake = try Bake(next)
+        let bake = try Bake(next, blockFrames: blockFrames)
         let ordered = items.sorted { ($0.event.time * Double(Self.rate)).rounded() < ($1.event.time * Double(Self.rate)).rounded() }
         var spans = [UUID: Review.Span]()
         var starts = [Int: Int]()

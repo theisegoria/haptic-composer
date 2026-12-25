@@ -15,6 +15,50 @@ private func silentBurst(_ count: Int, duration: Double = 0.5) throws -> Contact
     return try scheduledContacts(Array(repeating: event, count: count), states: true)
 }
 
+@Test func planSharesTheCallbackRenderAndChecksIndependentTiming() throws {
+    let events = (0..<35).map { i in
+        Event(kind: .slide, time: 3.995, speedMps: 0.25, duration: 0.018,
+              pan: i.isMultiple(of: 2) ? -0.8 : 0.8, stickSlip: i.isMultiple(of: 3))
+    }
+    let draft = try scheduledContacts(events, states: true)
+    let source = try draft.review()
+    for block in [1, 31, 127, 4096] {
+        let (review, render, timing) = try TimingReview.checkedDraft(draft, blockFrames: block)
+        let separate = try TimingReview(project: source.project, blockFrames: block)
+        #expect(timing == separate)
+        #expect(timing.matchesSingleFrame)
+        #expect(timing.blockFrames == block && review.spans == source.spans)
+        #expect(review.queuePeak == timing.queuePeak && review.drains == timing.intraFrameDrains)
+        let reference = try Bake(source.project, blockFrames: 1)
+        #expect(render.scope == reference.scope && render.samples == reference.samples)
+    }
+}
+
+@Test func delayEditsReuseOnlyAnAlreadyCheckedTimeline() throws {
+    // Three waves of 16 voices require 0, 10 and 20 ms. The first blocked
+    // row changes when the middle group fits, even before a proposal is ready.
+    let draft = try silentBurst(48, duration: 0.01)
+    let ready = try ContactSchedule(draft, maximumDelayMS: 20, blockFrames: 7)
+    #expect(ready.report.status == .ready)
+    for ms in [0, 9, 10, 19, 20, 60_000] {
+        let reused = try #require(ready.adjusting(maximumDelayMS: ms, blockFrames: 7))
+        let fresh = try ContactSchedule(draft, maximumDelayMS: ms, blockFrames: 7)
+        #expect(reused.report == fresh.report)
+        #expect(reused.proposal?.items == fresh.proposal?.items)
+        if ms < 20 {
+            #expect(reused.report.firstBlockedIndex == (ms < 10 ? 16 : 32))
+            #expect(reused.report.after == nil && reused.report.difference == nil && reused.proposal == nil)
+        }
+    }
+    let blocked = try ContactSchedule(draft, maximumDelayMS: 0, blockFrames: 7)
+    #expect(blocked.adjusting(maximumDelayMS: 10, blockFrames: 7)?.report.firstBlockedIndex == 32)
+    #expect(blocked.adjusting(maximumDelayMS: 20, blockFrames: 7) == nil)
+    #expect(ready.adjusting(maximumDelayMS: 20, blockFrames: 32) == nil)
+    #expect(ready.adjusting(maximumDelayMS: Int.max, blockFrames: 7) == nil)
+    #expect(ready.adjusting(maximumDelayMS: -1, blockFrames: 7) == nil)
+    #expect(ready.proposal != nil && ready.report.after != nil)
+}
+
 @Test func planKeepsFixedReleasesAndRequiresTheFullOnsetBudget() throws {
     let draft = try silentBurst(32)
     let original = try draft.review()
@@ -115,6 +159,7 @@ private func silentBurst(_ count: Int, duration: Double = 0.5) throws -> Contact
     #expect(fit.report.after?.preloadedRejections == 0)
     let narrow = try ContactSchedule(draft, maximumDelayMS: 0, blockFrames: 32)
     #expect(narrow.report.status == .unchanged)
+    #expect(narrow.adjusting(maximumDelayMS: 100, blockFrames: 32)?.report.status == .unchanged)
     #expect(try narrow.proposal?.review().project.input == draft.review().project.input)
 
     let reserved = try ContactSchedule(scheduledContacts(events, states: true), maximumDelayMS: 148, blockFrames: 1024)
@@ -190,6 +235,9 @@ private func silentBurst(_ count: Int, duration: Double = 0.5) throws -> Contact
     #expect(rejected.report.firstBlockedIndex == 16)
     #expect(rejected.report.requiredDelayFrames == 3_000)
     #expect(rejected.proposal == nil)
+    let lower = try #require(rejected.adjusting(maximumDelayMS: 0, blockFrames: 32))
+    #expect(lower.report.status == .timelineLimit && lower.report.firstBlockedIndex == 16)
+    #expect(lower.proposal == nil && lower.report.after == nil && lower.report.difference == nil)
 
     let saturated = try scheduledContacts(Array(repeating: Event(kind: .detent, time: 0, duration: 0.005), count: 4096))
     let full = try ContactSchedule(saturated, maximumDelayMS: 1_275, blockFrames: 1)
@@ -235,6 +283,9 @@ private func silentBurst(_ count: Int, duration: Double = 0.5) throws -> Contact
     #expect(!FileManager.default.fileExists(atPath: output.path))
     #expect(try Engine.run(command + args + out + ["--json"]) == json)
     let published = try Data(contentsOf: output)
+    let preview = try ContactSchedule(ContactSequence(Project.read(data)), maximumDelayMS: 500)
+    let checked = try #require(preview.proposal)
+    #expect(try Project.read(published) == checked.review().project)
     #expect(throws: (any Error).self) { try Engine.run(command + args + out) }
     #expect(throws: (any Error).self) { try Engine.run(command + args + ["--out",input.path]) }
     #expect(try Data(contentsOf: output) == published)

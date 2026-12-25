@@ -78,6 +78,7 @@ import UniformTypeIdentifiers
 }
 
 struct TriggerTrialSheet: View {
+    let document: StudioDocument
     let action: PressAction
     let materials: [SurfacePreset]
     @Environment(\.dismiss) private var dismiss
@@ -94,6 +95,7 @@ struct TriggerTrialSheet: View {
     @State private var summary: TriggerTrial.Report?
     @State private var failure: String?
     @State private var saved: URL?
+    @State private var saving = false
     private var choice: DualSensePort? { ports.first { $0.id == selected } }
     private var running: Bool { worker != nil }
 
@@ -184,7 +186,7 @@ struct TriggerTrialSheet: View {
                     Button("Start 12-second test",action:start)
                         .buttonStyle(.borderedProminent).disabled(choice == nil || !active)
                 }
-            }
+            }.disabled(saving)
         }
         .padding(24).frame(width:480)
         .onDisappear { stop(.inactive) }
@@ -262,16 +264,26 @@ struct TriggerTrialSheet: View {
     }
 
     private func save() {
-        guard let session, !running else { return }
+        guard let session, !running, !saving else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = "Right-trigger.json"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try session.encodedReport().write(to:url,options:.atomic)
-            failure = nil
-            saved = url
-        } catch { failure = error.localizedDescription }
+        saving = true
+        saved = nil
+        Task {
+            defer { saving = false }
+            do {
+                let report = try session.encodedReport()
+                try await Engine.writeEditorExport(to:url,document:{
+                    (document.configuration?.fileURL,document.history)
+                }) { staged in
+                    try report.write(to:staged)
+                }
+                failure = nil
+                saved = url
+            } catch { failure = error.localizedDescription }
+        }
     }
 }
 

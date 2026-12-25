@@ -91,6 +91,7 @@ struct PressSettings: View {
 }
 
 struct PressEditor: View {
+    let document: StudioDocument
     let action: PressAction
     let materials: [SurfacePreset]
     @State private var position = 0.5
@@ -107,7 +108,7 @@ struct PressEditor: View {
                     Text("Material press").font(.title2.bold())
                     Spacer()
                     Button("Test resistance…",systemImage:"gamecontroller") { testOpen = true }
-                        .sheet(isPresented:$testOpen) { TriggerTrialSheet(action:action,materials:materials) }
+                        .sheet(isPresented:$testOpen) { TriggerTrialSheet(document:document,action:action,materials:materials) }
                 }
                 Text("Uncalibrated. Export writes the static curve. The host handles yield and release.")
                     .font(.callout).foregroundStyle(.secondary)

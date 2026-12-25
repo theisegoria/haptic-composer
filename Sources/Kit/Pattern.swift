@@ -1,4 +1,107 @@
 import Foundation
+import Darwin
+
+/// A replacement is valid only for the file that was selected, and only
+/// while it stays independent of the project, event source and undo history.
+private struct ExportFile: Equatable {
+    let device: dev_t
+    let inode: ino_t
+    let seconds, nanoseconds: Int
+
+    init?(at url: URL, project: URL?, events: URL?, history: HistoryTimeline?) throws {
+        guard url.pathExtension.lowercased() != Studio.projectExtension else {
+            throw StudioError("Choose a destination separate from project files.")
+        }
+        var file = stat()
+        guard lstat(url.path, &file) == 0 else {
+            if errno == ENOENT { return nil }
+            throw StudioError("Could not check this export destination.")
+        }
+        guard file.st_mode & S_IFMT == S_IFREG, file.st_nlink == 1 else {
+            throw StudioError("Choose a new destination instead of a folder or linked file.")
+        }
+        device = file.st_dev
+        inode = file.st_ino
+        seconds = file.st_ctimespec.tv_sec
+        nanoseconds = file.st_ctimespec.tv_nsec
+
+        func protect(_ input: URL) throws {
+            var item = stat()
+            if stat(input.path, &item) == 0, item.st_dev == file.st_dev, item.st_ino == file.st_ino {
+                throw StudioError("Choose a destination separate from the rules, events and linked history assets.")
+            }
+        }
+        if let events { try protect(events) }
+        guard let project else { return }
+        try protect(project)
+        let saved = try HistoryTimeline(data: Data(contentsOf: project), tool: Studio.cli)
+        // The shared journal keeps its state snapshots private. Decode only
+        // their reference lists, without restoring the historical projects.
+        struct Links: Decodable { let references: [HistoryReference] }
+        struct Change: Decodable { let before, after: Links }
+        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        var paths = Set<String>()
+        for timeline in [saved, history].compactMap({ $0 }) {
+            guard timeline.warnings.isEmpty else {
+                throw StudioError("Recover this project's history before replacing existing files.")
+            }
+            paths.formUnion(timeline.references.map(\.path))
+            for step in timeline.steps {
+                try Task.checkCancellation()
+                let change = try decoder.decode(Change.self, from: encoder.encode(step))
+                paths.formUnion(change.before.references.map(\.path))
+                paths.formUnion(change.after.references.map(\.path))
+            }
+        }
+        // A command can also open the project through a symlink in a different folder.
+        let roots = Set([project.deletingLastPathComponent(), project.resolvingSymlinksInPath().deletingLastPathComponent()])
+        for root in roots {
+            for path in paths {
+                let asset = root.appendingPathComponent(path)
+                try protect(asset)
+                // Folder references pin their manifest, which may also be a JSON report destination.
+                if url.lastPathComponent.lowercased() == "manifest.json" {
+                    try protect(asset.appendingPathComponent("manifest.json"))
+                }
+            }
+        }
+    }
+}
+
+private struct CheckedExport {
+    let url, folder, staged: URL
+    let project, events: URL?
+    let prior: ExportFile?
+
+    init(to url: URL, project: URL?, events: URL? = nil, history: HistoryTimeline? = nil) throws {
+        try Task.checkCancellation()
+        self.url = url
+        self.project = project
+        self.events = events
+        prior = try ExportFile(at: url, project: project, events: events, history: history)
+        folder = url.deletingLastPathComponent().appendingPathComponent(".hc-export-\(UUID().uuidString)", isDirectory: true)
+        staged = folder.appendingPathComponent(url.lastPathComponent)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: url.pathExtension.lowercased() == "tactilelibrary")
+    }
+
+    func publish(history: HistoryTimeline? = nil) throws {
+        try Task.checkCancellation()
+        guard try ExportFile(at: url, project: project, events: events, history: history) == prior else {
+            throw StudioError("The output changed during export. Choose the destination again.")
+        }
+        try Task.checkCancellation()
+        if prior == nil {
+            try FileManager.default.moveItem(at: staged, to: url)
+        } else {
+            guard try staged.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                throw StudioError("Choose a new library folder.")
+            }
+            _ = try FileManager.default.replaceItemAt(url, withItemAt: staged)
+        }
+    }
+
+    func cleanUp() { try? FileManager.default.removeItem(at: folder) }
+}
 
 extension Engine {
     static func encode(_ object: [String: Any]) throws -> Data {
@@ -219,19 +322,20 @@ extension Engine {
         try fm.moveItem(at: staging, to: output)
     }
 
-    /// Resolve links and compare file identities too. A second name on a case-insensitive
-    /// volume or a hard link can refer to the input despite having a different path.
-    private static func checkDestination(_ output: URL, inputs: [URL]) throws {
-        let target = output.resolvingSymlinksInPath()
-        guard FileManager.default.fileExists(atPath: target.path) else { return }
-        let identity = try target.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
-        for input in inputs {
-            let source = input.resolvingSymlinksInPath()
-            let sourceID = try source.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
-            if source == target || (sourceID != nil && identity?.isEqual(sourceID) == true) {
-                throw StudioError("Choose a destination separate from the rules and event files.")
-            }
+    /// Keep the bake off the main actor. A link can change without changing
+    /// the actual bench, so ask the live document again before publishing.
+    @concurrent public static func writeEditorExport(to destination: URL,
+        document: @MainActor @Sendable () -> (URL?, HistoryTimeline?),
+        write: @Sendable (URL) throws -> Void) async throws {
+        let (source, history) = await document()
+        let output = try CheckedExport(to: destination, project: source, history: history)
+        defer { output.cleanUp() }
+        try write(output.staged)
+        let (current, updated) = await document()
+        guard current == source else {
+            throw StudioError("The project moved during export. Choose the destination again.")
         }
+        try output.publish(history: updated)
     }
 
     public static func run(_ arguments: [String]) throws -> String {
@@ -246,14 +350,14 @@ extension Engine {
         }
         if arguments.count == 4, arguments[2] == "--out", ["export", "trigger"].contains(arguments[0]) {
             let source = url(1), output = url(3)
-            try checkDestination(output, inputs: [source])
+            let target = try CheckedExport(to: output, project: source)
+            defer { target.cleanUp() }
             let project = try Project.read(Data(contentsOf: source))
-            if arguments[0] == "trigger" {
-                try export(project, as: "tactiletrigger", to: output)
-                return "Wrote \(arguments[3])."
-            }
-            try export(project, to: output)
-            return arguments[3]
+            let trigger = arguments[0] == "trigger"
+            let format = trigger ? "tactiletrigger" : output.pathExtension.lowercased()
+            try export(project, as: format, to: target.staged)
+            try target.publish()
+            return trigger ? "Wrote \(arguments[3])." : arguments[3]
         }
         if arguments.first == "calibrate" { return try CalibrationSession.command(arguments) }
         if arguments.first == "bake", arguments.count >= 4, arguments[3] == "--profiles" {
@@ -322,9 +426,9 @@ extension Engine {
         if arguments.first == "render", arguments.count == 4 || arguments.count == 6,
            arguments[arguments.count-2] == "--out" {
             let destination = url(arguments.count - 1)
-            let inputs = arguments.count == 6 ? [url(1),url(3)] : [url(1)]
-            try checkDestination(destination, inputs: inputs)
             guard destination.pathExtension.lowercased() == "s8" else { throw StudioError("Choose a .s8 filename.") }
+            let target = try CheckedExport(to: destination, project: url(1), events: arguments.count == 6 ? url(3) : nil)
+            defer { target.cleanUp() }
             var p = try Project.read(Data(contentsOf: url(1)))
             if arguments.count == 6 {
                 guard arguments[2] == "--events" else { throw StudioError(help) }
@@ -337,7 +441,8 @@ extension Engine {
             catch let error as StudioError {
                 throw StudioError("\(p.inputName ?? url(1).lastPathComponent): \(error.message)")
             }
-            try Data(bake.samples.map { UInt8(bitPattern: $0) }).write(to: destination, options: .atomic)
+            try bake.samples.withUnsafeBytes { try Data($0).write(to: target.staged) }
+            try target.publish()
             return "\(bake.frames) stereo frames, \(bake.peakVoices) peak voices, \(bake.stolen) steals."
         }
         throw StudioError(help)

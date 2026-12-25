@@ -161,7 +161,7 @@ struct Editor: View {
             } else { ProgressView("Preparing bench") }
         case .mechanisms:
             if let action = document.project.bench.press {
-                PressEditor(action: action, materials: document.project.bench.materials)
+                PressEditor(document: document, action: action, materials: document.project.bench.materials)
             } else {
                 DialEditor(project: project)
             }
@@ -300,7 +300,11 @@ struct Editor: View {
         let task = Task { [session] in
             defer { exportJob = nil }
             do {
-                try await Self.write(source, as: format, to: url, reusing: session)
+                try await Engine.writeEditorExport(to: url, document: {
+                    (document.configuration?.fileURL, document.history)
+                }) { staged in
+                    try Engine.export(source, as: format, to: staged, reusing: session)
+                }
                 guard !Task.isCancelled, document.project == source else { return }
                 output = url
             } catch is CancellationError {
@@ -313,8 +317,4 @@ struct Editor: View {
         exportJob = (source, task)
     }
 
-    @concurrent private static func write(_ source: Project, as format: String,
-                                          to url: URL, reusing session: Engine.Session?) async throws {
-        try Engine.export(source, as: format, to: url, reusing: session)
-    }
 }

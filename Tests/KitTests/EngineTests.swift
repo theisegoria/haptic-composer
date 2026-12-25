@@ -331,6 +331,125 @@ private func project(_ bench: Bench) throws -> Project {
     #expect(try Data(contentsOf: alias) == input)
 }
 
+@Test func commandExportsPreservePinnedAssetsAcrossUndoAndRedo() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    let rules = root.appendingPathComponent("Source.hapticrules")
+    let author = try Project().encoded()
+    try author.write(to: rules)
+    let via = root.appendingPathComponent("via")
+    try fm.createSymbolicLink(at: via, withDestinationURL: root)
+    let alias = root.appendingPathComponent("ProjectAlias/Source.hapticrules")
+    try fm.createDirectory(at: alias.deletingLastPathComponent(), withIntermediateDirectories: false)
+    try fm.createSymbolicLink(at: alias, withDestinationURL: rules)
+    for (command, format) in [("render","s8"), ("export","tactilepattern"), ("trigger","tactiletrigger")] {
+        let pinned = root.appendingPathComponent("Original." + format)
+        let original = Data("authored \(format)".utf8)
+        try original.write(to: pinned)
+        var history = try HistoryTimeline(data: author, tool: Studio.cli)
+        history.enable()
+        try history.link(HistoryReference.make(file: pinned, relativeTo: rules, kind: "reference", role: "original"))
+        for state in ["active", "redo", "undo"] {
+            if state == "redo" { try history.undo() }
+            if state == "undo" { try history.redo(); try history.unlink(role: "original") }
+            let archive = try history.encoded()
+            try archive.write(to: rules)
+            for (input, output) in [(rules, pinned), (rules, via.appendingPathComponent(pinned.lastPathComponent)), (alias, pinned)] {
+                #expect(throws: StudioError.self) { try Engine.run([command, input.path, "--out", output.path]) }
+                #expect(try Data(contentsOf: pinned) == original)
+                #expect(try Data(contentsOf: rules) == archive)
+            }
+        }
+        let ordinary = root.appendingPathComponent("Output." + format)
+        try original.write(to: ordinary)
+        _ = try Engine.run([command, rules.path, "--out", ordinary.path])
+        #expect(try Data(contentsOf: ordinary) != original)
+    }
+}
+
+@Test func editorExportsPreserveSavedAndUnsavedPinsAndReportManifests() async throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    let rules = root.appendingPathComponent("Source.hapticrules")
+    let drive = root.appendingPathComponent("Drive.s8")
+    let report = root.appendingPathComponent("R2.json")
+    let bundle = root.appendingPathComponent("Review", isDirectory: true)
+    let manifest = bundle.appendingPathComponent("manifest.json")
+    let original = Data("preserve".utf8)
+    try fm.createDirectory(at: bundle, withIntermediateDirectories: false)
+    for file in [drive, report, manifest] { try original.write(to: file) }
+    let author = try Project().encoded()
+    try author.write(to: rules)
+    var history = try HistoryTimeline(data: author, tool: Studio.cli)
+    history.enable()
+    try history.link(HistoryReference.make(file: bundle, relativeTo: rules, kind: "review", role: "folder"))
+    try history.link(HistoryReference.make(file: drive, relativeTo: rules, kind: "preview", role: "reference"))
+    let archive = try history.encoded()
+    try archive.write(to: rules)
+    // Branching removed the saved drive from live history. The report is only in live redo.
+    try history.undo()
+    try history.link(HistoryReference.make(file: report, relativeTo: rules, kind: "trial", role: "reference"))
+    try history.undo()
+    let live = history
+    for file in [drive, report, manifest] {
+        await #expect(throws: StudioError.self) {
+            try await Engine.writeEditorExport(to: file, document: { (rules, live) }) { staged in
+                if file == drive { try Engine.export(Project(), to: staged) }
+                else { try Data("{}".utf8).write(to: staged) }
+            }
+        }
+        #expect(try Data(contentsOf: file) == original)
+    }
+    #expect(try Data(contentsOf: rules) == archive)
+    let marker = root.appendingPathComponent("linked")
+    await #expect(throws: StudioError.self) {
+        try await Engine.writeEditorExport(to: report, document: {
+            (rules, FileManager.default.fileExists(atPath: marker.path) ? live : nil)
+        }) { staged in
+            try Data("{}".utf8).write(to: staged)
+            try Data().write(to: marker)
+        }
+    }
+    #expect(fm.fileExists(atPath: marker.path))
+    #expect(try Data(contentsOf: report) == original)
+}
+
+@Test func editorExportsCheckReplacementAndCleanUpCancelledWrites() async throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    let file = root.appendingPathComponent("Output.s8")
+    let arrival = Data("new edits".utf8)
+    for gain in [0.0, 1.0] {
+        try await Engine.writeEditorExport(to: file, document: { (nil, nil) }) { staged in
+            var project = Project()
+            project["gain"] = gain
+            try Engine.export(project, to: staged)
+        }
+        #expect(try Data(contentsOf: file).allSatisfy { $0 == 0 } == (gain == 0))
+    }
+    await #expect(throws: StudioError.self) {
+        try await Engine.writeEditorExport(to: file, document: { (nil, nil) }) { staged in
+            try Engine.export(Project(), to: staged)
+            try arrival.write(to: file, options: .atomic)
+        }
+    }
+    let job = Task {
+        try await Engine.writeEditorExport(to: file, document: { (nil, nil) }) { staged in
+            try Engine.export(Project(), to: staged)
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+    }
+    await #expect(throws: CancellationError.self) { try await job.value }
+    #expect(try Data(contentsOf: file) == arrival)
+    #expect(try fm.contentsOfDirectory(atPath: root.path) == [file.lastPathComponent])
+}
+
 @Test func editorExportAndTiming() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)

@@ -6,6 +6,7 @@ struct Controls: View {
     let space: ComposerSpace
     let material: String?
     let rule: String?
+    let eventMaterials: RuleMaterials.EventIndex
     let session: Engine.Session?
 
     var body: some View {
@@ -75,13 +76,19 @@ struct Controls: View {
     @ViewBuilder private var ruleFields: some View {
         if let i = project.bench.rules.firstIndex(where: { $0.id == rule }) {
             let item = $project.bench.rules[i]
+            let materials = RuleMaterials(project, events: eventMaterials)
             heading("Condition")
             Picker("Event", selection: item.kind) {
                 ForEach(["impact","slide","roll","fracture","detent"],id:\.self) { Text(LocalizedStringKey($0.capitalized)).tag($0) }
             }
             Picker("Material B", selection: item.material) {
                 Text("Any").tag(String?.none)
-                ForEach(project.bench.materials) { Text(verbatim:$0.displayName).tag(Optional($0.id)) }
+                ForEach(materials.ids, id: \.self) { id in
+                    materials[id].label.tag(Optional(id))
+                }
+                if case let .unavailable(id) = materials[item.wrappedValue.material] {
+                    materials[id].label.tag(Optional(id)).disabled(true)
+                }
             }
             LabeledContent("Tag") {
                 TextField("Any tag", text: Binding(get: { item.wrappedValue.tag ?? "" },
@@ -195,15 +202,17 @@ struct MaterialList: View {
 
 struct RuleList: View {
     let project: Project
+    let eventMaterials: RuleMaterials.EventIndex
     @Binding var selected: String?
     var body: some View {
+        let materials = RuleMaterials(project, events: eventMaterials)
         List(selection: $selected) {
             Section("Most specific first") {
                 ForEach(project.bench.orderedRules) { rule in
                     HStack(spacing: 14) {
                         Label(LocalizedStringKey(rule.kind.capitalized), systemImage: "waveform").font(.headline)
                         VStack(alignment: .leading) {
-                            Text(project.bench.materials.first { $0.id == rule.material }?.displayName ?? String(localized:"Any material"))
+                            materials[rule.material].label
                             if let tag = rule.tag {
                                 Label { Text(verbatim: tag) } icon: { Image(systemName: "tag") }
                                     .font(.caption).accessibilityLabel(Text("Tag")).accessibilityValue(Text(verbatim: tag))
@@ -216,6 +225,17 @@ struct RuleList: View {
                     }.padding(.vertical,7).tag(rule.id)
                 }
             }
+        }
+    }
+}
+
+private extension RuleMaterials.Target {
+    var label: Text {
+        switch self {
+        case .any: Text("Any material")
+        case .preset(let preset): Text(verbatim: preset.displayName)
+        case .event(let id): Text("\(id) · Event file")
+        case .unavailable(let id): Text("\(id) · Unavailable")
         }
     }
 }

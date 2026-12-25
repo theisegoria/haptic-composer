@@ -16,6 +16,77 @@ private let sequenceFixture = Data(#"""
 }
 """#.utf8)
 
+private func corkProject() throws -> Project {
+    let examples = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Examples")
+    var project = Project()
+    project.inputName = "ContactBench.json"
+    project.input = try Data(contentsOf: examples.appendingPathComponent("ContactBench.json"))
+    return project
+}
+
+@Test func ruleMaterialsTargetOnlyTheEmbeddedCorkImpactAfterReopen() throws {
+    var project = try corkProject()
+    let original = try Bake(project).recipes
+    let index = RuleMaterials.EventIndex(project.input)
+    let materials = RuleMaterials(project, events: index)
+    let sequence = try ContactSequence(project)
+    #expect(materials.ids.sorted() == sequence.materialIDs)
+    let cork = try #require(materials.ids.first { $0 == "cork" })
+    #expect(materials[cork] == .event("cork"))
+    #expect(materials[nil] == .any)
+    var rule = ContactRule(id: "mute-cork", kind: "impact", material: cork)
+    rule.gain = 0
+    project.bench.rules.insert(rule, at: 0)
+
+    let reopened = try Project.read(project.encoded())
+    #expect(reopened.input == project.input)
+    #expect(reopened.bench.materials == SurfacePreset.stock)
+    let restored = RuleMaterials(reopened, events: .init(reopened.input))
+    #expect(restored[reopened.bench.rules.first?.material] == .event("cork"))
+    let changed = try Bake(reopened).recipes
+    try #require(changed.count == original.count && changed.count == 6)
+    #expect(original[0].level > 0 && original[1].level > 0)
+    #expect(changed[1].start == 600 && changed[1].level == 0)
+    for i in changed.indices where i != 1 {
+        #expect(changed[i].level == original[i].level)
+    }
+    if let path = ProcessInfo.processInfo.environment["HAPTIC_RULE_REPLAY"] {
+        try reopened.encoded().write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+    }
+}
+
+@Test func ruleMaterialsSwitchByContentAndKeepMissingConditionsDistinctFromAny() throws {
+    var project = try corkProject()
+    let original = project.input
+    let oldIndex = RuleMaterials.EventIndex(original)
+    let rule = ContactRule(id: "cork-only", kind: "impact", material: "cork")
+    project.bench.rules.append(rule)
+    project.input = sequenceFixture // Same file name, different material library.
+    let pending = RuleMaterials(project, events: oldIndex)
+    #expect(!pending.ids.contains("cork"))
+    #expect(pending[rule.material] == .unavailable("cork"))
+    let newIndex = RuleMaterials.EventIndex(project.input)
+    let reopened = try Project.read(project.encoded())
+    let current = RuleMaterials(reopened, events: newIndex)
+    #expect(current["sample"] == .event("sample"))
+    #expect(current[reopened.bench.rules.last?.material] == .unavailable("cork"))
+    #expect(current[nil] == .any)
+    project.input = original
+    #expect(RuleMaterials(project, events: oldIndex)[rule.material] == .event("cork"))
+
+    // Preset changes must take effect without refreshing the event index.
+    let named = SurfacePreset(id: "cork", name: "Studio cork")
+    project.bench.materials.append(named)
+    project.bench.materials.removeAll { $0.id == "stone" }
+    let updated = RuleMaterials(project, events: oldIndex)
+    #expect(updated.ids.filter { $0 == "cork" }.count == 1)
+    #expect(updated["cork"] == .preset(named))
+    let fallback = try #require(SurfacePreset.stock.first { $0.id == "stone" })
+    #expect(updated["stone"] == .preset(fallback))
+    #expect(updated.ids.count == Set(updated.ids).count)
+}
+
 @Test func sequenceEditsPreserveHostFieldsAndSourceIdentity() throws {
     var project = Project()
     project.bench.singleEvent = true

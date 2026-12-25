@@ -58,6 +58,57 @@ public struct ContactRule: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Material B conditions use the same identifiers as the event renderer. Event
+/// definitions lack the mechanical fields required for a full surface preset.
+public struct RuleMaterials: Sendable {
+    /// Cache only the input-dependent part. Editing a rule or renaming a preset
+    /// must not decode the sequence again, even when it contains 4,096 events.
+    public struct EventIndex: Sendable {
+        private struct Header: Decodable { let materials: [String: Material]? }
+        fileprivate let input: Data?
+        fileprivate let ids: [String]
+
+        public init(_ input: Data? = nil) {
+            self.input = input
+            let header = input.flatMap { try? JSONDecoder().decode(Header.self, from: $0) }
+            ids = header?.materials?.keys.sorted() ?? []
+        }
+    }
+
+    public enum Target: Sendable, Equatable {
+        case any
+        case preset(SurfacePreset)
+        case event(String)
+        case unavailable(String)
+    }
+
+    public let ids: [String]
+    private let targets: [String: Target]
+
+    public init(_ project: Project, events: EventIndex) {
+        var ids: [String] = []
+        var targets: [String: Target] = [:]
+        for preset in project.bench.materials + SurfacePreset.stock where targets[preset.id] == nil {
+            ids.append(preset.id)
+            targets[preset.id] = .preset(preset)
+        }
+        // Never offer another document's materials while the new index loads.
+        if events.input == project.input {
+            for id in events.ids where targets[id] == nil {
+                ids.append(id)
+                targets[id] = .event(id)
+            }
+        }
+        self.ids = ids
+        self.targets = targets
+    }
+
+    public subscript(id: String?) -> Target {
+        guard let id else { return .any }
+        return targets[id] ?? .unavailable(id)
+    }
+}
+
 public struct Workbench: Codable, Sendable, Equatable {
     public var materials = SurfacePreset.stock
     public var rules = Contact.allCases.map { ContactRule(id: $0.rawValue, kind: $0.rawValue) }

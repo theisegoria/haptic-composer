@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ · Event file": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%@ · Event file"}},"ja":{"stringUnit":{"state":"translated","value":"%@・イベントファイル"}}}},
+    "%@ · Unavailable": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%@ · Unavailable"}},"ja":{"stringUnit":{"state":"translated","value":"%@・使用不可"}}}},
     "Cannot clear the previous staging slot.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Cannot clear the previous staging slot."}},"ja":{"stringUnit":{"state":"needs_review","value":"前回の一時データを消去できません。"}}}},
     "Cannot find the source project.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Cannot find the source project."}},"ja":{"stringUnit":{"state":"needs_review","value":"元のプロジェクトが見つかりません。"}}}},
     "Cannot lock the local channel.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Cannot lock the local channel."}},"ja":{"stringUnit":{"state":"needs_review","value":"チャンネルをロックできません。"}}}},

@@ -26,6 +26,7 @@ struct Editor: View {
     @State private var rule: String? = "impact"
     @State private var time = 0.0
     @State private var session: Engine.Session?
+    @State private var eventMaterials = RuleMaterials.EventIndex()
     @State private var playing = false
     @State private var failure: String?
     @State private var output: URL?
@@ -64,7 +65,8 @@ struct Editor: View {
                 statusBar
             }
             .inspector(isPresented: $inspector) {
-                Controls(project: project, space: space, material: material, rule: rule, session: session)
+                Controls(project: project, space: space, material: material, rule: rule,
+                         eventMaterials: eventMaterials, session: session)
                     .inspectorColumnWidth(min: 205, ideal: 235, max: 350)
             }
         }
@@ -139,6 +141,12 @@ struct Editor: View {
             }
         }
         .sheet(isPresented: $profiles) { ProfileSheet(project: document.project) { output = $0 } }
+        .task(id: document.project.input) {
+            let input = document.project.input
+            let index = await Self.indexMaterials(input)
+            guard !Task.isCancelled, document.project.input == input else { return }
+            eventMaterials = index
+        }
         .task(id: document.project) { await refresh(document.project) }
         .task(id: playing) { if playing { await play() } }
         .onChange(of: index) { playing = false }
@@ -152,7 +160,7 @@ struct Editor: View {
     @ViewBuilder private var workspace: some View {
         switch space {
         case .materials: MaterialList(project: document.project, selected: $material)
-        case .rules: RuleList(project: document.project, selected: $rule)
+        case .rules: RuleList(project: document.project, eventMaterials: eventMaterials, selected: $rule)
         case .bench:
             if let failure {
                 ContentUnavailableView("Preview unavailable", systemImage: "exclamationmark.triangle", description: Text(LocalizedStringKey(failure)))
@@ -250,6 +258,10 @@ struct Editor: View {
             failure = error.localizedDescription
         }
         busy = false
+    }
+
+    @concurrent private static func indexMaterials(_ input: Data?) async -> RuleMaterials.EventIndex {
+        RuleMaterials.EventIndex(input)
     }
 
     @concurrent private static func prepare(_ project: Project) async throws -> Engine.Session {

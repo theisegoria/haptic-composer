@@ -1,6 +1,32 @@
 import Foundation
 import Darwin
 
+/// Read the authoring file once. An edit must use the same verified cursor
+/// for the visible project and for the history carried into its copy.
+struct RulesEdit {
+    let project: Project
+    private let original: Data
+    private let history: HistoryTimeline
+
+    init(_ source: URL) throws {
+        original = try Data(contentsOf: source)
+        history = try HistoryTimeline(data: original, tool: Studio.cli)
+        project = try Project.read(history.current)
+    }
+
+    func encoded(_ updated: Project, op: String, keepHistory: Bool) throws -> Data {
+        // Sharing copies omit the archive even when nothing changed.
+        guard keepHistory else { return try updated.encoded() }
+        // Reformatting legacy JSON alone must not discard a pending redo.
+        guard updated != project else { return original }
+        let bytes = try updated.encoded()
+        guard history.enrolled else { return bytes }
+        var copy = history
+        try copy.record(bytes, op: op)
+        return try copy.encoded()
+    }
+}
+
 /// A replacement is valid only for the file that was selected, and only
 /// while it stays independent of the project, event source and undo history.
 private struct ExportFile: Equatable {
@@ -377,7 +403,8 @@ extension Engine {
         if arguments.first == "timing" { return try timingCommand(arguments) }
         if arguments.first == "events" { return try ContactSequence.command(arguments) }
         if ["press","press-sweep"].contains(arguments.first ?? ""), arguments.count >= 2, arguments.count.isMultiple(of: 2) {
-            var project = try Project.read(Data(contentsOf: url(1)))
+            let source = try RulesEdit(url(1))
+            var project = source.project
             let bench = project.bench
             var press = bench.press ?? PressAction(material: bench.b)
             var output: URL?
@@ -423,7 +450,8 @@ extension Engine {
             if let output {
                 guard output.pathExtension == Studio.projectExtension else { throw StudioError(help) }
                 project.bench.press = press
-                try project.encoded().write(to: output, options: .withoutOverwriting)
+                let bytes = try source.encoded(project, op: "Edit Material Press", keepHistory: true)
+                try bytes.write(to: output, options: .withoutOverwriting)
             }
             return String(decoding: try encoder.encode(report), as: UTF8.self)
         }
@@ -461,11 +489,12 @@ extension Engine {
     /// Creates a state project, or copies one with edited heartbeat or proximity settings.
     static func stateCommand(_ arguments: [String]) throws -> String {
         var options = Array(arguments.dropFirst())
-        var project = Project()
-        if let source = options.first, !source.hasPrefix("--") {
-            project = try Project.read(Data(contentsOf: URL(fileURLWithPath: source)))
+        var source: RulesEdit?
+        if let path = options.first, !path.hasPrefix("--") {
+            source = try RulesEdit(URL(fileURLWithPath: path))
             options.removeFirst()
         }
+        var project = source?.project ?? Project()
         guard options.count >= 2, options.count.isMultiple(of: 2) else { throw StudioError(help) }
         var mix = project.bench.states ?? StateMix()
         var output: String?
@@ -509,7 +538,8 @@ extension Engine {
               !fixed || seen.isDisjoint(with:["--proximity-rates","--proximity-strengths"]) else { throw StudioError(help) }
         if fixed { mix.proximityCurve = nil }
         project.bench.states = mix
-        try project.encoded().write(to: URL(fileURLWithPath: output), options: .withoutOverwriting)
+        let bytes = try source?.encoded(project, op: "Edit Continuous States", keepHistory: true) ?? project.encoded()
+        try bytes.write(to: URL(fileURLWithPath: output), options: .withoutOverwriting)
         return output
     }
 }

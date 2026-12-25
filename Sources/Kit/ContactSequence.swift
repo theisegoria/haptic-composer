@@ -271,6 +271,16 @@ public struct ContactSequence: Sendable {
     static func command(_ arguments: [String]) throws -> String {
         guard arguments.count > 1 else { throw StudioError(Engine.help) }
         func url(_ i: Int) -> URL { URL(fileURLWithPath: arguments[i]) }
+        func editOutput(startingAt index: Int) throws -> (url: URL, keepHistory: Bool) {
+            var options = arguments.dropFirst(index)
+            let keep = options.first == "--keep-history" || options.last == "--keep-history"
+            if options.first == "--keep-history" { options.removeFirst() }
+            else if keep { options.removeLast() }
+            guard options.count == 2, options.first == "--out", let path = options.last else {
+                throw StudioError(Engine.help)
+            }
+            return (URL(fileURLWithPath: path), keep)
+        }
         switch arguments[1] {
         case "plan":
             return try ContactSchedule.command(arguments)
@@ -278,17 +288,22 @@ public struct ContactSequence: Sendable {
             let sequence = try Self(Project.read(Data(contentsOf: url(2))))
             try sequence.review().export(to: url(4))
             return sequence.items.count == 1 ? "Exported 1 contact." : "Exported \(sequence.items.count) contacts."
-        case "import" where arguments.count == 6 && arguments[4] == "--out":
-            var project = try Project.read(Data(contentsOf: url(2)))
+        case "import":
+            let output = try editOutput(startingAt: 4)
+            let source = try RulesEdit(url(2))
+            var project = source.project
             project.input = try Data(contentsOf: url(3))
             project.inputName = url(3).lastPathComponent
             let sequence = try Self(project)
             let result = try sequence.review()
-            try publish(result.project.encoded(), to: url(5), extension: Studio.projectExtension)
+            let bytes = try source.encoded(result.project, op: "Import Contacts", keepHistory: output.keepHistory)
+            try publish(bytes, to: output.url, extension: Studio.projectExtension)
             let unit = sequence.items.count == 1 ? "contact" : "contacts"
             return "Imported \(sequence.items.count) \(unit), \(result.frames) stereo frames."
-        case "stagger" where arguments.count == 7 && arguments[3] == "--event" && arguments[5] == "--out":
-            var sequence = try Self(Project.read(Data(contentsOf: url(2))))
+        case "stagger" where arguments.count >= 5 && arguments[3] == "--event":
+            let output = try editOutput(startingAt: 5)
+            let source = try RulesEdit(url(2))
+            var sequence = try Self(source.project)
             guard let index = Int(arguments[4]), sequence.items.indices.contains(index) else {
                 throw StudioError("Choose a zero-based event index within the sequence.")
             }
@@ -300,7 +315,8 @@ public struct ContactSequence: Sendable {
                 throw StudioError("The staggered contacts would extend beyond 60 seconds.")
             }
             let next = try sequence.review()
-            try publish(next.project.encoded(), to: url(6), extension: Studio.projectExtension)
+            let bytes = try source.encoded(next.project, op: "Stagger Contacts", keepHistory: output.keepHistory)
+            try publish(bytes, to: output.url, extension: Studio.projectExtension)
             return "Staggered \(count) contacts. Peak queue \(prior.queuePeak) → \(next.queuePeak), voice steals \(prior.voiceSteals) → \(next.voiceSteals)."
         default: throw StudioError(Engine.help)
         }

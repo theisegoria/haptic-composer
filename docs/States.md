@@ -29,7 +29,9 @@ haptic-composer states --proximity-rates 1,2,4,8,12 --proximity-strengths 0.2,0.
 haptic-composer states build/Curve.hapticrules --proximity-curve fixed --out build/Fixed.hapticrules
 ```
 
-Supplying one table keeps the other at its saved or default values. The command copies an existing project when a path precedes the options. Readers reject a table with a missing point, a decrease or a value out of range. The drive export, sampled library and [profile batch](Profiles.md) all render with the saved tables. A proximity entry in a profile index then ends its summary with `Custom proximity curve.`
+Supplying one table keeps the other at its saved or default values. The command copies an existing project when a path precedes the options. If the source keeps history, the copy retains its links and records the change as one undoable edit. New and plain projects stay plain. Use [history extract](STUDIO_PROJECT.md) to remove private undo data before sharing.
+
+Readers reject a table with a missing point, a decrease or a value out of range. The drive export, sampled library and [profile batch](Profiles.md) all render with the saved tables. A proximity entry in a profile index then ends its summary with `Custom proximity curve.`
 
 A C host copies the same ten numbers with `hc_director_proximity_curve`. Two NULL tables restore the fixed mapping. A changed rate applies from the next pulse. Invalid tables return 0 and leave the director untouched.
 

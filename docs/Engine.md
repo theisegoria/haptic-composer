@@ -26,7 +26,11 @@ cmp Examples/ContactBench.json "$work/Events.json"
 "$cli" timing "$work/Contacts.hapticrules" --block-frames 128
 ```
 
-The event commands validate the whole sequence with the project rules and require a new output path. Import and stagger create clean projects with Events active, omitting saved undo history. Export reads the embedded sequence even while Single contact is active. An unchanged input retains its original bytes. Edits preserve material definitions, bus gains and extra JSON fields on the event file and its rows. A duplicate inherits the original row’s extra fields. Formatting can change on edited files. The supported range is 1 to 4,096 contacts.
+The event commands validate the whole sequence with the project rules and require a new output path. Import and stagger activate Events and omit saved undo history and links by default. For a working copy, append `--keep-history` to either command. If the source keeps history, each change adds one undoable edit to the copy. A plain project stays plain.
+
+History can include deleted events and private inputs. Before sharing a working copy, use [history extract](STUDIO_PROJECT.md) and review the embedded events. Asset links stay relative to the project folder, so a copy saved elsewhere may need relinking.
+
+Export reads the embedded sequence even while Single contact is active. An unchanged input retains its original bytes. Edits preserve material definitions, bus gains and extra JSON fields on the event file and its rows. A duplicate inherits the original row’s extra fields. Formatting can change on edited files. The supported range is 1 to 4,096 contacts.
 
 ### Separate simultaneous starts
 

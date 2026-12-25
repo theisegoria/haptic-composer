@@ -47,7 +47,7 @@ public struct Project: Codable, Sendable, Equatable {
 
     public static func read(_ data: Data) throws -> Project {
         let project: Self
-        do { project = try JSONDecoder().decode(Self.self,from:data) }
+        do { project = try HistoryTimeline.decodeDocument(Self.self, from: data, tool: Studio.cli) }
         catch DecodingError.keyNotFound(let key,let context) {
             let field = (context.codingPath.map(\.stringValue)+[key.stringValue]).joined(separator:".")
             throw StudioError("Missing project field: \(field).")

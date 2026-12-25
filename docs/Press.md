@@ -55,6 +55,8 @@ The sweep runs a 1 kHz control loop with one second of travel, 100 ms fully pres
 
 To create a new v2 project from a v1 file, run `haptic-composer press Examples/Sample.hapticrules --material wood --out build/Press.hapticrules`. The output path must be unused. The original file is preserved. The zone report goes to standard output.
 
+If the source keeps history, the copy retains its links and records the press change as one undoable edit. Plain projects stay plain. Use [history extract](STUDIO_PROJECT.md) to remove private undo data before sharing.
+
 With indentation d and radius R, the rigid sphere approximation uses F = 4 E √R d¹·⁵ / (3 (1 − ν²)). E is in pascals. Clamp 8 F / calibrationForceN to 0…8, then round to the nearest supported strength in 1…8. Residual is compiled minus requested strength. A fully released mechanism sends an independent off state.
 
 Initialise one zeroed `hc_press_state` per contact. Call `hc_press_update` with monotonic milliseconds, a normalised position, a ten-byte strength array, the zone-nine force and a yield policy. Pass zero force threshold to disable yielding. Poll until the off state is delivered. The host consumes returned flags and submits any controller reports through its own adapter. Identical reports are coalesced. A 50 ms minimum interval is an initial offline setting. Respect the device's actual limit if longer.

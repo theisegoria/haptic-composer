@@ -404,6 +404,88 @@ private func corkProject() throws -> Project {
     #expect(try sequence.review().spans.count == 6)
 }
 
+@Test func eventCopiesKeepPrivateHistoryOnlyOnRequest() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let output = root.appendingPathComponent("Copies")
+    try fm.createDirectory(at: output, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+    let source = root.appendingPathComponent("Source.hapticrules")
+    let events = root.appendingPathComponent("Burst.json")
+    let burst = try JSONEncoder().encode(Bench(schemaVersion: 1, events: [
+        Event(kind: .impact, time: 0.1), Event(kind: .detent, time: 0.1)
+    ]))
+    try burst.write(to: events)
+    var project = Project()
+    project.bench.singleEvent = true
+    var history = try HistoryTimeline(data: project.encoded(), tool: Studio.cli)
+    history.enable()
+    let pin = try HistoryReference.make(file: events, relativeTo: source, kind: "events", role: "input")
+    try history.link(pin)
+    let original = try history.encoded()
+    try original.write(to: source)
+
+    let imported = output.appendingPathComponent("Imported.hapticrules")
+    let staggered = output.appendingPathComponent("Staggered.hapticrules")
+    let edits = [
+        (["events", "import", source.path, events.path], imported, "Import Contacts"),
+        (["events", "stagger", imported.path, "--event", "1"], staggered, "Stagger Contacts")
+    ]
+    for (args, destination, label) in edits {
+        let shared = output.appendingPathComponent("Shared-" + destination.lastPathComponent)
+        _ = try Engine.run(args + ["--out", shared.path])
+        let flat = try HistoryTimeline(data: Data(contentsOf: shared), tool: Studio.cli)
+        #expect(!flat.enrolled && flat.references.isEmpty)
+        let command = args + ["--out", destination.path, "--keep-history"]
+        _ = try Engine.run(command)
+        let saved = try Data(contentsOf: destination)
+        var copy = try HistoryTimeline(data: saved, tool: Studio.cli)
+        try copy.verify()
+        #expect(copy.projectId == history.projectId && copy.references == [pin])
+        #expect(copy.cursor == history.cursor + 1 && copy.undoName == label)
+        #expect(copy.current == flat.current)
+        let edited = try Project.read(copy.current)
+        #expect(!edited.bench.singleEvent && edited.inputName == "Burst.json")
+        let previous = history.current
+        history = copy
+        try copy.undo()
+        #expect(copy.current == previous)
+        #expect(throws: (any Error).self) { try Engine.run(command) }
+        #expect(try Data(contentsOf: destination) == saved)
+    }
+    #expect(try Data(contentsOf: source) == original)
+    #expect(try Data(contentsOf: events) == burst)
+}
+
+@Test func eventImportValidatesTheArchiveEvenWhenSharing() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    let source = root.appendingPathComponent("Source.hapticrules")
+    let events = root.appendingPathComponent("Draft.json")
+    let output = root.appendingPathComponent("Edited.hapticrules")
+    try sequenceFixture.write(to: events)
+    let plain = try Project().encoded()
+    var history = try HistoryTimeline(data: plain, tool: Studio.cli)
+    history.enable()
+    var fields = try #require(JSONSerialization.jsonObject(with: history.encoded()) as? [String: Any])
+    fields["name"] = "Conflicting edit"
+    let damaged = try JSONSerialization.data(withJSONObject: fields)
+    try damaged.write(to: source)
+    let args = ["events", "import", source.path, events.path, "--out", output.path]
+    for flags: [String] in [[], ["--keep-history"]] {
+        #expect(throws: HistoryError.self) { try Engine.run(args + flags) }
+        #expect(!fm.fileExists(atPath: output.path))
+    }
+    #expect(try Data(contentsOf: source) == damaged)
+    try plain.write(to: source)
+    #expect(throws: StudioError.self) { try Engine.run(args + ["--keep-history", "--keep-history"]) }
+    _ = try Engine.run(["events", "import", source.path, events.path, "--keep-history", "--out", output.path])
+    let edited = try HistoryTimeline(data: Data(contentsOf: output), tool: Studio.cli)
+    #expect(!edited.enrolled && edited.references.isEmpty)
+}
+
 @Test func eventCommandsRoundTripWithoutOverwritingInputs() throws {
     let files = FileManager.default
     let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

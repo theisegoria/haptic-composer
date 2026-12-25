@@ -331,8 +331,9 @@ public enum Engine {
       render <project.hapticrules> [--events <file.json>] --out <stereo.s8>
       timing <project.hapticrules> [--events <file.json>] [--block-frames <1…4096>] [--json]
       events export <project.hapticrules> --out <new.json>
-      events import <project.hapticrules> <events.json> --out <new.hapticrules>
-      events stagger <project.hapticrules> --event <zero-based index> --out <new.hapticrules>
+      events import <project.hapticrules> <events.json> --out <new.hapticrules> [--keep-history]
+      events stagger <project.hapticrules> --event <zero-based index> --out <new.hapticrules> [--keep-history]
+      Import and stagger omit private undo data unless you request --keep-history.
       events plan <project.hapticrules> --max-delay-ms <0…60000> [--block-frames <1…4096>] [--json] [--out <new.hapticrules>]
       trigger <project.hapticrules> --out <dial.tactiletrigger>
       press <project.hapticrules> [--material <id>] [--step-um <value> | --depths-um <ten comma-separated values>]
@@ -344,6 +345,7 @@ public enum Engine {
            [--proximity-rates <five pulses per second>]
            [--proximity-strengths <five values in 0–1>] [--proximity-curve fixed] --out <new.hapticrules>
       Proximity tables apply at 0, 25, 50, 75 and 100 percent closeness and never decrease.
+      Press and states retain existing undo data. Use history extract before sharing.
       calibrate start <project.hapticrules> [--material <id>] [--seed <u32>] [--repetitions 2|4|6|8]
            [--operator --model <controller>] --out <new session folder>
       calibrate status <session>

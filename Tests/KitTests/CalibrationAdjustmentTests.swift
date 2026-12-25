@@ -262,6 +262,10 @@ private func simulation(_ project: Project, at root: URL, rehearsal: Bool = fals
     }
     _ = try Engine.run(["press",source.path,"--click-level","0.52","--full-force-n","3300","--out",press.path])
     _ = try Engine.run(["states",press.path,"--carrier-hz","54","--gap-fraction","0.18","--out",output.path])
+    for url in [press, output] {
+        let timeline = try HistoryTimeline(data: Data(contentsOf: url), tool: Studio.cli)
+        #expect(!timeline.enrolled)
+    }
     var edited = try Project.read(Data(contentsOf:output))
     #expect(edited.bench.press?.clickLevel == 0.52 && edited.bench.press?.calibrationForceN == 3300)
     #expect(edited.bench.states?.carrierHz == 54 && edited.bench.states?.gapFraction == 0.18)
@@ -270,6 +274,74 @@ private func simulation(_ project: Project, at root: URL, rehearsal: Bool = fals
     edited.bench.states?.carrierHz = 48
     edited.bench.states?.gapFraction = 0.21
     #expect(try edited.encoded() == base)
+}
+
+@Test func pressAndStatesCopiesPreserveHistoryAndOnlyBranchOnChange() throws {
+    let root = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let source = root.appendingPathComponent("Source.hapticrules")
+    let unchanged = root.appendingPathComponent("Unchanged.hapticrules")
+    let press = root.appendingPathComponent("Press.hapticrules")
+    let pulse = root.appendingPathComponent("Pulse.hapticrules")
+    let asset = root.appendingPathComponent("Guide.txt")
+    try Data("guide".utf8).write(to: asset)
+    let raw = try rules().encoded() + Data([10, 32])
+    var history = try HistoryTimeline(data: raw, tool: Studio.cli)
+    history.enable()
+    let pin = try HistoryReference.make(file: asset, relativeTo: source, kind: "note", role: "guide")
+    try history.link(pin)
+    var future = rules()
+    future.name = "Pending"
+    try history.record(future.encoded(), op: "Rename")
+    try history.undo()
+    let original = try history.encoded()
+    try original.write(to: source)
+
+    _ = try Engine.run(["press", source.path, "--out", unchanged.path])
+    #expect(try Data(contentsOf: unchanged) == original)
+    _ = try Engine.run(["press", source.path, "--click-level", "0.52", "--out", press.path])
+    let first = try HistoryTimeline(data: Data(contentsOf: press), tool: Studio.cli)
+    #expect(first.steps.map(\.seq) == [1, 3] && first.redoName == nil)
+    #expect(first.undoName == "Edit Material Press")
+    let command = ["states", press.path, "--carrier-hz", "54", "--out", pulse.path]
+    _ = try Engine.run(command)
+    let saved = try Data(contentsOf: pulse)
+    var copy = try HistoryTimeline(data: saved, tool: Studio.cli)
+    try copy.verify()
+    #expect(copy.enrolled && copy.projectId == history.projectId && copy.cursor == 3)
+    #expect(copy.undoName == "Edit Continuous States" && copy.references == [pin])
+    #expect(copy.references.first?.status(relativeTo: pulse) == "current")
+    #expect(try copy.originalData() == raw)
+    try copy.undo()
+    #expect(copy.current == first.current)
+    try copy.undo()
+    #expect(copy.current == raw && copy.references == [pin])
+    #expect(throws: (any Error).self) { try Engine.run(command) }
+    #expect(throws: (any Error).self) { try Engine.run(["press", source.path, "--out", source.path]) }
+    #expect(try Data(contentsOf: pulse) == saved)
+    #expect(try Data(contentsOf: source) == original)
+}
+
+@Test func rulesEditsRespectHistoryBudgetAndSourceFreeStatesStayPlain() throws {
+    let root = try temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let source = root.appendingPathComponent("Source.hapticrules")
+    let output = root.appendingPathComponent("Pulse.hapticrules")
+    let plain = try Project().encoded()
+    var history = try HistoryTimeline(data: plain, tool: Studio.cli)
+    history.enable()
+    try history.setBudget(plain.count)
+    let original = try history.encoded()
+    try original.write(to: source)
+    #expect(throws: HistoryError.self) {
+        try Engine.run(["states", source.path, "--out", output.path])
+    }
+    #expect(!FileManager.default.fileExists(atPath: output.path))
+    #expect(try Data(contentsOf: source) == original)
+    _ = try Engine.run(["states", "--out", output.path])
+    let timeline = try HistoryTimeline(data: Data(contentsOf: output), tool: Studio.cli)
+    #expect(!timeline.enrolled)
+    #expect(try Project.read(timeline.current).bench.states != nil)
 }
 
 @Test func calibrationInvalidRuntimeClickDoesNotAdvanceHost() {

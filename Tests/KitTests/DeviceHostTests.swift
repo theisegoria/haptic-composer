@@ -459,6 +459,38 @@ private func replace(_ path: String, in bundle: URL, with data: Data) throws {
     #expect(abs(first.peakAbsoluteDifference - 0.3) < 1e-10)
 }
 
+@Test func deviceReviewUsesObservedSweepDurationForInspectionAndHistory() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let bundle = root.appendingPathComponent("offset.hapticreview")
+    try FileManager.default.copyItem(at:fixture,to:bundle)
+    let path = "sweeps/sweep-01.json"
+    let original = try Data(contentsOf:bundle.appendingPathComponent(path))
+    var sweep = try #require(JSONSerialization.jsonObject(with:original) as? [String:Any])
+    let cases: [(times:[Double],span:Double,gap:Double)] = [
+        ([4,4,4.2],0.2,0.2), ([0,0.125,0.5],0.5,0.375),
+        ([2048,2048.125,2048.5],0.5,0.375), ([42],0,0), ([42,42],0,0)
+    ]
+    for (i, sample) in cases.enumerated() {
+        sweep["samples"] = sample.times.map { ["time":$0,"value":0.5,"armPosition":0.25] }
+        try replace(path,in:bundle,with:JSONSerialization.data(withJSONObject:sweep))
+        let json = try DeviceReview.inspectCommand([bundle.path,"--json"])
+        let report = try JSONDecoder().decode(DeviceReview.TravelReport.self,from:Data(json.utf8))
+        let observed = try #require(report.sweeps.first)
+        #expect(abs(observed.spanSeconds - sample.span) < 1e-10)
+        #expect(abs(observed.longestGapSeconds - sample.gap) < 1e-10)
+        let text = try DeviceReview.inspectCommand([bundle.path])
+        #expect(text.contains(String(format:"duration %.4f s",sample.span)))
+
+        let history = root.appendingPathComponent("run-\(i).jsonl")
+        _ = try DeviceReview.run([bundle.path,"--out",history.path])
+        let rows = try StudioBench.read(Data(contentsOf:history))
+        let duration = try #require(rows.first { $0.metric == "haptic.review.sweep.duration[Weapon trigger, right]" })
+        #expect(duration.unit == "s" && duration.value == observed.spanSeconds)
+        #expect(try StudioBench.board(rows).count == rows.count)
+    }
+}
+
 @Test func triggerSweepInspectionRejectsOversizedManifestTotals() throws {
     let root = try scratch()
     defer { try? FileManager.default.removeItem(at:root) }

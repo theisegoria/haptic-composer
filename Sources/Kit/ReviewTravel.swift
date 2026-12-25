@@ -43,7 +43,6 @@ extension DeviceReview {
         }
         var bins = Array(repeating:Bin(),count:10)
         var previous = 0.0, gap = 0.0
-        let first = sweep.samples.first?.time ?? 0
         for (index,sample) in sweep.samples.enumerated() {
             let zone = Int((sample.value * 9).rounded())
             bins[zone].count += 1
@@ -63,7 +62,7 @@ extension DeviceReview {
         return TravelSweep(id:sweep.id,clipName:sweep.clipName,clipSHA256:sweep.clipSHA256,
                            side:sweep.side,controllerModel:sweep.controllerModel,effectType:sweep.effectType,
                            triggerGain:sweep.triggerGain,sampleCount:sweep.samples.count,
-                           spanSeconds:previous-first,longestGapSeconds:gap,
+                           spanSeconds:sweep.spanSeconds,longestGapSeconds:gap,
                            peakAbsoluteDifference:bins.map(\.peak).max() ?? 0,zones:zones,
                            directional:directions ? directionReport(sweep) : nil)
     }
@@ -108,7 +107,7 @@ extension DeviceReview {
         func number(_ value:Double?) -> String { value.map { String(format:"%.4f",$0) } ?? "—" }
         for sweep in report.sweeps {
             lines.append("\(sweep.clipName) · \(sweep.controllerModel) · \(sweep.side) · gain \(number(sweep.triggerGain))")
-            lines.append("\(sweep.coveredZones)/10 zones · \(sweep.sampleCount) samples · longest gap \(number(sweep.longestGapSeconds)) s")
+            lines.append("\(sweep.coveredZones)/10 zones · \(sweep.sampleCount) samples · duration \(number(sweep.spanSeconds)) s · longest gap \(number(sweep.longestGapSeconds)) s")
             lines.append("Zone\tDesign\tSamples\tFinger\tArm\tDifference\tPeak absolute difference")
             for zone in sweep.zones {
                 lines.append([String(zone.id),number(zone.requestedResistance),String(zone.samples),

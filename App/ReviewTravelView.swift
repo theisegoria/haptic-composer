@@ -166,18 +166,41 @@ struct ReviewTravelView: View {
 
 private struct SweepDetails: View {
     let sweep: DeviceReview.TravelSweep
-    var body: some View {
+
+    private var controller: some View {
         HStack {
             Text(verbatim:sweep.controllerModel)
             Text(sweep.side == "left" ? "Left trigger" : "Right trigger")
-            Spacer()
+        }
+    }
+
+    private var measurements: some View {
+        HStack {
             LabeledContent("Gain") { Text(sweep.triggerGain,format:.percent) }.fixedSize()
             Divider().frame(height:16)
             LabeledContent("Zones sampled") { Text(verbatim:"\(sweep.coveredZones) / 10") }.fixedSize()
             Divider().frame(height:16)
+            LabeledContent("Duration (s)") {
+                Text(sweep.spanSeconds,format:.number.precision(.fractionLength(3)))
+            }.fixedSize()
+            Divider().frame(height:16)
             LabeledContent("Longest gap (s)") {
                 Text(sweep.longestGapSeconds,format:.number.precision(.fractionLength(3)))
             }.fixedSize()
+        }
+    }
+
+    var body: some View {
+        ViewThatFits(in:.horizontal) {
+            HStack {
+                controller
+                Spacer()
+                measurements
+            }
+            VStack(alignment:.leading) {
+                controller
+                measurements
+            }
         }.font(.callout).monospacedDigit()
         Table(sweep.zones) {
             TableColumn("Zone") { zone in Text(zone.id,format:.number) }.width(50)

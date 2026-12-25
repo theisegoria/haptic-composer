@@ -87,7 +87,7 @@ cli="Command Line/haptic-composer"
 "$cli" inspect-review Tests/KitTests/Fixtures/replay.hapticreview --json
 ```
 
-Select a sweep to see its controller, trigger side, gain, number of populated zones and longest interval between samples. Sweeps are sorted by start time and then by ID. The table assigns each sample to the nearest design point on the same 0/9 through 9/9 scale used in the press editor. Midpoints go to the higher zone. A held position contributes each recorded sample, so the averages describe samples rather than elapsed time.
+Select a sweep to see its controller, trigger side, gain, number of populated zones, duration and longest interval between samples. Duration spans the first through last recorded sample, including gaps. A sweep with one sample has zero duration. Sweeps are sorted by start time and then by ID. The table assigns each sample to the nearest design point on the same 0/9 through 9/9 scale used in the press editor. Midpoints go to the higher zone. A held position contributes each recorded sample, so the averages describe samples rather than elapsed time.
 
 **Design** is the requested resistance before gain. Finger and arm columns are mean normalized positions. **Mean difference** is the signed finger position minus arm position. **Peak difference** is the largest absolute difference for any one sample. An empty zone displays a dash and its JSON object omits the optional travel fields. Empty zones never contribute invented zeros.
 

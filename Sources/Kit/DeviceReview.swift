@@ -76,6 +76,13 @@ public enum DeviceReview {
         let controllerModel: String
         let startedAt: Date
         let samples: [Sample]
+
+        /// Only the interval between observations is measured. The phone's
+        /// first timestamp may be nonzero, and a lone observation spans zero.
+        var spanSeconds: Double {
+            guard let first = samples.first, let last = samples.last else { return 0 }
+            return last.time - first.time
+        }
     }
 
     struct Comparison: Decodable {
@@ -307,7 +314,7 @@ public enum DeviceReview {
             let name = scope("sweep",[item.clipName,item.side])
             let lag = item.samples.map { $0.value-$0.armPosition }.max() ?? 0
             let fields: [(String,Double,String)] = [
-                ("samples",Double(item.samples.count),"samples"),("duration",item.samples.last?.time ?? 0,"s"),
+                ("samples",Double(item.samples.count),"samples"),("duration",item.spanSeconds,"s"),
                 ("fingerTravel",item.samples.map(\.value).max() ?? 0,"travel"),
                 ("armTravel",item.samples.map(\.armPosition).max() ?? 0,"travel"),("peakLag",max(0,lag),"travel"),
                 ("designedPeak",item.designedResistance.max() ?? 0,"resistance"),("gain",item.triggerGain,"gain")]

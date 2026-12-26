@@ -87,8 +87,8 @@ private struct SequenceEditor: View {
                 if let index {
                     let row = sequence.items[index]
                     VStack(alignment: .leading, spacing: 10) {
-                        ContactInspector(event: binding(for: row), materialIDs: sequence.materialIDs,
-                                         span: row.span).id(row.id)
+                        ContactInspector(event: binding(for: row), startFrame: frameBinding(for: row),
+                                         materialIDs: sequence.materialIDs, span: row.span).id(row.id)
                         if valid, let review, review.simultaneous(with: row.id) > 1 {
                             HStack {
                                 Text("Same start frame").foregroundStyle(.secondary)
@@ -164,6 +164,11 @@ private struct SequenceEditor: View {
     private func binding(for row: ContactSequence.Item) -> Binding<Event> {
         Binding(get: { sequence.items.first(where: { $0.id == row.id })?.event ?? row.event },
                 set: { sequence.update(row.id, event: $0); changed() })
+    }
+
+    private func frameBinding(for row: ContactSequence.Item) -> Binding<Int> {
+        Binding(get: { sequence.items.first(where: { $0.id == row.id })?.span?.startFrame ?? 0 },
+                set: { if sequence.setStartFrame($0, for: row.id) { changed() } })
     }
 
     private var commands: some View {
@@ -271,6 +276,7 @@ private struct SequenceEditor: View {
 
 private struct ContactInspector: View {
     @Binding var event: Event
+    @Binding var startFrame: Int
     let materialIDs: [String]
     let span: ContactSequence.Review.Span?
     private let number = FloatingPointFormatStyle<Double>.number.grouping(.never).precision(.fractionLength(0...6))
@@ -283,8 +289,14 @@ private struct ContactInspector: View {
                 }.fixedSize()
                 Spacer()
                 if let span {
-                    Text("Start frame").foregroundStyle(.secondary)
-                    Text(span.startFrame, format: .number).monospacedDigit()
+                    HStack(spacing: 4) {
+                        Text("Start frame").foregroundStyle(.secondary)
+                        TextField("Start frame", value: $startFrame, format: .number.grouping(.never))
+                            .labelsHidden().monospacedDigit().multilineTextAlignment(.trailing).frame(width: 72)
+                        Stepper("Start frame", value: $startFrame, in: 0...max(span.startFrame, span.latestStartFrame))
+                            .labelsHidden().fixedSize()
+                    }
+                    .help("Enter a frame or step by one frame. Three frames equal one millisecond.")
                 }
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {

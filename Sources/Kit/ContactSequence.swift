@@ -120,8 +120,22 @@ public struct ContactSequence: Sendable {
                         resolvedDuration: Self.duration(updated, in: context))
     }
 
-    /// A pointer gesture snaps to whole actuator frames. Text edits keep
-    /// their input precision until the standard bake rounds to a frame.
+    /// Numeric entry and single-frame steps use the current draft, even if
+    /// the preview still describes a different contact or duration.
+    @discardableResult public mutating func setStartFrame(_ frame: Int, for id: UUID) -> Bool {
+        guard let i = items.firstIndex(where: { $0.id == id }), let span = items[i].span else { return false }
+        // A valid fractional start can round one frame beyond the last
+        // legal whole-frame start. Re-entering the displayed frame or
+        // stepping against a boundary must not silently retime that row.
+        let requested = min(max(0, frame), max(span.startFrame, span.latestStartFrame))
+        if requested == span.startFrame, span.endFrame <= 60 * Self.rate,
+           items[i].event.time + span.duration <= 60 { return false }
+        items[i] = items[i].moving(to: min(requested, span.latestStartFrame))
+        return true
+    }
+
+    /// A pointer gesture snaps to whole actuator frames. Edits in seconds
+    /// keep their input precision until the standard bake rounds to a frame.
     public mutating func moveStart(_ id: UUID, toFrame frame: Int, length: Int, duration: Double? = nil) {
         guard (15...Self.rate * 60).contains(length),
               let i = items.firstIndex(where: { $0.id == id }) else { return }

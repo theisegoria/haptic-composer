@@ -182,6 +182,65 @@ private func corkProject() throws -> Project {
     #expect(try sequence.review().spans[row.id]?.startFrame == 179_984)
 }
 
+@Test func exactStartFrameNudgeMovesOneStereoFrameAndRetainsHostFields() throws {
+    var project = Project()
+    project.input = sequenceFixture
+    var sequence = try ContactSequence(project)
+    let slide = sequence.items[0], detent = sequence.items[1]
+    let original = try Bake(project)
+    let moved = sequence.setStartFrame(1_501, for: slide.id)
+    #expect(moved && sequence.items[1] == detent)
+    let review = try sequence.review()
+    #expect(review.spans[slide.id]?.startFrame == 1_501 && review.spans[slide.id]?.frames == 1_200)
+    let reopened = try Project.read(review.project.encoded())
+    let edited = try Bake(reopened, blockFrames: 127)
+    // The detent has finished. One frame of silence before the slide must
+    // shift its complete stereo drive without changing the signal.
+    var expected = original.samples
+    expected.insert(contentsOf: [0, 0], at: 2 * 1_500)
+    #expect(edited.samples == expected && edited.recipes.map(\.start) == [0, 1_501])
+    let bytes = try #require(reopened.input)
+    let root = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+    let rows = try #require(root["events"] as? [[String: Any]])
+    #expect((rows[0]["host"] as? [String: [Int]])?["point"] == [9, 2, -3])
+    #expect(try TimingReview(project: reopened, blockFrames: 32).matchesSingleFrame)
+}
+
+@Test func exactStartFramePreservesFractionalTimesAndRepairsInvalidTails() throws {
+    // 179718.75 + 281.25 rounds independently to 179719 + 281.
+    // Typing that exact start as a whole frame would exceed 60 seconds.
+    let event = Event(kind: .slide, time: 59.90625, duration: 0.09375)
+    var project = Project()
+    project.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: [event]))
+    var sequence = try ContactSequence(project)
+    let id = sequence.items[0].id
+    let span = try #require(sequence.items[0].span)
+    #expect(span.startFrame == 179_719 && span.latestStartFrame == 179_718)
+    let same = sequence.setStartFrame(span.startFrame, for: id)
+    let later = sequence.setStartFrame(.max, for: id)
+    #expect(!same && !later && !sequence.hasChanges)
+    #expect(try sequence.review().project.input == project.input)
+
+    // Use the latest draft duration before waiting for another review.
+    var edit = event
+    edit.time = 59.9375
+    edit.duration = 0.0625
+    sequence.update(id, event: edit)
+    sequence.setStartFrame(.max, for: id)
+    #expect(sequence.items[0].span?.startFrame == 179_812)
+    #expect(try sequence.review().frames == 180_000)
+    edit.time = 59.99001
+    edit.duration = 0.01
+    sequence.update(id, event: edit)
+    let fixed = sequence.setStartFrame(179_970, for: id)
+    #expect(fixed && sequence.items[0].event.time == 59.99)
+    #expect(try sequence.review().frames == 180_000)
+    sequence.setStartFrame(.min, for: id)
+    #expect(sequence.items[0].event.time == 0)
+    let missing = sequence.setStartFrame(2, for: UUID())
+    #expect(!missing && sequence.items[0].event.time == 0)
+}
+
 @Test func contactEndRespectsBothAuthoredAndRenderedSixtySecondLimits() throws {
     // Both values are exact in binary. Their sum is 60 s, but rounding each
     // half frame independently gives 179,813 + 188 = 180,001 frames.

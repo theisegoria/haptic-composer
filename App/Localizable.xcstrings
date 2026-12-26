@@ -131,6 +131,7 @@
     "Frames": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Frames"}},"ja":{"stringUnit":{"state":"needs_review","value":"フレーム数"}}}},
     "Checking contacts…": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Checking contacts…"}},"ja":{"stringUnit":{"state":"needs_review","value":"接触を確認中…"}}}},
     "Start frame": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Start frame"}},"ja":{"stringUnit":{"state":"needs_review","value":"開始フレーム"}}}},
+    "Enter a frame or step by one frame. Three frames equal one millisecond.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Enter a frame or step by one frame. Three frames equal one millisecond."}},"ja":{"stringUnit":{"state":"translated","value":"フレーム番号を入力するか、矢印で1フレームずつ調整します。3フレームは1ミリ秒です。"}}}},
     "Start (s)": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Start (s)"}},"ja":{"stringUnit":{"state":"needs_review","value":"開始 (秒)"}}}},
     "Duration (s)": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Duration (s)"}},"ja":{"stringUnit":{"state":"needs_review","value":"長さ (秒)"}}}},
     "Speed (m/s)": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Speed (m/s)"}},"ja":{"stringUnit":{"state":"needs_review","value":"速度 (m/s)"}}}},

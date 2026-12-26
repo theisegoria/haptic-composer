@@ -45,11 +45,13 @@ Use `--profiles` in place of `--events`. Supply each option at most once. Each s
 | `--materials` | All current materials | Comma-separated material IDs, or `none` |
 | `--bpm` | 60, 90, 140 | 30…220 beats per minute |
 | `--breaths` | 12, 18, 30 | 4…60 breaths per minute |
-| `--proximity` | 25, 50, 100 | 1…100 percent closeness |
+| `--proximity` | 25, 50, 100 | 0…100 percent closeness |
 | `--seconds` | Current state duration, otherwise 4 | 0.1…60 seconds, rounded to the nearest 3 kHz frame |
 | `--yield` | `none` | `clips` adds one yield clip per breaking material, `none` writes static triggers only |
 
 Use `none` for any unwanted rate group. Each list requires distinct integers. Choose at least one material or state. Material IDs containing commas, leading or trailing whitespace or the reserved word `none` can be selected in the app or Swift API.
+
+Enter `0,25,50,75,100` to export every point of a [custom proximity curve](States.md#proximity-curves). The `proximity-000.wav` clip uses the first point’s pulse rate and strength. The fixed mapping produces silence at 0%.
 
 ## Tactile library contents
 

@@ -22,9 +22,9 @@ struct ProfileSheet: View {
     private func selection() throws -> ProfileBatch {
         var selection = ProfileBatch(project)
         selection.materials.removeAll { omitted.contains($0) }
-        selection.heartbeatBPM = try ProfileBatch.rates(bpm,range:30...220)
-        selection.breathsPerMinute = try ProfileBatch.rates(breathing,range:4...60)
-        selection.proximityPercent = try ProfileBatch.rates(proximity,range:1...100)
+        selection.heartbeatBPM = try ProfileBatch.rates(bpm, range: ProfileBatch.heartbeatRange)
+        selection.breathsPerMinute = try ProfileBatch.rates(breathing, range: ProfileBatch.breathingRange)
+        selection.proximityPercent = try ProfileBatch.rates(proximity, range: ProfileBatch.proximityRange)
         selection.seconds = seconds.wrappedValue
         selection.yieldClips = yieldClips
         return selection
@@ -64,9 +64,9 @@ struct ProfileSheet: View {
                 Text("Finite state clips").font(.headline)
                 Text("Separate whole numbers with commas. Clear a row to skip that voice.")
                     .font(.caption).foregroundStyle(.secondary)
-                field("Heartbeat · bpm", text:$bpm, range:"30–220")
-                field("Breathing · per minute", text:$breathing, range:"4–60")
-                field("Proximity · percent", text:$proximity, range:"1–100")
+                field("Heartbeat · bpm", text:$bpm, range: ProfileBatch.heartbeatRange)
+                field("Breathing · per minute", text:$breathing, range: ProfileBatch.breathingRange)
+                field("Proximity · percent", text:$proximity, range: ProfileBatch.proximityRange)
                 ParameterRow(label:"Duration",value:seconds,range:0.1...60,unit:"s")
                 Text("Uses current press and state settings, or their defaults. Clips do not loop.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -89,11 +89,12 @@ struct ProfileSheet: View {
             .onDisappear { job?.cancel() }
     }
 
-    private func field(_ label: LocalizedStringKey, text: Binding<String>, range: String) -> some View {
+    private func field(_ label: LocalizedStringKey, text: Binding<String>, range: ClosedRange<Int>) -> some View {
         HStack {
             Text(label).frame(width:165,alignment:.leading)
             TextField(label,text:text).labelsHidden()
-            Text(range).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width:55,alignment:.trailing)
+            Text(verbatim: "\(range.lowerBound)–\(range.upperBound)")
+                .font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width:55,alignment:.trailing)
         }
     }
 

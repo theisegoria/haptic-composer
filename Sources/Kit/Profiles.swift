@@ -2,6 +2,11 @@ import Foundation
 
 /// Offline library request. State groups are independent lists, never a Cartesian product.
 public struct ProfileBatch: Sendable, Equatable {
+    public static let heartbeatRange = 30...220
+    public static let breathingRange = 4...60
+    /// Zero selects the first curve point, which can have nonzero strength.
+    public static let proximityRange = 0...100
+
     public var materials: [String]
     public var heartbeatBPM: [Int]
     public var breathsPerMinute: [Int]
@@ -41,7 +46,8 @@ public struct ProfileBatch: Sendable, Equatable {
         guard Set(materials).count == materials.count else { throw StudioError("Remove duplicate materials.") }
         let available = Set(project.bench.materials.map(\.id))
         for id in materials where !available.contains(id) { throw StudioError("Unknown material \(id).") }
-        for (values,range) in [(heartbeatBPM,30...220),(breathsPerMinute,4...60),(proximityPercent,1...100)] {
+        for (values,range) in [(heartbeatBPM, Self.heartbeatRange), (breathsPerMinute, Self.breathingRange),
+                               (proximityPercent, Self.proximityRange)] {
             guard values.allSatisfy(range.contains), Set(values).count == values.count else {
                 throw StudioError("Use distinct profile values in \(range.lowerBound)–\(range.upperBound).")
             }
@@ -165,9 +171,9 @@ extension Engine {
             case "--materials":
                 batch.materials = value == "none" ? [] : value.split(separator:",",omittingEmptySubsequences:false)
                     .map { $0.trimmingCharacters(in:.whitespaces) }
-            case "--bpm": batch.heartbeatBPM = try ProfileBatch.rates(value,range:30...220)
-            case "--breaths": batch.breathsPerMinute = try ProfileBatch.rates(value,range:4...60)
-            case "--proximity": batch.proximityPercent = try ProfileBatch.rates(value,range:1...100)
+            case "--bpm": batch.heartbeatBPM = try ProfileBatch.rates(value, range: ProfileBatch.heartbeatRange)
+            case "--breaths": batch.breathsPerMinute = try ProfileBatch.rates(value, range: ProfileBatch.breathingRange)
+            case "--proximity": batch.proximityPercent = try ProfileBatch.rates(value, range: ProfileBatch.proximityRange)
             case "--seconds":
                 guard let t = Double(value) else { throw StudioError(help) }
                 batch.seconds = t

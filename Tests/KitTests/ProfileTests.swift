@@ -121,6 +121,45 @@ private func document(_ file: URL) throws -> [String:Any] {
     }
 }
 
+@Test(arguments: [false, true])
+func zeroProximityProfileMatchesTheDirector(custom: Bool) throws {
+    let root = try scratchProfiles()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let source = root.appendingPathComponent("Input.hapticrules")
+    let output = root.appendingPathComponent("Proximity")
+    var project = Project(), mix = StateMix()
+    mix.duration = 0.25
+    mix.bearing = 1
+    var curve = ProximityCurve()
+    curve.rateHz = [8,9,10,11,12]
+    curve.strength = [0.25,0.35,0.5,0.75,1]
+    if custom { mix.proximityCurve = curve }
+    project.bench.states = mix
+    try project.encoded().write(to: source)
+    _ = try Engine.run(["bake","--rules",source.path,"--profiles","--materials","none","--bpm","none",
+                        "--breaths","none","--proximity","100,0,50,25,75","--library",output.path])
+    let index = try JSONDecoder().decode(ProfileIndex.self, from: Data(contentsOf: output.appendingPathComponent("index.json")))
+    #expect(index.entries.map(\.id) == ["proximity-000","proximity-025","proximity-050","proximity-075","proximity-100"])
+    let clip = try Data(contentsOf: output.appendingPathComponent("proximity-000.wav"))
+
+    // Send just the zero-closeness voice to the C host. With the custom
+    // curve the right actuator should pulse twice in this quarter second.
+    var director = hc_director()
+    hc_init(&director, 789)
+    #expect(hc_gain(&director, UInt32(HC_STATE), Float(mix.gain)) == 1)
+    if custom { #expect(curve.apply(&director)) }
+    let kind = UInt32(HC_PROXIMITY)
+    #expect(hc_director_post_state(&director, kind, 0, 1, 0, 1) == 1)
+    var raw = [Int8](repeating: 0, count: 750 * 2)
+    raw.withUnsafeMutableBufferPointer { buffer in
+        hc_render(&director, buffer.baseAddress, 735)
+        #expect(hc_director_post_state(&director, kind, 0, 0, 0, 0) == 1)
+        hc_render(&director, buffer.baseAddress! + 735 * 2, 15)
+    }
+    #expect(raw.contains { $0 != 0 } == custom)
+    #expect(clip == Engine.actuatorClip(samples: raw))
+}
+
 @Test func profileParsingAndAtomicValidation() throws {
     let root = try scratchProfiles()
     defer { try? FileManager.default.removeItem(at:root) }
@@ -130,7 +169,8 @@ private func document(_ file: URL) throws -> [String:Any] {
     let prefix = ["bake","--rules",source.path,"--profiles"]
     let suffix = ["--library",output.path]
     for values in [["--bpm","0"],["--bpm","90,90"],["--seconds","nan"],["--materials","unknown"],
-                   ["--proximity","120"],["--breaths","4,"],["--seconds","4","--seconds","8"],
+                   ["--proximity","-1"],["--proximity","0,0"],["--proximity","101"],
+                   ["--breaths","4,"],["--seconds","4","--seconds","8"],
                    ["--materials","none","--bpm","none","--breaths","none","--proximity","none"]] {
         #expect(throws: StudioError.self) { try Engine.run(prefix+values+suffix) }
         #expect(!FileManager.default.fileExists(atPath:output.path))

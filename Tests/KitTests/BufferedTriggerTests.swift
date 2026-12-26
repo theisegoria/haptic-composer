@@ -136,6 +136,32 @@ import Testing
     print("Simulated R2 · three edges 2 ms apart · dispatch 7 / 57 / 107 ms · immediate stop at 107 ms")
 }
 
+@MainActor @Test func explicitStopIncludesTheFinalServiceGapInReplayEligibility() throws {
+    for gap in [TriggerTrial.maximumGapMS, TriggerTrial.maximumGapMS + 1] {
+        let mock = SignalFixture()
+        let trial = try mock.start()
+        mock.push(0.3,10)
+        // Four polls with a 12 ms maximum look sufficient to the archive's
+        // coverage estimate even if Stop wins the race with a stalled watchdog.
+        for ms: UInt64 in [10,18,30,40] { mock.service(trial,ms) }
+        let stop = 40 + gap
+        mock.clock = stop
+        mock.owner.stop(trial)
+        #expect(mock.output.map(\.0) == [10,stop] && mock.output.map(\.1) == [true,false])
+        #expect(trial.report.samples == 4 && trial.report.inputs.count == 1)
+        #expect(mock.ends == 1 && trial.report.ended == .stopped)
+
+        mock.service(trial,stop + TriggerTrialOwner.resetWindowMS)
+        let review = try TriggerReview.inspect(trial.encodedReport())
+        #expect(review.recorded.elapsedMS == stop && review.recorded.timing?.maxServiceGapMS == gap)
+        if gap == TriggerTrial.maximumGapMS {
+            #expect(review.replayBlocked == nil && review.modeledOriginal?.durationMS == stop)
+        } else {
+            #expect(review.replayBlocked == .serviceGap && review.modeledOriginal == nil)
+        }
+    }
+}
+
 @MainActor @Test func delayedModeReadbackKeepsCommandTimeSeparateFromObservation() throws {
     let mock = SignalFixture()
     let s = try mock.start()

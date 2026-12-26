@@ -13,6 +13,8 @@ The sheet drains a queue of up to 64 controller snapshots when input changes. An
 
 The trial checks the entire batch of R2 changes before requesting feedback. If a changed position is invalid, stale or out of order, the trial rejects the whole batch and resets any outstanding resistance. The saved queue high-water mark includes the rejected batch. The input trace includes only accepted changes. Snapshots of unrelated buttons can repeat the same R2 reading with an old timestamp.
 
+The largest service gap includes the interval from the last poll to **Stop test**. If that interval exceeds 250 ms, the report keeps the recorded events and skips replay. The subsequent check for off mode does not extend the input trace.
+
 **Validation scope.** `TriggerTrialTests.swift` and `BufferedTriggerTests.swift` use simulated ports to exercise timing, queue ownership, invalid batches, release and reset behavior, and saved reports. A physical DualSense run remains outstanding.
 
 ## Project and export formats

@@ -214,7 +214,11 @@ import HapticRuntime
 
     public func finish(_ reason: End = .stopped, milliseconds:UInt64? = nil) {
         guard report.ended == nil else { return }
-        report.elapsedMS = max(report.elapsedMS,milliseconds ?? report.elapsedMS)
+        // Stop can run before a delayed watchdog tick. Include the time since
+        // the last poll so replay never fills that gap with an assumed hold.
+        let end = max(report.elapsedMS,milliseconds ?? report.elapsedMS)
+        report.maxServiceGapMS = max(report.maxServiceGapMS,end-report.elapsedMS)
+        report.elapsedMS = end
         report.ended = reason
         // An explicit stop bypasses the normal report interval. Attempt a
         // reset on the original port even if its transport has disappeared.

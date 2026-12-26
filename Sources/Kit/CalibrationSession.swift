@@ -93,10 +93,12 @@ public struct CalibrationSession: Sendable {
         e.dateEncodingStrategy = .iso8601
         return try e.encode(value)
     }
+    private static let maximumRecordBytes = 128 * 1024
+
     private static func read(_ url: URL) throws -> Data {
         let info = try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
         guard info.isRegularFile == true, info.isSymbolicLink == false, let size = info.fileSize,
-              (1...131072).contains(size) else { throw StudioError("Expected a small, regular calibration file.") }
+              (1...maximumRecordBytes).contains(size) else { throw StudioError("Expected a small, regular calibration file.") }
         let bytes = try Data(contentsOf:url)
         guard bytes.count == size else { throw StudioError("A calibration file changed during reading.") }
         return bytes
@@ -124,7 +126,7 @@ public struct CalibrationSession: Sendable {
     public static func create(_ plan: CalibrationPlan, at folder: URL) throws -> Self {
         try plan.validate()
         let bytes = try encode(plan)
-        guard bytes.count <= 131072 else { throw StudioError("The selected material description is too large.") }
+        guard bytes.count <= maximumRecordBytes else { throw StudioError("The selected material description is too large.") }
         try write(["plan.json":bytes,"plan.sha256":Data(digest(bytes).utf8)],to:folder)
         return try Self(opening:folder)
     }
@@ -263,8 +265,14 @@ public struct CalibrationSession: Sendable {
         guard now >= (answers.last?.date ?? plan.createdAt) else { throw StudioError("Check the system date before recording.") }
         let answer = Answer(number:trial,mode:plan.mode,planHash:planHash,pairHash:digest,date:now,choice:choice,
                             feltBoth:feltBoth,host:host)
+        // The session adds metadata to a host answer. Check the final record
+        // before creating an immutable file that could prevent reopening.
+        let bytes = try Self.encode(answer)
+        guard bytes.count <= Self.maximumRecordBytes else {
+            throw StudioError("The answer with session details exceeds 128 KiB. Try a smaller answer for this trial.")
+        }
         let file = folder.appendingPathComponent(Self.index("answer",trial)+".json")
-        try Self.encode(answer).write(to:file,options:.withoutOverwriting)
+        try bytes.write(to:file,options:.withoutOverwriting)
         return try Self(opening:folder)
     }
 

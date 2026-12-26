@@ -93,6 +93,7 @@ Haptic Preview, the iPhone companion in the Tactile repository, can act as the c
 In the app, choose **Record Answer from iPhone…** on the trial. Composer remains the only writer of the session folder. The answer file is read, checked and then stored through the same path as a typed answer.
 
 - The file must name the current trial and carry the SHA-256 digest of the pair it was given for. Composer compares that with its own digest of the regenerated pair. A file for another trial, another pair or a changed pair is refused and nothing is saved.
+- Both the incoming file and the saved answer with its session details must fit within 128 KiB. If either is too large, the trial stays open. Send a smaller answer for the same pair.
 - A, B and no preference need the host's confirmation that both alternatives were tried. A skip takes none. In a rehearsal session the choice is stored as practice without a confirmation of its own, as for a typed answer.
 - The host states its gain, its controller model and how faithful its playback is. The gain must stay the same for every tried pair of a session. These fields are self-reported and are stored under `host` in `answer-NN.json`.
 - A trigger pair is **faithful**: the phone sets the same ten-zone effect. A sampled `.s8` pair is **approximate**: the phone can only follow the drive through Core Haptics. By default the phone skips those pairs. An approximate A, B or no-preference answer is accepted, counted under `approximate` for its comparison and left out of every vote, so it can never select a setting.

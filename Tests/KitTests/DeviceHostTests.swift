@@ -113,6 +113,31 @@ private func phoneAnswer(_ session: CalibrationSession, choice: String, feltBoth
     #expect(!json.contains("hosted") && !json.contains("approximate"))
 }
 
+@Test func calibrationOversizedHostedRecordLeavesTrialReadyToRetry() throws {
+    let root = try scratch()
+    defer { try? FileManager.default.removeItem(at:root) }
+    let folder = root.appendingPathComponent("Practice")
+    let plan = try CalibrationPlan(project:Project(),seed:73,repetitions:2)
+    let session = try CalibrationSession.create(plan,at:folder).preparePair()
+        .record(trial:1,choice:.a,feltBoth:false).preparePair()
+    let first = folder.appendingPathComponent("answer-01.json")
+    let saved = try Data(contentsOf:first)
+    let small = try phoneAnswer(session,choice:"skip",feltBoth:false,at:root) { $0["skipReason"] = "" }
+    // The phone file fits exactly. Adding the session's own fields takes it over the limit.
+    let padding = 128 * 1024 - (try Data(contentsOf:small)).count
+    let large = try phoneAnswer(session,choice:"skip",feltBoth:false,at:root) {
+        $0["skipReason"] = String(repeating:"x",count:padding)
+    }
+    try #require(try Data(contentsOf:large).count == 128 * 1024)
+    #expect(throws:StudioError.self) { try session.record(answerFile:large) }
+    #expect(throws:StudioError.self) { try Engine.run(["calibrate","answer",folder.path,"--from-file",large.path]) }
+    #expect(!FileManager.default.fileExists(atPath:folder.appendingPathComponent("answer-02.json").path))
+    #expect(try Data(contentsOf:first) == saved)
+    let resumed = try CalibrationSession(opening:folder)
+    #expect(resumed.completed == 1 && resumed.prepared)
+    #expect(try resumed.record(answerFile:small).completed == 2)
+}
+
 @Test func calibrationRejectsHostAnswersThatDoNotMatchTheSession() throws {
     let root = try scratch()
     defer { try? FileManager.default.removeItem(at:root) }

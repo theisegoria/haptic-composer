@@ -32,13 +32,17 @@ public struct ContactSequence: Sendable {
             public var endFrame: Int { startFrame + frames }
             public var latestStartFrame: Int {
                 let rate = ContactSequence.rate
-                return rate * 60 - max(frames, Int((duration * Double(rate)).rounded(.up)))
+                // Start with the runtime's last legal frame. Check authored
+                // seconds directly, as in Recipe, to avoid rounding an exact
+                // decimal duration (e.g. 0.168 s) up to an extra frame.
+                let candidate = rate * 60 - frames
+                return Double(candidate) / Double(rate) + duration <= 60 ? candidate : candidate - 1
             }
 
             fileprivate init(startFrame: Int, duration: Double) {
                 self.startFrame = startFrame
                 self.duration = duration
-                frames = Int((Float(duration) * Float(ContactSequence.rate)).rounded())
+                frames = Recipe.durationFrames(duration)
             }
         }
 
@@ -127,11 +131,11 @@ public struct ContactSequence: Sendable {
             limit = span.latestStartFrame
         } else {
             // An invalid field can temporarily leave a draft without a recipe.
-            var required = length
+            var last = Self.rate * 60 - length
             if let actual = row.resolvedDuration ?? row.event.duration ?? duration, (0.005...60).contains(actual) {
-                required = max(length, Int((actual * Double(Self.rate)).rounded(.up)))
+                last = min(last, Review.Span(startFrame: 0, duration: actual).latestStartFrame)
             }
-            limit = Self.rate * 60 - required
+            limit = last
         }
         items[i] = row.moving(to: min(max(0, frame), limit))
     }
@@ -195,9 +199,8 @@ public struct ContactSequence: Sendable {
             guard let span = review.spans[row.id], span.startFrame == frame else { continue }
             if cursor != frame {
                 while review.starts[cursor] != nil { cursor += 1 }
-                let shifted = row.moving(to: cursor)
-                guard shifted.event.time + span.duration <= 60 else { return false }
-                result[i] = shifted
+                guard cursor <= span.latestStartFrame else { return false }
+                result[i] = row.moving(to: cursor)
             }
             cursor += 1
         }

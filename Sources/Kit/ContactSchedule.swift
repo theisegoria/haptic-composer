@@ -228,7 +228,7 @@ public struct ContactSchedule: Sendable {
             moves.append(move)
             required = max(required, delay)
             if over == nil && delay > allowed { over = index }
-            if late == nil && (start + span.frames > rate * 60 || Double(start) / Double(rate) + span.duration > 60) {
+            if late == nil && start > span.latestStartFrame {
                 late = index
             }
         }

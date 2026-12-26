@@ -182,6 +182,49 @@ private func corkProject() throws -> Project {
     #expect(try sequence.review().spans[row.id]?.startFrame == 179_984)
 }
 
+@Test func contactEndRespectsBothAuthoredAndRenderedSixtySecondLimits() throws {
+    // Both values are exact in binary. Their sum is 60 s, but rounding each
+    // half frame independently gives 179,813 + 188 = 180,001 frames.
+    let contact = Event(kind: .slide, time: 59.9375, duration: 0.0625)
+    var project = Project()
+    project.input = try JSONEncoder().encode(Bench(schemaVersion: 1, events: [contact]))
+    var sequence = try ContactSequence(project)
+    let row = sequence.items[0]
+    let span = try #require(row.span)
+    #expect(span.endFrame == 180_001)
+    #expect(throws: StudioError.self) { try sequence.review() }
+    #expect(throws: StudioError.self) { try Engine.Session(project) }
+
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let rules = folder.appendingPathComponent("End.hapticrules")
+    let drive = folder.appendingPathComponent("End.s8")
+    let saved = Data([1,2,3,4])
+    try project.encoded().write(to: rules)
+    try saved.write(to: drive)
+    let render = ["render",rules.path,"--out",drive.path]
+    #expect(throws: StudioError.self) { try Engine.run(render) }
+    #expect(try Data(contentsOf: drive) == saved)
+
+    sequence.moveStart(row.id, toFrame: Int.max, length: span.frames)
+    let repaired = try sequence.review()
+    #expect(repaired.spans[row.id]?.startFrame == 179_812)
+    #expect(repaired.frames == 180_000)
+    try repaired.project.encoded().write(to: rules)
+    _ = try Engine.run(render)
+    #expect(try Data(contentsOf: drive).count == 360_000)
+
+    // 0.168 * 3000 is just above 504 in Double. Dragging must still reach
+    // the same final frame as a typed 59.832-second start.
+    var decimal = contact
+    decimal.duration = 0.168
+    sequence.update(row.id, event: decimal)
+    sequence.moveStart(row.id, toFrame: Int.max, length: 504)
+    #expect(sequence.items[0].event.time == 59.832)
+    #expect(try sequence.review().frames == 180_000)
+}
+
 @Test func sequenceRapidAddUsesTheCurrentDraftBeforeAnotherReview() throws {
     var project = Project()
     project.bench.singleEvent = true

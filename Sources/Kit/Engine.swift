@@ -148,6 +148,13 @@ struct Recipe {
     let pan: Double
     let grains: Double
 
+    // hc_fire uses lroundf on the duration independently of the start frame.
+    static func durationFrames(_ seconds: Double) -> Int {
+        Int((Float(seconds) * Float(HC_RATE)).rounded())
+    }
+
+    var endFrame: Int { start + Self.durationFrames(duration) }
+
     init(_ event: Event, in context: RecipeContext) throws {
         func material(_ name: String) throws -> Material {
             guard let value = context.source.materials?[name] ?? Material.stock[name] else {
@@ -191,6 +198,9 @@ struct Recipe {
         }
         guard (0.005...60).contains(duration), event.time + duration <= 60 else {
             throw StudioError("Use durations of at least 5 ms. The bench spans up to 60 seconds.")
+        }
+        guard start + Self.durationFrames(duration) <= 60 * Int(HC_RATE) else {
+            throw StudioError("This contact ends past 60 seconds on the 3 kHz grid. Move it one frame earlier.")
         }
         let spacing = (a.grainMM + b.grainMM) / 2000
         let contacts = speed / spacing * (kind == .roll ? 0.25 : 1)
@@ -239,7 +249,7 @@ struct Bake {
             catch let error as StudioError { throw StudioError("events[\(index)]: \(error.message)") }
         }.sorted { $0.start < $1.start }
         recipes = ordered
-        let contactEnd = ordered.map { $0.start + Int((Float($0.duration) * 3000).rounded()) }.max() ?? 0
+        let contactEnd = ordered.lazy.map(\.endFrame).max() ?? 0
         let stateEnd = Int(((settings.states?.duration ?? 0) * 3000).rounded())
         let count = max(contactEnd, stateEnd)
         var director = hc_director()

@@ -189,7 +189,8 @@ A `.hapticrules` project saves numeric controls in `values` and stores any impor
 - Stock materials are `steel`, `wood`, `stone`, `rubber` and `ceramic`. Define or override them in `materials` with normalized `stiffness` and `loss` and surface spacing `grainMM`. The default pair is steel and wood.
 - An optional `tag` string labels an event for [rule conditions](#edit-the-bench), for example `"tag": "boss"`. An untagged event never matches a tagged rule. Event files with tags remain schema 1.
 - Event mass and drop height override the project values. The default surface speed is 0.55 m/s. Event pan adds to project pan and saturates at −1 and +1. Per-contact `gain` and per-kind `busGains` default to unity.
-- The bench accepts up to 4,096 events. Every contact must last at least 5 ms and finish by 60 seconds. The project carries its input with it, so reopening never depends on a sibling checkout.
+- The bench accepts up to 4,096 events. Every contact must last at least 5 ms and finish by 60 seconds in both the source and the 180,000-frame render. The renderer rounds start and duration independently. If both round up and push the last contact past the end, move it one frame earlier. Dragging to the right edge finds the last legal start.
+- The project carries its input with it, so reopening never depends on a sibling checkout.
 
 ## Response model
 

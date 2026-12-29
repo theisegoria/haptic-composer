@@ -730,19 +730,19 @@
         }
       }
     },
-    "Audio routes require Marathon Spatial.": {
+    "Audio routes need a separate audio engine.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio routes require Marathon Spatial."
+            "value": "Audio routes need a separate audio engine."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "音声経路にはMarathon Spatialが必要です。"
+            "value": "音声経路には別のオーディオエンジンが必要です。"
           }
         }
       }
@@ -1869,19 +1869,19 @@
         }
       }
     },
-    "Impulse and Hertz contact time use the same formulas as Marathon Spatial, calculated here.": {
+    "Impulse and Hertz contact time are calculated here.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impulse and Hertz contact time use the same formulas as Marathon Spatial, calculated here."
+            "value": "Impulse and Hertz contact time are calculated here."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "力積とヘルツ接触時間は、Marathon Spatialと同じ式でこのアプリ内で計算します。"
+            "value": "力積とヘルツ接触時間は、このアプリ内で計算します。"
           }
         }
       }
@@ -1971,19 +1971,19 @@
         }
       }
     },
-    "Marathon Spatial is not linked, so the bench makes no sound. Export the timed events for use in an audio host.": {
+    "The bench makes no sound. Export the timed events for use in an audio host.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Marathon Spatial is not linked, so the bench makes no sound. Export the timed events for use in an audio host."
+            "value": "The bench makes no sound. Export the timed events for use in an audio host."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Marathon Spatialがリンクされていないため、音は出ません。音声ホストで使うには、タイミング情報付きのイベントを書き出してください。"
+            "value": "ベンチから音は出ません。音声ホストで使うには、タイミング情報付きのイベントを書き出してください。"
           }
         }
       }
@@ -3110,19 +3110,19 @@
         }
       }
     },
-    "Tactile is not linked, so this bench can’t play to a controller. Build with script/build_with_tactile.sh and the macOS CTactile framework.": {
+    "This build can’t play to a controller.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tactile is not linked, so this bench can’t play to a controller. Build with script/build_with_tactile.sh and the macOS CTactile framework."
+            "value": "This build can’t play to a controller."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tactileがリンクされていないため、コントローラで再生できません。script/build_with_tactile.sh とmacOS版CTactileフレームワークを使ってビルドしてください。"
+            "value": "このビルドではコントローラで再生できません。"
           }
         }
       }

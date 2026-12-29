@@ -66,16 +66,16 @@ struct BenchView: View {
                     Spacer()
                     Text(String(format: "%.0f Hz · %.1f ms",plot.carrier,plot.decayMS)).monospacedDigit()
                 }.font(.callout.weight(.medium))
-                Text("Impulse and Hertz contact time use the same formulas as Marathon Spatial, calculated here.")
+                Text("Impulse and Hertz contact time are calculated here.")
                     .font(.caption).foregroundStyle(.secondary)
                 ScopeChannels(plot: plot, choice: $scopeChannel)
                 ScopeGraph(plot: plot, spectrum: false, playhead: time * session.duration)
                 ScopeGraph(plot: plot, spectrum: true, playhead: time * session.duration)
                 VStack(alignment: .leading, spacing: 4) {
                     #if !HC_ENABLE_CTACTILE
-                    Text("Tactile is not linked, so this bench can’t play to a controller. Build with script/build_with_tactile.sh and the macOS CTactile framework.")
+                    Text("This build can’t play to a controller.")
                     #endif
-                    Text("Marathon Spatial is not linked, so the bench makes no sound. Export the timed events for use in an audio host.")
+                    Text("The bench makes no sound. Export the timed events for use in an audio host.")
                     Text("Every number here is a starting value. Nothing has been felt on hardware yet.").fontWeight(.medium)
                 }
                 .font(.caption).fixedSize(horizontal: false,vertical: true).padding(10)
@@ -121,13 +121,43 @@ struct BenchView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 3) {
-                TextField(title,value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = min(range.upperBound,max(range.lowerBound,$0)) }),
-                          format: .number.precision(.fractionLength(0...2))).monospacedDigit()
+                NumberField(title: title,value: value,range: range)
                     .accessibilityValue("\(value.wrappedValue) \(unit)")
                 Text(unit).foregroundStyle(.secondary)
             }.controlSize(.small)
         }.frame(maxWidth: .infinity,alignment: .leading).padding(9)
             .background(Theme.panel,in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+    }
+}
+
+/// Takes a number as it is typed, but only one within the range: the 0 of 0.7 must not become the smallest mass.
+/// Return, or leaving the field, moves any other number to the nearest end of the range.
+struct NumberField: View {
+    let title: LocalizedStringKey
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    private var shown: String { value.formatted(.number.precision(.fractionLength(0...2))) }
+    /// Nothing while the text is what the value already shows, so that rounding never edits it.
+    private var typed: Double? { text == shown ? nil : try? Double(text,format: .number) }
+
+    var body: some View {
+        TextField(title,text: $text).monospacedDigit().focused($focused)
+            .onAppear { text = shown }
+            .onChange(of: text) { if focused, let typed, range.contains(typed), typed != value { value = typed } }
+            .onChange(of: value) { if !focused || typed.map({ range.contains($0) && $0 != value }) ?? false { text = shown } }
+            .onChange(of: focused) { if !focused { finish() } }
+            .onSubmit(finish)
+    }
+
+    private func finish() {
+        if let typed, typed.isFinite {
+            let next = min(range.upperBound,max(range.lowerBound,typed))
+            if next != value { value = next }
+        }
+        text = shown
     }
 }
 

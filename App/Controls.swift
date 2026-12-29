@@ -113,7 +113,7 @@ struct Controls: View {
                 Text("Audio").tag(1).disabled(true)
                 Text("Both").tag(2).disabled(true)
             }.pickerStyle(.segmented).labelsHidden().disabled(true)
-            Text("Audio routes require Marathon Spatial.").font(.caption).foregroundStyle(.secondary)
+            Text("Audio routes need a separate audio engine.").font(.caption).foregroundStyle(.secondary)
         }
     }
 

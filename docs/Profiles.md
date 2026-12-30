@@ -1,11 +1,11 @@
 # Bake a profile library
 
-Use **Bake → Bake Profiles** to export one static trigger per selected material and separate, finite state clips. The batch uses the current rules document. It never connects to a device.
+Use **More → Bake Profiles** to export one static trigger per selected material and separate, finite state clips. The batch uses the current rules document. It never connects to a device.
 
 ## In the editor
 
 1. Open [States.hapticrules](../Examples/States.hapticrules) or your own project. Use **Mechanisms → Material press** to set the indenter and calibration. Use **Bench → Continuous states** to set strengths, jitter, bearing and state bus gain. Disabled sections use the defaults.
-2. Choose **Bake → Bake Profiles**. Check the materials to include. Enter whole numbers separated by commas in the three state fields. Clear a field to leave that voice out.
+2. Choose **More → Bake Profiles**. Check the materials to include. Enter whole numbers separated by commas in the three state fields. Clear a field to leave that voice out.
 3. Turn on **Include yield clips** to add a fracture and click clip for each selected material whose press breaks. The option starts off.
 4. Set a fixed duration, check the trigger and pattern counts, then choose **Choose Destination** and supply a new library folder.
 

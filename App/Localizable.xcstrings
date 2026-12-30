@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "More": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"More"}},"ja":{"stringUnit":{"state":"needs_review","value":"その他"}}}},
     "%@ · Event file": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%@ · Event file"}},"ja":{"stringUnit":{"state":"translated","value":"%@・イベントファイル"}}}},
     "%@ · Unavailable": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%@ · Unavailable"}},"ja":{"stringUnit":{"state":"translated","value":"%@・使用不可"}}}},
     "Cannot clear the previous staging slot.": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Cannot clear the previous staging slot."}},"ja":{"stringUnit":{"state":"needs_review","value":"前回の一時データを消去できません。"}}}},

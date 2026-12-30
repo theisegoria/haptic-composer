@@ -6,7 +6,7 @@ A separate compatible controller host is required to try the alternatives. The s
 
 ## In the app
 
-1. Choose **Bake → Paired Calibration**. Select a material and an even number of pairs per comparison. Four pairs per comparison produces 16 trials. The order seed lets you repeat a schedule.
+1. Choose **More → Paired Calibration**. Select a material and an even number of pairs per comparison. Four pairs per comparison produces 16 trials. The order seed lets you repeat a schedule.
 2. Start in **Offline rehearsal** to check the workflow. For a real session choose **Operator report**, enter the controller model only and select **Create Session**. Choose an unused folder name. The rules document stays unchanged.
 3. Select **Prepare A and B** and **Show A and B in Finder**. Give the operator just the two files. Try A first, then B on a compatible host. Do not listen to actuator data through a sound device.
 4. After personally trying both alternatives on the specified controller, confirm this in the sheet. Choose A, B or **No preference**. **Skip** records no observation. Each answer is final and saved immediately. Use **Resume Session** to continue from a folder after closing the sheet.
@@ -16,7 +16,7 @@ The model and confirmation are self-reported. These choices describe preferences
 
 ## Apply a preference
 
-Open the intended rules document and choose **Bake → Paired Calibration → Resume Session…**. Select the completed session folder containing `plan.json`, the pairs and their answers. Composer regenerates the trials and checks the saved answers. A detached `results.json` file alone cannot apply changes.
+Open the intended rules document and choose **More → Paired Calibration → Resume Session…**. Select the completed session folder containing `plan.json`, the pairs and their answers. Composer regenerates the trials and checks the saved answers. A detached `results.json` file alone cannot apply changes.
 
 The sheet shows each current and proposed value side by side. Each choice starts unchecked. Select the changes you want and choose **Apply to Project**. Use **Edit → Undo** to revert the group. Only the numeric settings enter the rules. The model, votes, host details and session folder stay private. A subsequent save or Send to Game carries the edited settings like any other project change.
 

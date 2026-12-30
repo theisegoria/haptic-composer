@@ -101,7 +101,7 @@ The recorded arm position describes controller state. These differences cannot e
 
 ## Compare pull and release
 
-Open [Press.hapticrules](../Examples/Press.hapticrules). Choose **Bake → Compare Trigger Sweeps…** and select [Travel.hapticreview](../Examples/Travel.hapticreview). Other projects need **Material press** enabled in Mechanisms. To examine travel on its own, choose **File → Review Trigger Sweeps…**.
+Open [Press.hapticrules](../Examples/Press.hapticrules). Choose **More → Compare Trigger Sweeps…** and select [Travel.hapticreview](../Examples/Travel.hapticreview). Other projects need **Material press** enabled in Mechanisms. To examine travel on its own, choose **File → Review Trigger Sweeps…**.
 
 1. In **Recorded travel**, inspect zones 1 through 8. Each has two samples with a mean difference of zero.
 2. In **Pull & release**, the very same zones have a mean of +0.0625 on the pull and −0.0625 on release. The signed separation is +0.125. Opposite offsets cancelled in the combined mean. Zones 0 and 9 only have one direction, so their separation is missing.
@@ -135,7 +135,7 @@ To compare a completed session, append `--session /path/to/session` to the last 
 
 The Mac writes `Right-trigger.json` when you choose **Save last test…** after a test ends. This differs from the iPhone's `.hapticreview` bundle. You can inspect a saved test offline without connecting a controller, importing benchmark history or changing your project.
 
-1. Open [Press.hapticrules](../Examples/Press.hapticrules) and choose **Bake → Review Saved Trigger Test…**. Use **Choose Test…** to open the [synthetic test](../Examples/Right-trigger.json) or your own report.
+1. Open [Press.hapticrules](../Examples/Press.hapticrules) and choose **More → Review Saved Trigger Test…**. Use **Choose Test…** to open the [synthetic test](../Examples/Right-trigger.json) or your own report.
 2. **Recorded requests** shows the original host times. The example has four requests. Three have an observed mode change, with readbacks of 11, 24 and 21 ms. The request at 121 ms was superseded at 183 ms. A change at 192 ms was too late to count toward it. The off transition at 204 ms belongs to the request at 183 ms.
 3. **Model · saved settings** replays the five input changes using the original material and press. The predicted off request after yield is at 58 ms. The original host serviced the request at 63 ms. The model's regular ticks illustrate how service cadence affects event timing.
 4. **Model · current project** uses the same input with the settings from when the sheet opened. In the example the saved 1,400 N yield threshold produces one modeled yield. The project has no yield threshold. Edit the project and reopen the sheet to compare another setup. Without Material press enabled, the saved model remains available.

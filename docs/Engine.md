@@ -13,7 +13,7 @@ In **Bench**, choose **Edit Contacts** (⌥⌘E). The sheet starts with the embe
 1. Use **Add Contact** to start an impact, slide, roll, fracture or detent at the first frame after the selected contact. You can add several in succession while the render is updating. The editor uses the latest duration, including material and tag rules. If the next contact would run past 60 seconds, the editor keeps the sequence unchanged. **Duplicate** starts a copy at the same time. Move a row up or down to change the order of contacts that start on the same frame.
 2. Drag a bar horizontally or select a row and type its zero-based **Start frame**. Use the arrows beside the field to move one frame at a time. At 3,000 Hz, three frames equal 1 ms. Frame edits keep the contact within 60 seconds using its current duration, even while the preview updates. **Start (s)** accepts times between frames. Re-entering the displayed frame keeps a valid fractional timestamp intact. A contact must last at least 5 ms.
 3. Choose the two materials and adjust mass, gain, pan, drop height or speed. Blank numeric fields inherit their defaults. A tag can match a rule. Slides can also enable stick-slip. The inspector shows the result of the current edit after an offline render. Resolve any field error before applying or exporting.
-4. Check peak queue depth, extra drains and voice steals. **Export Events** writes a new JSON file without changing the open project. **Apply Sequence** makes a single history entry, and **Cancel** discards the draft. Use **Bake → Review Event Timing** for the callback model and release checks.
+4. Check peak queue depth, extra drains and voice steals. **Export Events** writes a new JSON file without changing the open project. **Apply Sequence** makes a single history entry, and **Cancel** discards the draft. Use **More → Review Event Timing** for the callback model and release checks.
 
 To test the same workflow without a device, start with an example and an empty directory.
 
@@ -239,7 +239,7 @@ Run `swift test` for timing, pan, muting, overload, deterministic block boundari
 
 ## Review event timing
 
-Use **Bake → Review Event Timing** for the current bench. Choose a callback size, click the chart or step through nonempty blocks with the arrows. The first selection is the earliest busiest block. Orange bars exceed the 32-entry queue. The panel compares two dispatch strategies at 3,000 frames/s.
+Use **More → Review Event Timing** for the current bench. Choose a callback size, click the chart or step through nonempty blocks with the arrows. The first selection is the earliest busiest block. Orange bars exceed the 32-entry queue. The panel compares two dispatch strategies at 3,000 frames/s.
 
 * **Preloaded callback** models a host that submits every update in a block before rendering the first frame. The first 32 fit. Later entries in that block count as rejections. Only admitted updates scheduled after the start of the block count as early. This is a simulation of a possible integration mistake.
 * **Exact timeline** splits the block at every event frame. When another event arrives at the same frame and the queue is full, the director drains the queue without advancing time. The report compares the signed drive and pre-dither scope against a second render using one frame per call. Voice steals count replacement of an active contact when all 16 slots are occupied. A steal still delivers the new event.

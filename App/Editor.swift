@@ -72,41 +72,15 @@ struct Editor: View {
         }
         .navigationSubtitle(document.project.inputName ?? (document.project.name == Studio.sample ? NSLocalizedString(Studio.sample,comment:"Demo name") : document.project.name))
         .toolbar {
-            ToolbarItem { GameLinkButton(document:document) }
-            ToolbarItem { StudioHistoryButton(document:document) }
             ToolbarItemGroup(placement: .primaryAction) {
-                if space == .materials {
-                    Button("Import Presets…", systemImage: "square.and.arrow.down") { chooseInput(presets: true) }
-                } else {
-                    Button("Import Events…", systemImage: "square.and.arrow.down") { chooseInput(presets: false) }
-                        .keyboardShortcut("i", modifiers: [.command,.shift])
-                }
-                if space == .bench {
-                    Button("Edit Contacts…", systemImage: "list.bullet.rectangle") {
-                        playing = false
-                        editingContacts = true
-                    }.keyboardShortcut("e", modifiers: [.option, .command])
-                }
-                Menu("Bake", systemImage: "square.and.arrow.up") {
-                    Button("Bake Library…") { playing = false; batch = true }
-                        .keyboardShortcut("e", modifiers: .command)
-                    Button("Bake Profiles…") { playing = false; profiles = true }
-                    Button("Paired Calibration…") { playing = false; calibration = true }
-                    Button("Compare Trigger Sweeps…") { playing = false; comparingTravel = true }
-                        .disabled(document.project.bench.press == nil)
-                    Button("Review Saved Trigger Test…") { playing = false; reviewingTest = true }
-                    Button("Review Event Timing…") { playing = false; reviewingTiming = true }
-                    Divider()
-                    Button("Editable Pattern…") { save("tactilepattern") }
-                        .disabled(document.project.bench.states != nil)
-                    Button("Sampled Library…") { save("tactilelibrary") }
-                    Button("Trigger Feedback…") { save("tactiletrigger") }
-                    Button("Signed 8-bit Drive…") { save("s8") }
-                }.disabled(exporting || busy || failure != nil)
+                primaryAction.labelStyle(.titleAndIcon).primaryStudioAction().keyboardShortcut(.return, modifiers: .command)
+                StudioHistoryButton(document:document)
+                GameLinkButton(document:document)
+                Menu("More", systemImage: "ellipsis.circle") { moreItems }
                 Button("Inspector", systemImage: "sidebar.right") { inspector.toggle() }
-                primaryAction.primaryStudioAction().keyboardShortcut(.return, modifiers: .command)
             }
         }
+        .background { menuShortcuts.hidden() }
         .onReceive(NotificationCenter.default.publisher(for: .studioWorkspace)) { event in
             if active, let i = event.object as? Int, ComposerSpace(rawValue: i) != nil { index = i }
         }
@@ -174,6 +148,59 @@ struct Editor: View {
                 DialEditor(project: project)
             }
         }
+    }
+
+    @ViewBuilder private var moreItems: some View {
+        importItem
+        if space == .bench { contactsItem }
+        Section("Bake") {
+            Group {
+                bakeItem
+                Button("Bake Profiles…") { playing = false; profiles = true }
+                Button("Paired Calibration…") { playing = false; calibration = true }
+                Button("Compare Trigger Sweeps…") { playing = false; comparingTravel = true }
+                    .disabled(document.project.bench.press == nil)
+                Button("Review Saved Trigger Test…") { playing = false; reviewingTest = true }
+                Button("Review Event Timing…") { playing = false; reviewingTiming = true }
+            }.disabled(exporting || busy || failure != nil)
+        }
+        Section("Export") {
+            Group {
+                Button("Editable Pattern…") { save("tactilepattern") }
+                    .disabled(document.project.bench.states != nil)
+                Button("Sampled Library…") { save("tactilelibrary") }
+                Button("Trigger Feedback…") { save("tactiletrigger") }
+                Button("Signed 8-bit Drive…") { save("s8") }
+            }.disabled(exporting || busy || failure != nil)
+        }
+    }
+
+    /// SwiftUI finds no shortcut in a toolbar menu that is closed, so these items are in the window too, out of sight.
+    @ViewBuilder private var menuShortcuts: some View {
+        if space != .materials { importItem }
+        if space == .bench { contactsItem }
+        bakeItem.disabled(exporting || busy || failure != nil)
+    }
+
+    @ViewBuilder private var importItem: some View {
+        if space == .materials {
+            Button("Import Presets…", systemImage: "square.and.arrow.down") { chooseInput(presets: true) }
+        } else {
+            Button("Import Events…", systemImage: "square.and.arrow.down") { chooseInput(presets: false) }
+                .keyboardShortcut("i", modifiers: [.command,.shift])
+        }
+    }
+
+    private var contactsItem: some View {
+        Button("Edit Contacts…", systemImage: "list.bullet.rectangle") {
+            playing = false
+            editingContacts = true
+        }.keyboardShortcut("e", modifiers: [.option, .command])
+    }
+
+    private var bakeItem: some View {
+        Button("Bake Library…") { playing = false; batch = true }
+            .keyboardShortcut("e", modifiers: .command)
     }
 
     @ViewBuilder private var primaryAction: some View {

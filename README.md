@@ -18,7 +18,7 @@ Drag to orbit, use the zoom slider to inspect details, and double-click to reset
 
 ## Paired calibration
 
-Choose **Bake → Paired Calibration** to [prepare blinded A/B controller files](docs/Calibration.md) for material resistance, yield click, heartbeat carrier and pulse gap. Offline rehearsal is the default. The app and CLI can resume the same folder. An operator report requires a model and personal confirmation after trying both alternatives on a separate compatible host. The Haptic Preview iPhone companion can host the trials. Record its answer files with `calibrate answer --from-file` and its review bundles with `import-review`.
+Choose **More → Paired Calibration** to [prepare blinded A/B controller files](docs/Calibration.md) for material resistance, yield click, heartbeat carrier and pulse gap. Offline rehearsal is the default. The app and CLI can resume the same folder. An operator report requires a model and personal confirmation after trying both alternatives on a separate compatible host. The Haptic Preview iPhone companion can host the trials. Record its answer files with `calibrate answer --from-file` and its review bundles with `import-review`.
 
 After a completed operator session, [review the proposed settings](docs/Calibration.md#apply-a-preference) and select individual values to apply as one undoable edit. The CLI equivalent is `calibrate review` followed by `calibrate apply`. Practice trials and approximate playback cannot select a setting. The calibration sheet never starts a controller.
 
@@ -28,7 +28,7 @@ For an offline example, open [Tuned.hapticrules](Examples/Tuned.hapticrules). In
 
 Choose **File → Review Trigger Sweeps…** and select a Haptic Preview `.hapticreview` bundle. The [travel table](docs/Press.md#review-recorded-travel) groups finger and arm positions at ten design points. It opens a local read-only view. **Import Device Review…** is the separate command that adds records to your benchmark history.
 
-Use **Pull & release** to find offsets that disappear in the combined average. Open [Press.hapticrules](Examples/Press.hapticrules), choose **Bake → Compare Trigger Sweeps…** and select [Travel.hapticreview](Examples/Travel.hapticreview) for a [synthetic comparison](docs/Press.md#compare-pull-and-release). See how the saved design differs from your project's predicted strengths. An optional completed calibration session previews the effect of an eligible preference without changing any settings.
+Use **Pull & release** to find offsets that disappear in the combined average. Open [Press.hapticrules](Examples/Press.hapticrules), choose **More → Compare Trigger Sweeps…** and select [Travel.hapticreview](Examples/Travel.hapticreview) for a [synthetic comparison](docs/Press.md#compare-pull-and-release). See how the saved design differs from your project's predicted strengths. An optional completed calibration session previews the effect of an eligible preference without changing any settings.
 
 Try [the synthetic recording](Tests/KitTests/Fixtures/replay.hapticreview) in the app, or run the following from the mounted disk image. The review is read-only and needs no controller.
 
@@ -40,7 +40,7 @@ From a source checkout, use `swift run haptic-composer` in place of `"Command Li
 
 ## Continuous haptic states
 
-Choose **Bake → Bake Profiles** for a [reproducible Tactile library](docs/Profiles.md) with one press curve per selected material and independent, finite heartbeat, breathing and proximity clips.
+Choose **More → Bake Profiles** for a [reproducible Tactile library](docs/Profiles.md) with one press curve per selected material and independent, finite heartbeat, breathing and proximity clips.
 
 Open [States.hapticrules](Examples/States.hapticrules) and scrub the bench to inspect the mixed actuator stream. The [state guide](docs/States.md) describes how heartbeat, breathing and proximity interact with impacts and how to bake a sampled library. A physical controller is optional for development. No hardware calibration has been performed.
 
@@ -52,7 +52,7 @@ If contacts overlap long enough to steal a voice, choose **Plan Starts**. Set th
 
 ## Find timing problems
 
-Open [States.hapticrules](Examples/States.hapticrules), import [ReleaseBurst.json](Examples/ReleaseBurst.json) in Bench and choose **Bake → Review Event Timing**. Change the callback size and select a bar to inspect a burst. Compare the modeled losses from queueing a whole block at once with the actual sample-by-sample result. **Copy Timing Report** gives you the same JSON as the [offline CLI and C99 check](docs/Engine.md#review-event-timing). No controller is needed.
+Open [States.hapticrules](Examples/States.hapticrules), import [ReleaseBurst.json](Examples/ReleaseBurst.json) in Bench and choose **More → Review Event Timing**. Change the callback size and select a bar to inspect a burst. Compare the modeled losses from queueing a whole block at once with the actual sample-by-sample result. **Copy Timing Report** gives you the same JSON as the [offline CLI and C99 check](docs/Engine.md#review-event-timing). No controller is needed.
 
 ## Material resistance preview
 
@@ -60,7 +60,7 @@ In Mechanisms, turn on **Material press** to inspect ten zones of contact force 
 
 To try a connected DualSense, choose **Test resistance…** and review the selected device before starting the [12-second R2 test](docs/Press.md#test-right-trigger-resistance). It uses Apple's Game Controller framework and needs no additional SDK. Tests use a simulated port. Physical feedback and release behaviour remain unverified.
 
-To review a finished test offline, open [Press.hapticrules](Examples/Press.hapticrules), choose **Bake → Review Saved Trigger Test…** and select [Right-trigger.json](Examples/Right-trigger.json). Compare [recorded mode changes and predicted press events](docs/Press.md#review-a-saved-trigger-test) using the saved settings and the open project. The synthetic example needs no controller.
+To review a finished test offline, open [Press.hapticrules](Examples/Press.hapticrules), choose **More → Review Saved Trigger Test…** and select [Right-trigger.json](Examples/Right-trigger.json). Compare [recorded mode changes and predicted press events](docs/Press.md#review-a-saved-trigger-test) using the saved settings and the open project. The synthetic example needs no controller.
 
 ## Xcode
 
